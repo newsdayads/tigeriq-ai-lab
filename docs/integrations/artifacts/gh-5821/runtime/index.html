@@ -48,8 +48,8 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
           </svg>
         </article>
         <article class="card span-4"><div class="eyebrow">Trạng thái pilot</div><div class="metric">Ngoại tuyến</div><p class="muted">Ứng dụng dùng HTML, CSS, SVG và JavaScript tích hợp sẵn; không cần thư viện hoặc máy chủ dịch vụ.</p><span class="tag green">Không tải tài nguyên ngoài</span><div style="height:14px"></div><div class="eyebrow">Phạm vi hiện tại</div><ul class="list"><li>Sơ đồ kiến trúc cục bộ</li><li>Bằng chứng sự cố có nguồn</li><li>Dòng thời gian ba cảnh</li><li>Danh sách cổng nghiệm thu</li></ul></article>
-        <article class="card span-6"><div class="eyebrow">Nguồn sự thật</div><h3>#5821 — Chọn lọc Diagram Design / Openđộ tin cậy hệ thống / HyperFrames</h3><p class="muted">Tài liệu và quyết định được neo vào GitHub. Ứng dụng này chỉ trình bày snapshot bằng chứng; không thay thế trạng thái trực tiếp trên GitHub.</p><a href="https://github.com/newsdayads/tigeriq-ai-lab/issues/5821" target="_blank" rel="noopener">Mở Phiếu công việc trên GitHub ↗</a></article>
-        <article class="card span-6"><div class="eyebrow">Giới hạn quan trọng</div><div class="notice">HyperFrames vẫn bị khóa mặc định. Ứng dụng này không cài package, không gọi Openđộ tin cậy hệ thống, không tạo lịch chạy nền và không gửi dữ liệu ra ngoài.</div></article>
+        <article class="card span-6"><div class="eyebrow">Nguồn sự thật</div><h3>#5821 — Chọn lọc Diagram Design / OpenSRE / HyperFrames</h3><p class="muted">Tài liệu và quyết định được neo vào GitHub. Ứng dụng này chỉ trình bày snapshot bằng chứng; không thay thế trạng thái trực tiếp trên GitHub.</p><a href="https://github.com/newsdayads/tigeriq-ai-lab/issues/5821" target="_blank" rel="noopener">Mở Phiếu công việc trên GitHub ↗</a></article>
+        <article class="card span-6"><div class="eyebrow">Giới hạn quan trọng</div><div class="notice">HyperFrames vẫn bị khóa mặc định. Ứng dụng này không cài package, không gọi OpenSRE, không tạo lịch chạy nền và không gửi dữ liệu ra ngoài.</div></article>
       </div>
     </section>
     <section class="view" id="incident">
@@ -82,7 +82,7 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
       <div class="grid">
         <article class="card span-6"><div class="row"><h3>Chọn lọc công nghệ</h3><span class="tag amber">Chưa bật runtime</span></div>
           <div class="gate done"><span class="dot"></span><div><h4>Diagram Design</h4><p>Chỉ tái sử dụng nguyên tắc thiết kế và SVG tự viết ngoại tuyến.</p></div></div>
-          <div class="gate done"><span class="dot"></span><div><h4>Openđộ tin cậy hệ thống</h4><p>Chỉ tái sử dụng phương pháp chẩn đoán có bằng chứng; không nhập daemon, lịch nền, thông tin xác thực hoặc vòng tự sửa.</p></div></div>
+          <div class="gate done"><span class="dot"></span><div><h4>OpenSRE</h4><p>Chỉ tái sử dụng phương pháp chẩn đoán có bằng chứng; không nhập daemon, lịch nền, thông tin xác thực hoặc vòng tự sửa.</p></div></div>
           <div class="gate"><span class="dot"></span><div><h4>HyperFrames</h4><p>Giữ khóa mặc định cho đến khi xác minh gói phát hành, toàn bộ phụ thuộc và hành vi mạng.</p></div></div>
         </article>
         <article class="card span-6"><h3>Các cổng R05 còn mở</h3>
@@ -92,7 +92,7 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
           <div class="gate"><span class="dot"></span><div><h4>Thử nghiệm giải nén đối kháng</h4><p>Kiểm tra mã giải nén thực tế, gồm va chạm đường dẫn và liên kết tượng trưng.</p></div></div>
           <div class="gate"><span class="dot"></span><div><h4>Windows + chặn mạng ra</h4><p>Kiểm thử runtime đã xác thực và chứng minh không có lưu lượng ngoài ý muốn.</p></div></div>
         </article>
-        <article class="card span-12"><div class="notice"><strong>Trạng thái:</strong> ứng dụng trình xem ngoại tuyến chạy độc lập. Điều này không đồng nghĩa HyperFrames đã được cài/bật, Openđộ tin cậy hệ thống đã chạy, hoặc TigerIQ đã có vòng tự sửa vận hành.</div></article>
+        <article class="card span-12"><div class="notice"><strong>Trạng thái:</strong> ứng dụng trình xem ngoại tuyến chạy độc lập. Điều này không đồng nghĩa HyperFrames đã được cài/bật, OpenSRE đã chạy, hoặc TigerIQ đã có vòng tự sửa vận hành.</div></article>
       </div>
     </section>
   </main>
@@ -118,7 +118,7 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
   function showScene(i){const s=scenes[i];graphic.innerHTML=s.svg;graphic.setAttribute('aria-label',s.aria);title.textContent=s.title;text.textContent=s.text;count.textContent=(i+1)+' / 3';sceneButtons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));}
   sceneButtons.forEach(b=>b.addEventListener('click',()=>showScene(Number(b.dataset.scene))));
   document.getElementById('exportReport').addEventListener('click',()=>{
-    const report='# TigerIQ — Trình xem bằng chứng vận hành — Báo cáo ngoại tuyến\n\n- Phiên bản: 1.0\n- Ngày snapshot: 29/11/2026\n- Phạm vi: sơ đồ kiến trúc, bằng chứng #5820, dòng thời gian và cổng R05.\n- HyperFrames: DEFAULT_DENY; chưa cài/chạy.\n- Openđộ tin cậy hệ thống: chỉ dùng phương pháp tài liệu; không chạy daemon/vòng tự sửa.\n- Kết luận sự cố: hai lần liệt kê 20 và 22 cửa sổ; chưa xác định nguyên nhân gốc.\n- Trình xem: HTML/CSS/SVG/JavaScript nhúng, không phụ thuộc ngoài.\n\nNguồn:\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5820\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5821\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5822\n';
+    const report='# TigerIQ — Trình xem bằng chứng vận hành — Báo cáo ngoại tuyến\n\n- Phiên bản: 1.0\n- Ngày snapshot: 29/11/2026\n- Phạm vi: sơ đồ kiến trúc, bằng chứng #5820, dòng thời gian và cổng R05.\n- HyperFrames: DEFAULT_DENY; chưa cài/chạy.\n- OpenSRE: chỉ dùng phương pháp tài liệu; không chạy daemon/vòng tự sửa.\n- Kết luận sự cố: hai lần liệt kê 20 và 22 cửa sổ; chưa xác định nguyên nhân gốc.\n- Trình xem: HTML/CSS/SVG/JavaScript nhúng, không phụ thuộc ngoài.\n\nNguồn:\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5820\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5821\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5822\n';
     const blob=new Blob([report],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tigeriq-sre-pilot-report.md';a.click();URL.revokeObjectURL(url);
   });
   document.getElementById('offlineStatus').textContent='● Chạy cục bộ · Không cần dịch vụ ngoài';
