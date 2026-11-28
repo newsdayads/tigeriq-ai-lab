@@ -99,3 +99,12 @@ Keep an editable authored HTML timeline; stable IDs, explicit duration/start/end
 
 ## R04 follow-up — deterministic sandbox render PASS
 The original cold-start mismatch was reproduced in two fresh Chromium contexts. Prewarming each of the three scenes before capture, disabling GPU rendering and animations, and forcing layout before capture yielded 72/72 matching RGB frame hashes across two fresh offline contexts (144 scene assertions, zero external requests, three distinct scene rasters). This establishes repeatability for this exact local fixture, not a universal browser guarantee or actual HyperFrames execution. Chromium 144.0.7559.96, H.264 960x540, 12 fps, 72 frames, 6.000 s. HTML SHA256 dc58a8f7f606714bbbe81df3a1e918857499518853cd85ca618318d5bd422c55; new MP4 SHA256 ac692b163976f4c4e1fbcc4b118fdec3690833e7d6d85dc3281a421ac3d132e8. Original failure preserved above. Full upstream runtime remains default-deny pending package security review. No additional expense or new service.
+
+
+## Static pilot delivery — 2026-11-29
+
+The complete static/local handoff is indexed at [GH-5821 delivery receipt](artifacts/gh-5821/DELIVERY.md). It contains an offline architecture diagram, source-grounded #5820 incident brief, editable three-scene HTML/SVG timeline, H.264 MP4, contact sheet, verification JSON and SHA-256 manifest.
+
+Local verification: 4/4 SVG XML parses; 3/3 SVG renders byte-identical across two CairoSVG passes; HTML local-only source scan 5/5; source PNGs 24/24 identical within each of three scene segments; MP4 metadata H.264 960×540 12 fps 72 frames 6.000 s; decoded still-frame mean absolute RGB delta per scene <=0.020541 (threshold 0.03). ZIP integrity and every SHA256SUMS entry passed. Renderer: CairoSVG 2.8.2 + FFmpeg 7.1.5/libx264.
+
+Limitations are explicit in the receipt: HTML interactive click-through was not verified because the bounded Chromium headless attempt did not exit; MP4 is rendered directly from the authored SVG scene sources, not HyperFrames. This completes the static artifact handoff only, not R05 or the Work Order. HyperFrames remains DEFAULT_DENY; DONE=false.
