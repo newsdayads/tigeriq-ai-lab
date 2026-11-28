@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>TigerIQ — Trình xem bằng chứng vận hành</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111c2e;--panel2:#16243a;--line:#263952;--text:#edf4ff;--muted:#9eb0c8;--cyan:#66d9ef;--green:#7bdba5;--amber:#f4c46b;--red:#f28b82}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 500px at 80% -10%,#18314b 0%,transparent 60%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;padding:22px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0 22px;border-bottom:1px solid var(--line)}.brand{display:flex;align-items:center;gap:12px}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#1d617c,#253f6d);display:grid;place-items:center;font-size:22px;font-weight:800}.brand h1{font-size:18px;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}.status{border:1px solid #285943;background:#10291f;color:var(--green);border-radius:999px;padding:6px 11px;font-size:12px;white-space:nowrap}.layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;padding-top:20px}.nav{display:flex;flex-direction:column;gap:8px}.nav button{border:1px solid transparent;border-radius:12px;background:transparent;color:var(--muted);text-align:left;padding:12px 14px}.nav button[aria-current=true]{background:var(--panel2);border-color:#35506d;color:var(--text)}.nav small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.content{min-width:0}.view{display:none}.view.active{display:block}.eyebrow{color:var(--cyan);text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:700}.heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}.heading h2{margin:4px 0;font-size:27px;line-height:1.2}.heading p{margin:6px 0;color:var(--muted);max-width:780px}.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}.card{background:linear-gradient(180deg,#142238,#101b2c);border:1px solid var(--line);border-radius:16px;padding:17px;min-width:0}.span-12{grid-column:span 12}.span-8{grid-column:span 8}.span-6{grid-column:span 6}.span-4{grid-column:span 4}.metric{font-size:25px;font-weight:750;margin:4px 0}.muted{color:var(--muted)}.tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 8px;color:var(--muted);font-size:11px}.tag.green{color:var(--green);border-color:#285943}.tag.amber{color:var(--amber);border-color:#6a5125}.tag.red{color:var(--red);border-color:#6c3737}.diagram{width:100%;height:auto;display:block;background:#0c1727;border:1px solid var(--line);border-radius:12px}.diagram text{font-family:system-ui,sans-serif}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.row h3{margin:0 0 8px;font-size:16px}.list{padding-left:19px;margin:8px 0}.list li{margin:7px 0}.event{display:grid;grid-template-columns:110px 1fr;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}.event:last-child{border:0}.event time{color:var(--cyan);font-weight:700;font-size:12px}.scene-stage{background:#0c1727;border:1px solid var(--line);border-radius:14px;padding:22px;min-height:280px;display:grid;place-items:center}.scene-graphic{width:100%;max-width:760px}.scene-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.scene-nav button,.action{background:#1b304a;border:1px solid #35506d;color:var(--text);border-radius:10px;padding:9px 13px}.scene-nav button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:#102b3a}.action.primary{background:#16465a;border-color:#26748b}.action:focus-visible,.nav button:focus-visible,.scene-nav button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}.gate{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}.gate:last-child{border:0}.gate .dot{width:9px;height:9px;border-radius:50%;margin-top:7px;background:var(--amber);flex:none}.gate.done .dot{background:var(--green)}.gate h4{margin:0 0 3px;font-size:14px}.gate p{margin:0;color:var(--muted);font-size:12px}.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:22px;padding-top:14px;color:var(--muted);font-size:11px}.foot a{color:var(--cyan);text-decoration:none}.notice{border-left:3px solid var(--amber);padding:10px 13px;background:#2b2416;border-radius:0 10px 10px 0;color:#f6dfb1}.code{font:12px ui-monospace,monospace;color:#c7d7eb;overflow-wrap:anywhere}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.span-8,.span-6,.span-4{grid-column:span 12}.heading h2{font-size:23px}}
+@media(max-width:480px){.shell{padding:14px}.top{align-items:flex-start}.status{white-space:normal}.nav{grid-template-columns:1fr 1fr}.nav button{padding:9px;font-size:13px}.event{grid-template-columns:1fr;gap:3px}.heading{display:block}}
+@media print{body{background:white;color:#111}.nav,.status,.action,.scene-nav{display:none!important}.layout{display:block}.view{display:block!important;break-inside:avoid}.card,.scene-stage{background:white;color:#111;border-color:#bbb}.muted,.foot{color:#444}.diagram{background:white}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="top">
+  <div class="brand"><div class="mark" aria-hidden="true">T</div><div><h1>TigerIQ — Trình xem bằng chứng vận hành</h1><p>Sơ đồ, bằng chứng sự cố và quy trình kiểm chứng — dùng ngoại tuyến</p></div></div>
+  <div class="status" id="offlineStatus">● Chạy cục bộ · Không kết nối mạng</div>
+</header>
+<div class="layout">
+  <nav class="nav" aria-label="Điều hướng chính">
+    <button data-view="overview" aria-current="true">Tổng quan<small>Kiến trúc & phạm vi</small></button>
+    <button data-view="incident" aria-current="false">Bằng chứng sự cố<small>Seelen UI / #5820</small></button>
+    <button data-view="timeline" aria-current="false">Dòng thời gian<small>Ba cảnh tương tác</small></button>
+    <button data-view="readiness" aria-current="false">Điều kiện chạy thật<small>R05 & an toàn</small></button>
+  </nav>
+  <main class="content">
+    <section class="view active" id="overview">
+      <div class="heading"><div><div class="eyebrow">01 / Kiến trúc</div><h2>Vận hành dựa trên bằng chứng</h2><p>Luồng điều phối TigerIQ từ mục tiêu của Anh Sơn đến triển khai, kiểm chứng và cập nhật trạng thái. Sơ đồ là mô hình quy trình, không phải bằng chứng các dịch vụ nền đang hoạt động.</p></div><button class="action primary" id="exportReport">Xuất báo cáo</button></div>
+      <div class="grid">
+        <article class="card span-8"><div class="row"><h3>Luồng điều phối</h3><span class="tag">Mô hình tham chiếu</span></div>
+          <svg class="diagram" viewBox="0 0 900 430" role="img" aria-labelledby="archTitle archDesc">
+            <title id="archTitle">Kiến trúc điều phối TigerIQ</title><desc id="archDesc">Anh Sơn gửi mục tiêu cho Vy, tạo Phiếu công việc, Người thực thi thực thi, Người rà soát độc lập kiểm tra, Bộ đánh giá đánh giá, sau đó lưu bằng chứng và trạng thái.</desc>
+            <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#66d9ef" stroke-width="1.3"/></marker></defs>
+            <rect x="20" y="20" width="860" height="390" rx="18" fill="#0d1b2d" stroke="#36516e" stroke-dasharray="7 7"/>
+            <text x="42" y="50" fill="#9eb0c8" font-size="13">VÙNG ĐIỀU PHỐI CÓ KIỂM SOÁT</text>
+            <g fill="#162c45" stroke="#3d6685" stroke-width="1.5">
+              <rect x="55" y="95" width="170" height="78" rx="12"/><rect x="270" y="95" width="170" height="78" rx="12"/><rect x="485" y="95" width="170" height="78" rx="12"/><rect x="700" y="95" width="145" height="78" rx="12"/>
+              <rect x="160" y="270" width="170" height="78" rx="12"/><rect x="385" y="270" width="170" height="78" rx="12"/><rect x="610" y="270" width="190" height="78" rx="12"/>
+            </g>
+            <g fill="#edf4ff" font-size="17" font-weight="700" text-anchor="middle"><text x="140" y="126">Anh Sơn</text><text x="355" y="126">Vy</text><text x="570" y="126">Phiếu công việc</text><text x="772" y="126">Người thực thi</text><text x="245" y="301">Người rà soát</text><text x="470" y="301">Bộ đánh giá</text><text x="705" y="301">Bằng chứng</text></g>
+            <g fill="#9eb0c8" font-size="12" text-anchor="middle"><text x="140" y="148">Mục tiêu / quyền hạn</text><text x="355" y="148">Điều phối</text><text x="570" y="148">Phạm vi / nghiệm thu</text><text x="772" y="148">Thực thi</text><text x="245" y="323">Độc lập</text><text x="470" y="323">Kết luận cổng</text><text x="705" y="323">Trạng thái / dấu vết</text></g>
+            <g fill="none" stroke="#66d9ef" stroke-width="2" marker-end="url(#arr)"><path d="M225 134 H260"/><path d="M440 134 H475"/><path d="M655 134 H690"/><path d="M772 173 V225 H245 V260"/><path d="M330 309 H375"/><path d="M555 309 H600"/></g>
+            <text x="450" y="385" text-anchor="middle" fill="#9eb0c8" font-size="12">Không tự phê duyệt mã do chính mình viết · Không vượt cổng bảo mật / chi phí / môi trường chính thức</text>
+          </svg>
+        </article>
+        <article class="card span-4"><div class="eyebrow">Trạng thái pilot</div><div class="metric">Ngoại tuyến</div><p class="muted">Ứng dụng dùng HTML, CSS, SVG và JavaScript tích hợp sẵn; không cần thư viện hoặc máy chủ dịch vụ.</p><span class="tag green">Không tải tài nguyên ngoài</span><div style="height:14px"></div><div class="eyebrow">Phạm vi hiện tại</div><ul class="list"><li>Sơ đồ kiến trúc cục bộ</li><li>Bằng chứng sự cố có nguồn</li><li>Dòng thời gian ba cảnh</li><li>Danh sách cổng nghiệm thu</li></ul></article>
+        <article class="card span-6"><div class="eyebrow">Nguồn sự thật</div><h3>#5821 — Chọn lọc Diagram Design / Openđộ tin cậy hệ thống / HyperFrames</h3><p class="muted">Tài liệu và quyết định được neo vào GitHub. Ứng dụng này chỉ trình bày snapshot bằng chứng; không thay thế trạng thái trực tiếp trên GitHub.</p><a href="https://github.com/newsdayads/tigeriq-ai-lab/issues/5821" target="_blank" rel="noopener">Mở Phiếu công việc trên GitHub ↗</a></article>
+        <article class="card span-6"><div class="eyebrow">Giới hạn quan trọng</div><div class="notice">HyperFrames vẫn bị khóa mặc định. Ứng dụng này không cài package, không gọi Openđộ tin cậy hệ thống, không tạo lịch chạy nền và không gửi dữ liệu ra ngoài.</div></article>
+      </div>
+    </section>
+    <section class="view" id="incident">
+      <div class="heading"><div><div class="eyebrow">02 / Bằng chứng sự cố</div><h2>Seelen UI — ghi nhận có giới hạn</h2><p>Issue #5820 chỉ chứng minh các lần liệt kê cửa sổ thành công trong phạm vi đã ghi. Không suy diễn nguyên nhân gốc.</p></div></div>
+      <div class="grid">
+        <article class="card span-4"><div class="eyebrow">Kết quả ghi nhận</div><div class="metric">20 → 22</div><p class="muted">Số cửa sổ được liệt kê ở hai lần kiểm tra.</p><span class="tag green">Hai biên nhận thành công</span></article>
+        <article class="card span-8"><h3>Chuỗi sự kiện</h3>
+          <div class="event"><time>Khởi tạo</time><div><strong>Cài Seelen UI v2.8.11</strong><div class="muted">Gói MSIX chính thức, chữ ký hợp lệ; có biên nhận cài đặt.</div></div></div>
+          <div class="event"><time>Khôi phục</time><div><strong>Thoát và mở lại bằng lệnh chính thức</strong><div class="muted">Không khởi động lại máy; không tạo tác vụ khởi động mới.</div></div></div>
+          <div class="event"><time>Kiểm tra 1</time><div><strong>pad_windows liệt kê 20 cửa sổ</strong><div class="muted code">JOB-MCP-62e1480d-7134-4b7c-ac30-62284288ff4e</div></div></div>
+          <div class="event"><time>Kiểm tra 2</time><div><strong>pad_windows liệt kê 22 cửa sổ</strong><div class="muted code">JOB-MCP-758173b5-3004-4dc8-b15e-3cbe96ad46cb</div></div></div>
+        </article>
+        <article class="card span-12"><div class="row"><h3>Kết luận được phép</h3><span class="tag amber">Chưa xác định nguyên nhân</span></div><p>Hai lần liệt kê cửa sổ thành công đã được ghi nhận. Chưa có bằng chứng xác nhận nguyên nhân gốc của sự cố hoặc chứng minh mọi thao tác ghi giao diện đều hoạt động.</p><a href="https://github.com/newsdayads/tigeriq-ai-lab/issues/5820" target="_blank" rel="noopener">Đọc Issue #5820 ↗</a></article>
+      </div>
+    </section>
+    <section class="view" id="timeline">
+      <div class="heading"><div><div class="eyebrow">03 / Trình diễn tương tác</div><h2>Dòng thời gian ba cảnh</h2><p>Chọn cảnh để xem nội dung. Điều hướng hỗ trợ chuột, bàn phím và công nghệ hỗ trợ.</p></div><span class="tag green">Tài nguyên nhúng cục bộ</span></div>
+      <div class="scene-stage" id="sceneStage" aria-live="polite">
+        <svg class="scene-graphic" id="sceneGraphic" viewBox="0 0 900 300" role="img" aria-label="Cảnh 1: Luồng điều phối"><rect x="25" y="25" width="850" height="250" rx="18" fill="#10243a" stroke="#3c5c7a"/><g fill="#edf4ff" text-anchor="middle" font-size="20" font-weight="700"><text x="160" y="140">Mục tiêu</text><text x="450" y="140">Điều phối</text><text x="740" y="140">Bằng chứng</text></g><g fill="#9eb0c8" text-anchor="middle" font-size="13"><text x="160" y="170">Anh Sơn</text><text x="450" y="170">Vy + Phiếu công việc</text><text x="740" y="170">Review / Verify</text></g><g stroke="#66d9ef" stroke-width="3" fill="none"><path d="M260 150 H350 M340 140 L352 150 L340 160 M550 150 H640 M630 140 L642 150 L630 160"/></g></svg>
+      </div>
+      <div class="scene-nav" role="group" aria-label="Chọn cảnh">
+        <button data-scene="0" aria-pressed="true">Cảnh 1 · Kiến trúc</button>
+        <button data-scene="1" aria-pressed="false">Cảnh 2 · Sự cố</button>
+        <button data-scene="2" aria-pressed="false">Cảnh 3 · Cổng chạy thật</button>
+      </div>
+      <article class="card" style="margin-top:14px"><div class="row"><h3 id="sceneTitle">Cảnh 1 — Luồng điều phối</h3><span class="tag" id="sceneCount">1 / 3</span></div><p id="sceneText" class="muted">Mục tiêu đi qua điều phối và Phiếu công việc trước khi thực thi; mọi kết quả phải có bằng chứng.</p></article>
+    </section>
+    <section class="view" id="readiness">
+      <div class="heading"><div><div class="eyebrow">04 / Cổng nghiệm thu</div><h2>Điều kiện để bật chạy thật</h2><p>Các bước chưa đạt phải được kiểm chứng trong môi trường phù hợp; không thay bằng kết quả mô phỏng hoặc rà soát tĩnh.</p></div></div>
+      <div class="grid">
+        <article class="card span-6"><div class="row"><h3>Chọn lọc công nghệ</h3><span class="tag amber">Chưa bật runtime</span></div>
+          <div class="gate done"><span class="dot"></span><div><h4>Diagram Design</h4><p>Chỉ tái sử dụng nguyên tắc thiết kế và SVG tự viết ngoại tuyến.</p></div></div>
+          <div class="gate done"><span class="dot"></span><div><h4>Openđộ tin cậy hệ thống</h4><p>Chỉ tái sử dụng phương pháp chẩn đoán có bằng chứng; không nhập daemon, lịch nền, thông tin xác thực hoặc vòng tự sửa.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>HyperFrames</h4><p>Giữ khóa mặc định cho đến khi xác minh gói phát hành, toàn bộ phụ thuộc và hành vi mạng.</p></div></div>
+        </article>
+        <article class="card span-6"><h3>Các cổng R05 còn mở</h3>
+          <div class="gate"><span class="dot"></span><div><h4>Gói HyperFrames 0.9.105</h4><p>Cần đúng tệp phát hành, SRI và nguồn gốc phát hành khớp mã nguồn đã ghim.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>Bun 1.4.4</h4><p>Chạy kiểm tra khóa đóng băng ở chế độ mô phỏng, có biên nhận chính xác.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>Kiểm toán phụ thuộc</h4><p>Đối chiếu byte gói, tập lệnh vòng đời, cảnh báo bảo mật và giấy phép.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>Thử nghiệm giải nén đối kháng</h4><p>Kiểm tra mã giải nén thực tế, gồm va chạm đường dẫn và liên kết tượng trưng.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>Windows + chặn mạng ra</h4><p>Kiểm thử runtime đã xác thực và chứng minh không có lưu lượng ngoài ý muốn.</p></div></div>
+        </article>
+        <article class="card span-12"><div class="notice"><strong>Trạng thái:</strong> ứng dụng trình xem ngoại tuyến chạy độc lập. Điều này không đồng nghĩa HyperFrames đã được cài/bật, Openđộ tin cậy hệ thống đã chạy, hoặc TigerIQ đã có vòng tự sửa vận hành.</div></article>
+      </div>
+    </section>
+  </main>
+</div>
+<footer class="foot"><span>Snapshot bằng chứng: 29/11/2026 · Nguồn: GitHub #5820 / #5821 / #5822</span><span><a href="https://github.com/newsdayads/tigeriq-ai-lab/pull/5822" target="_blank" rel="noopener">Mở PR #5822 ↗</a> · Bản xem ngoại tuyến v1.0</span></footer>
+</div>
+<script>
+(() => {
+  const nav = [...document.querySelectorAll('.nav button')];
+  const views = [...document.querySelectorAll('.view')];
+  function showView(id) {
+    nav.forEach(b => b.setAttribute('aria-current', String(b.dataset.view === id)));
+    views.forEach(v => v.classList.toggle('active', v.id === id));
+  }
+  nav.forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
+  const scenes = [
+    {title:'Cảnh 1 — Luồng điều phối',text:'Mục tiêu đi qua điều phối và Phiếu công việc trước khi thực thi; mọi kết quả phải có bằng chứng.',aria:'Cảnh 1: Luồng điều phối',svg:'<rect x="25" y="25" width="850" height="250" rx="18" fill="#10243a" stroke="#3c5c7a"/><g fill="#edf4ff" text-anchor="middle" font-size="20" font-weight="700"><text x="160" y="140">Mục tiêu</text><text x="450" y="140">Điều phối</text><text x="740" y="140">Bằng chứng</text></g><g fill="#9eb0c8" text-anchor="middle" font-size="13"><text x="160" y="170">Anh Sơn</text><text x="450" y="170">Vy + Phiếu công việc</text><text x="740" y="170">Review / Verify</text></g><g stroke="#66d9ef" stroke-width="3" fill="none"><path d="M260 150 H350 M340 140 L352 150 L340 160 M550 150 H640 M630 140 L642 150 L630 160"/></g>'},
+    {title:'Cảnh 2 — Bằng chứng sự cố',text:'Hai lần kiểm tra pad_windows trả về 20 và 22 cửa sổ sau khi Seelen UI được mở lại. Chỉ kết luận thao tác liệt kê thành công; nguyên nhân gốc vẫn chưa xác định.',aria:'Cảnh 2: Bằng chứng sự cố',svg:'<rect x="25" y="25" width="850" height="250" rx="18" fill="#10243a" stroke="#3c5c7a"/><path d="M130 150 H770" stroke="#66d9ef" stroke-width="3"/><g fill="#162c45" stroke="#66d9ef" stroke-width="2"><circle cx="160" cy="150" r="15"/><circle cx="450" cy="150" r="15"/><circle cx="740" cy="150" r="15"/></g><g fill="#edf4ff" text-anchor="middle" font-size="18" font-weight="700"><text x="160" y="95">Khởi động lại</text><text x="450" y="95">20 cửa sổ</text><text x="740" y="95">22 cửa sổ</text></g><g fill="#9eb0c8" text-anchor="middle" font-size="12"><text x="160" y="195">Seelen UI</text><text x="450" y="195">Biên nhận 1</text><text x="740" y="195">Biên nhận 2</text></g>'},
+    {title:'Cảnh 3 — Cổng chạy thật',text:'Trình xem ngoại tuyến đã hoạt động độc lập. HyperFrames chỉ được bật sau khi có đúng gói phát hành, kiểm toán phụ thuộc, kiểm thử giải nén thực tế và kiểm tra Windows với mạng ra bị chặn.',aria:'Cảnh 3: Cổng chạy thật',svg:'<rect x="25" y="25" width="850" height="250" rx="18" fill="#10243a" stroke="#3c5c7a"/><g fill="#162c45" stroke="#d8a94e" stroke-width="2"><rect x="80" y="92" width="210" height="115" rx="12"/><rect x="345" y="92" width="210" height="115" rx="12"/><rect x="610" y="92" width="210" height="115" rx="12"/></g><g fill="#edf4ff" text-anchor="middle" font-size="17" font-weight="700"><text x="185" y="137">Gói chuẩn</text><text x="450" y="137">Kiểm thử</text><text x="715" y="137">Windows</text></g><g fill="#f4c46b" text-anchor="middle" font-size="12"><text x="185" y="165">0.9.105 + SRI</text><text x="450" y="165">Phụ thuộc / ZIP</text><text x="715" y="165">Chặn mạng ra</text></g><path d="M290 150 H335 M325 140 L337 150 L325 160 M555 150 H600 M590 140 L602 150 L590 160" stroke="#66d9ef" stroke-width="3" fill="none"/>'}
+  ];
+  const graphic=document.getElementById('sceneGraphic'), title=document.getElementById('sceneTitle'), text=document.getElementById('sceneText'), count=document.getElementById('sceneCount');
+  const sceneButtons=[...document.querySelectorAll('[data-scene]')];
+  function showScene(i){const s=scenes[i];graphic.innerHTML=s.svg;graphic.setAttribute('aria-label',s.aria);title.textContent=s.title;text.textContent=s.text;count.textContent=(i+1)+' / 3';sceneButtons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));}
+  sceneButtons.forEach(b=>b.addEventListener('click',()=>showScene(Number(b.dataset.scene))));
+  document.getElementById('exportReport').addEventListener('click',()=>{
+    const report='# TigerIQ — Trình xem bằng chứng vận hành — Báo cáo ngoại tuyến\n\n- Phiên bản: 1.0\n- Ngày snapshot: 29/11/2026\n- Phạm vi: sơ đồ kiến trúc, bằng chứng #5820, dòng thời gian và cổng R05.\n- HyperFrames: DEFAULT_DENY; chưa cài/chạy.\n- Openđộ tin cậy hệ thống: chỉ dùng phương pháp tài liệu; không chạy daemon/vòng tự sửa.\n- Kết luận sự cố: hai lần liệt kê 20 và 22 cửa sổ; chưa xác định nguyên nhân gốc.\n- Trình xem: HTML/CSS/SVG/JavaScript nhúng, không phụ thuộc ngoài.\n\nNguồn:\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5820\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5821\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5822\n';
+    const blob=new Blob([report],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tigeriq-sre-pilot-report.md';a.click();URL.revokeObjectURL(url);
+  });
+  document.getElementById('offlineStatus').textContent='● Chạy cục bộ · Không cần dịch vụ ngoài';
+})();
+</script>
+</body>
+</html>
