@@ -59,13 +59,13 @@ def verify(path, require_ffprobe=False):
         for el in root.iter():
             for key,value in el.attrib.items():
                 if (key=="href" or key.endswith("}href")) and re.match(r"(?i)^(https?:)?//|^(data|javascript):",value.strip()): raise Reject(f"remote SVG href: {n}")
-                if key=="style" and re.search(r"(?i)@import\s|url\(\s*['"]?https?://",value): raise Reject(f"remote SVG style: {n}")
-        if re.search(r"(?i)@import\s|url\(\s*['"]?https?://|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
+                if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?https?://",value): raise Reject(f"remote SVG style: {n}")
+        if re.search(r"(?i)@import\s|url\(\s*['\"]?https?://|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
     html=data["pilot-video.html"].decode("utf-8")
     audit=HTMLAudit(); audit.feed(html); audit.close()
     if audit.errors: raise Reject("HTML external/active references: "+"; ".join(audit.errors))
     if audit.refs!={"scene-01.svg"} or "scene-0${n}.svg" not in html: raise Reject("HTML scene references mismatch")
-    if re.search(r"(?i)@import\s|url\(\s*['"]?https?://|fonts\.googleapis\.com|fonts\.gstatic\.com|<script\b[^>]*\bsrc\s*=",html): raise Reject("HTML remote CSS/font/script reference")
+    if re.search(r"(?i)@import\s|url\(\s*['\"]?https?://|fonts\.googleapis\.com|fonts\.gstatic\.com|<script\b[^>]*\bsrc\s*=",html): raise Reject("HTML remote CSS/font/script reference")
     mp4=data["pilot-video.mp4"]
     if b"ftyp" not in mp4[:32]: raise Reject("MP4 ISO-BMFF ftyp header missing")
     probe=shutil.which("ffprobe")
