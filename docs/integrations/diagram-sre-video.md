@@ -84,6 +84,14 @@ Keep an editable authored HTML timeline; stable IDs, explicit duration/start/end
 - OpenSRE's Dockerfile installs GitHub CLI and Codex CLI, maps the hosted account token to the OpenAI key, and sets CODING_AGENT_SANDBOX=host for its hosted container mode. That runtime is outside this pilot and is not adopted. No OpenSRE package, daemon, scheduler, tool, credential flow, hosted model, telemetry, CI repair, GitHub push or credit-consuming run was invoked.
 - The only OpenSRE reuse is its evidence-led bounded diagnosis/reporting structure as documentation guidance. It does not authorize a TigerIQ repair loop or any mutation. No Diagram Design profile, external font request, remote brand fetch, or helper script was used.
 
+
+## R05 follow-up — Bun 1.4.4 frozen-lockfile validation semantics
+
+- Bun's official install docs define `bun install --frozen-lockfile --dry-run` as a read-only lockfile validation: it does not install packages or run lifecycle scripts, and errors when root/workspace package.json declarations disagree with bun.lock (https://bun.sh/docs/pm/cli/install).
+- Read Bun source at tag `bun-v1.4.4`: `PackageManagerResolution.verify_resolutions` checks whether required dependency resolution IDs exist and skips optional/disabled/peer edges; it does not compare each transitive locked package version against its parent's semver range. The semver guard `locked_version_is_out_of_range` is used in the lockfile regeneration/update path, not as a universal frozen-install edge validator (https://github.com/oven-sh/bun/blob/bun-v1.4.4/src/install/PackageManager/PackageManagerResolution.rs, https://github.com/oven-sh/bun/blob/bun-v1.4.4/src/install/lockfile/Package.rs).
+- Therefore the two static transitive range mismatches may survive a frozen dry-run even if it validates root/workspace manifests. Keep the custom semver edge check as a separate required gate; do not infer dependency graph correctness from a successful frozen dry-run alone.
+- Safe next command when the exact repo snapshot and Bun 1.4.4 are available: `bun install --frozen-lockfile --dry-run` (no installation/scripts), followed by the explicit 148-edge semver validation. Do not run normal `bun install`, update dependencies, or write bun.lock in this pilot. This audit container has no Bun binary, so neither command was executed.
+
 ## Next
 1. Complete existing review and local isolated exact-head verification with a reproducible receipt (GitHub Actions are retired by canonical Loader v2.0); then validate reference usage on actual tasks, not just registry text.
 2. For incident, a bounded timed native enumeration under authorized conditions; no claim of root cause or fix. Keep existing Seelen running unless authorized recovery demands otherwise.
