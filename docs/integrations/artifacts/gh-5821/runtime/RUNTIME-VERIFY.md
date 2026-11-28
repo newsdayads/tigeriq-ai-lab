@@ -17,6 +17,7 @@ Size: 23,634 bytes
 - Three-scene selection and `aria-pressed` state: 3/3 PASS
 - Incident evidence receipts displayed: 2/2 PASS
 - Markdown report download: PASS; expected filename and report content verified
+- Keyboard-only navigation: PASS; Tab/Enter switches top-level views and scene selection
 - Desktop viewport overflow: none
 - Mobile viewport (390×844) overflow: none; scene 3 interaction PASS
 - JavaScript page errors: 0
