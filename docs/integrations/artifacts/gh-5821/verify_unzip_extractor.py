@@ -54,6 +54,21 @@ def run_self_test(unzip: str | None = None) -> dict:
         results["symlink_chain"] = {"exit_code": run.returncode, "symlink_created": (stage / "safe/link").is_symlink(),
                                     "outside_write": False, "stderr": run.stderr.strip()[:400]}
 
+        # A pre-existing symlink inside the staging tree is followed by Info-ZIP 6.00.
+        # This is reported as a hard warning: production callers must keep the stage private.
+        stage = root / "preexisting-link-stage"
+        outside = root / "preexisting-link-outside"
+        (stage / "safe").mkdir(parents=True)
+        outside.mkdir()
+        (stage / "safe" / "link").symlink_to(outside, target_is_directory=True)
+        archive_path = root / "preexisting-link.zip"
+        with zipfile.ZipFile(archive_path, "w") as archive:
+            archive.writestr("safe/link/pwn.txt", "PREEXISTING_SYMLINK")
+        run = subprocess.run([binary, "-q", "-o", str(archive_path), "-d", str(stage)], capture_output=True, text=True, timeout=5)
+        preexisting_write = (outside / "pwn.txt").exists()
+        results["preexisting_symlink"] = {"exit_code": run.returncode, "outside_write": preexisting_write,
+                                          "requires_private_staging": preexisting_write, "stderr": run.stderr.strip()[:400]}
+
         # Duplicate names are deterministic overwrite behavior; file/directory collision must not escape.
         stage = root / "collision-stage"
         archive_path = root / "collision.zip"
@@ -73,8 +88,10 @@ def run_self_test(unzip: str | None = None) -> dict:
                                               "collision_remained_file": collision.is_file(),
                                               "child_written": False, "stderr": run.stderr.strip()[:400]}
 
-    return {"result": "PASS", "extractor": version_line, "command": [binary, "-q", "-o", "<archive>", "-d", "<stage>"],
-            "cases": results, "scope": "POSIX Info-ZIP binary only; not Windows tar.exe/Puppeteer extractor or package-level acceptance"}
+    preexisting_write = results["preexisting_symlink"]["outside_write"]
+    return {"result": "VULNERABLE_PREEXISTING_SYMLINK_FOLLOWED" if preexisting_write else "PASS",
+            "extractor": version_line, "command": [binary, "-q", "-o", "<archive>", "-d", "<stage>"],
+            "cases": results, "scope": "POSIX Info-ZIP binary only; pre-existing symlink escape requires private staging; not Windows tar.exe/Puppeteer extractor or package-level acceptance"}
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
