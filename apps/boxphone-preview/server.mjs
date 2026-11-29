@@ -112,10 +112,14 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
  const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','private, no-store, max-age=0');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   const send=(code,data,type='text/plain; charset=utf-8')=>{res.writeHead(code,{'Content-Type':type});res.end(data)};
-  if(req.method==='GET'&&req.url==='/healthz')return send(200,'ok');
+  // Ignore tracking query strings only; retain the exact allowlisted path.
+  const requestTarget=String(req.url||'');
+  if(!requestTarget.startsWith('/')||requestTarget.startsWith('//')||requestTarget.length>2048)return send(400,'Invalid URL');
+  const pathname=requestTarget.split('?')[0];
+  if(req.method==='GET'&&pathname==='/healthz')return send(200,'ok');
   if(req.headers['x-forwarded-host']!==HOST||req.headers['x-forwarded-proto']!=='https')return send(421,'Wrong host');
   const now=Date.now();prune(sessions,now);
-  if(req.method==='POST'&&req.url==='/login'){
+  if(req.method==='POST'&&pathname==='/login'){
     const origin=req.headers.origin,site=req.headers['sec-fetch-site'];
     if(site==='cross-site'||(origin&&origin!=='https://'+HOST))return send(403,'Origin denied');
     if(!String(req.headers['content-type']||'').startsWith('application/x-www-form-urlencoded'))return send(415,'Unsupported');
@@ -135,15 +139,15 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
     res.writeHead(303,{Location:'/'});return res.end();
   }
   if(req.method!=='GET')return send(405,'Read only');
-  if(req.url==='/'&&req.headers['sec-fetch-site']==='cross-site')return issueLogin(res,send);
+  if(pathname==='/login'||(pathname==='/'&&req.headers['sec-fetch-site']==='cross-site'))return issueLogin(res,send);
   if(req.headers['sec-fetch-site']==='cross-site')return send(403,'Origin denied');
   if(!sessions.has(cookie(req,SESSION))){
-    if(req.url==='/')return issueLogin(res,send);
+    if(pathname==='/')return issueLogin(res,send);
     return send(401,'Owner authentication required');
   }
-  if(req.url==='/')return send(200,html,'text/html; charset=utf-8');
-  if(req.url==='/viewer.js')return send(200,js,'text/javascript; charset=utf-8');
-  if(req.url!=='/frame')return send(404,'Not found');
+  if(pathname==='/')return send(200,html,'text/html; charset=utf-8');
+  if(pathname==='/viewer.js')return send(200,js,'text/javascript; charset=utf-8');
+  if(pathname!=='/frame')return send(404,'Not found');
   if(active||Date.now()-last<1000)return send(429,'Busy');
   last=Date.now();active=Promise.resolve().then(capture);
   try{const f=await active;send(200,f,'image/jpeg')}catch{send(503,'ControlPhone window unavailable')}finally{active=null}
