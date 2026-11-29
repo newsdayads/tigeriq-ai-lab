@@ -199,7 +199,7 @@ public partial class MainWindow
                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()>=expiresAt||
                !BoxPhoneTarget(frame.DeviceId,out var device,out var current)||
                !ReferenceEquals(device,frame.Device)||!ReferenceEquals(current,session))return "REJECTED";
-            if(!session.Scroll(nx,ny,deltaX,deltaY)){boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
+            // Wire deltas are normalized to [-1,1]; ControlPhone's scrcpy adapter expects [-16,16].\n            if(!session.Scroll(nx,ny,deltaX*16f,deltaY*16f)){boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
             return "QUEUED";
         }
         catch{boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
