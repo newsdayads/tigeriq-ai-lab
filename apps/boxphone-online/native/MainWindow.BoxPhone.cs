@@ -21,7 +21,7 @@ public partial class MainWindow
 {
     internal sealed record BoxPhoneFrame(string Id, int Width, int Height, byte[] Png);
     private sealed record BoxPhonePending(string Id, string OwnerSession, string DeviceId,
-        long CapturedAt, IntPtr Hwnd, Rect Client, Rect Screen, int ImageWidth, int ImageHeight,
+        long CapturedAt, long CapturedAtUnixMs, IntPtr Hwnd, Rect Client, Rect Screen, int Width, int Height, int ImageWidth, int ImageHeight,
         PhoneDevice Device, ScrcpySession Control);
     private BoxPhonePending? boxPhonePending;
     private bool boxPhoneFault;
@@ -91,6 +91,7 @@ public partial class MainWindow
             if (width <= 0 || height <= 0 || width > 4096 || height > 2160 ||
                 Math.Abs(client.Width-width) > 1 || Math.Abs(client.Height-height) > 1) return null;
             var stamp = Stopwatch.GetTimestamp();
+            var capturedAtUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var bitmap = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX,
                 dpi.PixelsPerInchY, PixelFormats.Pbgra32);
             bitmap.Render(root);
@@ -98,11 +99,11 @@ public partial class MainWindow
             encoder.Frames.Add(BitmapFrame.Create(bitmap));
             using var stream = new MemoryStream();
             encoder.Save(stream);
-            if (Stopwatch.GetElapsedTime(stamp).TotalMilliseconds > 750 ||
+            if (Stopwatch.GetElapsedTime(stamp).TotalMilliseconds >= 750 ||
                 !BoxPhoneUnobscured(hwnd, client)) return null;
             var id = Guid.NewGuid().ToString("N");
-            boxPhonePending = new BoxPhonePending(id, ownerSession, d.Id, stamp, hwnd,
-                client, screen, vBmp!.PixelWidth, vBmp.PixelHeight, d, s);
+            boxPhonePending = new BoxPhonePending(id, ownerSession, d.Id, stamp, capturedAtUnixMs, hwnd,
+                client, screen, width, height, vBmp!.PixelWidth, vBmp.PixelHeight, d, s);
             return new BoxPhoneFrame(id, width, height, stream.ToArray());
         }
         catch { boxPhonePending = null; return null; }
@@ -110,13 +111,14 @@ public partial class MainWindow
 
     // "Queued" only means the existing scrcpy control queue accepted down/up.
     // It is not proof that Android performed the requested operation.
-    internal string ApplyBoxPhoneTap(string ownerSession, string frameId, int x, int y)
+    internal string ApplyBoxPhoneTap(string ownerSession, string frameId, int x, int y, long expiresAt)
     {
         if (!Dispatcher.CheckAccess()) return "REJECTED";
         var frame = boxPhonePending;
         boxPhonePending = null; // Single use; consume even if rejected.
         if (frame == null || frame.OwnerSession != ownerSession || frame.Id != frameId ||
-            Stopwatch.GetElapsedTime(frame.CapturedAt).TotalMilliseconds > 750 ||
+            Stopwatch.GetElapsedTime(frame.CapturedAt).TotalMilliseconds >= 750 ||
+            DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() >= expiresAt ||
             !BoxPhoneTarget(frame.DeviceId, out var d, out var s) ||
             !ReferenceEquals(d, frame.Device) || !ReferenceEquals(s, frame.Control) ||
             Content is not FrameworkElement root || vBmp == null ||
@@ -139,6 +141,8 @@ public partial class MainWindow
                 return "REJECTED";
             // Never generate global OS input; send only to the exact existing native
             // control session already verified for this one selected S7.
+            if (Stopwatch.GetElapsedTime(frame.CapturedAt).TotalMilliseconds >= 750 ||
+                DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() >= expiresAt) return "REJECTED";
             if (!s.Touch(ControlMessages.ActionDown, norm.X, norm.Y))
             { boxPhoneFault = true; return "OUTCOME_UNKNOWN"; }
             if (!s.Touch(ControlMessages.ActionUp, norm.X, norm.Y))
