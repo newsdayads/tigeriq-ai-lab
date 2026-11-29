@@ -15,6 +15,7 @@ export function createInputController({sessionId, readContext, applyNative, cloc
   const point=p=>p && {x:p.x,y:p.y};
   return {
     close(){closed=true;},
+    nextSequence(){return lastSequence+1;},
     async submit(raw){
       if (closed || faulted) return deny('CONTROLLER_STOPPED');
       if (busy) return deny('CONTROLLER_BUSY');
