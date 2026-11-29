@@ -175,7 +175,7 @@ describe('TigerIQ LIVE project portfolio', () => {
     const issue = {
       number: 5827,
       title: '[P2][TIGERIQ AUTO BUSINESS] G0',
-      body: 'PROJECT_ID=tigeriq-auto-business\\nPROJECT_NAME=TigerIQ Auto Business',
+      body: 'PROJECT_ID=tigeriq-auto-business\nPROJECT_NAME=TigerIQ Auto Business',
     };
     const rows = annotatePortfolioRows([{
       number: issue.number, title: issue.title, workKind: 'WORK', status: 'WAITING',
