@@ -27,7 +27,14 @@ public partial class MainWindow
         boxPhoneBridge=new BoxPhonePipe(pipeName,capability,async (request,ct)=>
             await Dispatcher.InvokeAsync(()=>HandleBoxPhoneRequest(request,ct,locallyApprovedDeviceId),
                 DispatcherPriority.Normal,ct).Task);
-        Closed+=async (_,_)=>{if(boxPhoneBridge is { } bridge)await bridge.DisposeAsync();};
+        Closed+=async (_,_)=>await StopBoxPhoneBridgeAsync();
+    }
+
+    private async Task StopBoxPhoneBridgeAsync()
+    {
+        boxPhonePending=null;
+        var bridge=boxPhoneBridge;boxPhoneBridge=null;
+        if(bridge!=null)await bridge.DisposeAsync();
     }
 
     private object BoxPhoneWindowInfo(BoxPhonePending f)=>new {
