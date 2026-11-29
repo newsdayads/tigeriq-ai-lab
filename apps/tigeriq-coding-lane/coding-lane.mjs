@@ -6,6 +6,7 @@ import {validateCodingFastHealthResponse} from '../shared/coding-core-health-res
 import {createHash,randomUUID} from 'node:crypto';
 import {Pool} from 'pg';
 import {withPc01LocalInferenceSlot} from '../tigeriq-core/pc01-local-inference-slot.mjs';
+import {invokeNv09PreferredLocal} from './nv09-polystrata.mjs';
 import {branchName,checkGateState,extractCanonicalAllowedPaths,isRetryableAiError,parseJsonObject,safeRepoPath,validateChanges} from './policy.mjs';
 import {assertSafeFileChange} from './safety-guard.mjs';
 import {compactPromptForChanges,currentFilesFromPrompt,expandCompactChanges,installAiJsonTransport,parseModelJson} from './ai-json-transport.mjs';
@@ -883,7 +884,12 @@ export function invokeCodingOllamaResource(resource,prompt,{
 }={}){
   const baseUrl=codingOllamaBaseUrlForResource(resource,{workerUrl,managerUrl});
   if(resource.id==='NV08')return invokeOllamaManagerJson(resource.model,prompt,{fetchImpl,baseUrl,timeoutMs});
-  if(resource.id==='NV09')return invokeNv09NativeCoder(resource.model,prompt,{fetchImpl,baseUrl,maxTokens,timeoutMs});
+  if(resource.id==='NV09')return invokeNv09PreferredLocal(prompt,{
+    enabled:process.env.TIGERIQ_NV09_POLYSTRATA==='enabled',
+    fetchImpl,maxTokens,timeoutMs,apiKey:process.env.TIGERIQ_POLYSTRATA_API_KEY||'',
+    fallback:()=>invokeNv09NativeCoder(resource.model,prompt,{fetchImpl,baseUrl,maxTokens,timeoutMs}),
+    onEvidence:receipt=>console.info(JSON.stringify({event:'NV09_LOCAL_ENGINE',employeeId:'NV09',...receipt})),
+  });
   return invokeOllamaChat(resource.model,prompt,{fetchImpl,baseUrl,maxTokens,timeoutMs});
 }
 async function invoke(r,prompt,{ollamaTimeoutMs=null}={}){
