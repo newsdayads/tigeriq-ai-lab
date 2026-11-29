@@ -67,6 +67,20 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
  let active=null,last=0,globalFails=0,globalWindow=0;
  const failures=new Map(),verified=new Map();
  const min=60000;
+ const sessions=new Map(),challenges=new Map();
+ const SESSION='__Host-boxphone-session',CHALLENGE='__Host-boxphone-login';
+ const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
+ const key=()=>crypto.randomBytes(32).toString('base64url');
+ function prune(map,now){for(const [k,v] of map)if(v<=now)map.delete(k)}
+ function loginPage(token,error=''){
+   return '<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>BoxPhone · Đăng nhập</title><style>*{box-sizing:border-box}body{margin:0;background:#0b101a;color:#e7edf5;font:16px system-ui;min-height:100dvh;display:grid;place-items:center;padding:22px}main{width:min(100%,380px);background:#131c29;border:1px solid #334155;padding:28px;border-radius:18px}h1{font-size:24px}p{color:#94a3b8}label{display:block;margin-top:16px}input,button{display:block;width:100%;padding:14px;border-radius:9px;font:inherit;margin-top:7px}input{background:#0b101a;border:1px solid #475569;color:white}button{border:0;background:#2563eb;color:white;margin-top:22px;font-weight:bold}.err{color:#fca5a5}</style><main><h1>TigerIQ BoxPhone</h1><p>Đăng nhập để xem trực tiếp</p><form method="POST" action="/login"><input type="hidden" name="csrf" value="'+token+'"><label>Tài khoản<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64" value="Admin"></label><label>Mật khẩu<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label><button>Đăng nhập</button></form><p class="err">'+error+'</p></main></html>';
+ }
+ function issueLogin(res,send,status=200,error=''){
+   prune(challenges,Date.now());if(challenges.size>=1024)return send(429,'Try again later');
+   const token=key();challenges.set(token,Date.now()+300000);
+   res.setHeader('Set-Cookie',CHALLENGE+'='+token+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=300');
+   send(status,loginPage(token,error),'text/html; charset=utf-8');
+ }
  function authenticate(req){
    const now=Date.now(),header=req.headers.authorization||'';
    if(!header.startsWith('Basic ')||header.length>512)return 401;
@@ -96,14 +110,37 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
    return entry.count>=6?429:401;
  }
  const server=http.createServer(async(req,res)=>{
-  res.setHeader('Cache-Control','private, no-store, max-age=0');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+  res.setHeader('Cache-Control','private, no-store, max-age=0');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   const send=(code,data,type='text/plain; charset=utf-8')=>{res.writeHead(code,{'Content-Type':type});res.end(data)};
-  if(req.method!=='GET')return send(405,'Read only');
-  if(req.url==='/healthz')return send(200,'ok');
+  if(req.method==='GET'&&req.url==='/healthz')return send(200,'ok');
   if(req.headers['x-forwarded-host']!==HOST||req.headers['x-forwarded-proto']!=='https')return send(421,'Wrong host');
+  const now=Date.now();prune(sessions,now);
+  if(req.method==='POST'&&req.url==='/login'){
+    const origin=req.headers.origin,site=req.headers['sec-fetch-site'];
+    if(site==='cross-site'||(origin&&origin!=='https://'+HOST))return send(403,'Origin denied');
+    if(!String(req.headers['content-type']||'').startsWith('application/x-www-form-urlencoded'))return send(415,'Unsupported');
+    let body='';try{for await(const chunk of req){body+=chunk.toString('utf8');if(Buffer.byteLength(body)>4096)return send(413,'Too large')}}catch{return send(400,'Invalid request')}
+    const fields=new URLSearchParams(body),token=fields.get('csrf'),challenge=cookie(req,CHALLENGE);
+    prune(challenges,Date.now());if(!token||token!==challenge||!challenges.has(token))return issueLogin(res,send,403,'Phiên đăng nhập hết hạn. Vui lòng thử lại.');
+    challenges.delete(token);
+    const user=fields.get('username')||'',pass=fields.get('password')||'';
+    if(user.length>64||pass.length>256||user.includes(':'))return issueLogin(res,send,400,'Thông tin không hợp lệ.');
+    const auth=authenticate({headers:{...req.headers,authorization:'Basic '+Buffer.from(user+':'+pass).toString('base64')},socket:req.socket});
+    if(auth!==200)return issueLogin(res,send,auth,auth===429?'Tạm khóa do thử quá nhiều. Vui lòng thử lại sau.':'Tài khoản hoặc mật khẩu không đúng.');
+    if(sessions.size>=128)return send(429,'Try again later');
+    const id=key(),end=Math.min(Date.now()+8*3600000,user==='owner'?expires:Infinity);
+    if(end<=Date.now())return issueLogin(res,send,401,'Tài khoản đã hết hạn.');
+    sessions.set(id,end);
+    res.setHeader('Set-Cookie',[SESSION+'='+id+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+Math.floor((end-Date.now())/1000),CHALLENGE+'=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0']);
+    res.writeHead(303,{Location:'/'});return res.end();
+  }
+  if(req.method!=='GET')return send(405,'Read only');
+  if(req.url==='/'&&req.headers['sec-fetch-site']==='cross-site')return issueLogin(res,send);
   if(req.headers['sec-fetch-site']==='cross-site')return send(403,'Origin denied');
-  const auth=authenticate(req);
-  if(auth!==200){if(auth===429)return send(429,'Try again later');res.setHeader('WWW-Authenticate','Basic realm="TigerIQ BoxPhone Preview", charset="UTF-8"');return send(401,'Owner authentication required')}
+  if(!sessions.has(cookie(req,SESSION))){
+    if(req.url==='/')return issueLogin(res,send);
+    return send(401,'Owner authentication required');
+  }
   if(req.url==='/')return send(200,html,'text/html; charset=utf-8');
   if(req.url==='/viewer.js')return send(200,js,'text/javascript; charset=utf-8');
   if(req.url!=='/frame')return send(404,'Not found');
