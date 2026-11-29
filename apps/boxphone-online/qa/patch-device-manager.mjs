@@ -14,7 +14,7 @@ export function removeAdbPermissionMutationBlock(input){
   const start='            if (type == "wifi" && Store.Settings.LanAuto)';
   const end='            ChooseTransport(d);';
   const a=source.indexOf(start),b=source.indexOf(end,a);
-  if(a<0||b<a||source.indexOf(start,a+1)>=0)throw Error('LAN_BLOCK_RANGE_MISMATCH');
+  if(a<0||b<a||source.split(start).length!==2||source.split(end).length!==2)throw Error('LAN_BLOCK_RANGE_MISMATCH');
   const removed=source.slice(a,b);
   if(!removed.includes('settings put global adb_allowed_connection_time'))
     throw Error('API30_ADB_MUTATION_NOT_IN_REMOVED_BLOCK');
