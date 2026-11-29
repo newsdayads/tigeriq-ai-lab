@@ -3,6 +3,7 @@ import {createBoxPhoneOwnerAuth} from './owner-auth.mjs';
 import {createInputController} from './input-controller.mjs';
 import {validateWindowScope} from './window-scope.mjs';
 import {FRAME_MAX_AGE_MS} from './request-preflight.mjs';
+import {page,style,script} from './web-ui.mjs';
 
 const HOST='boxphone.tigeriq.io.vn';
 const ORIGIN='https://'+HOST;
@@ -73,6 +74,16 @@ export function createBoxPhoneServer({config,authOptions,adapter,approvedDeviceI
         if(res.statusCode===200)reset();
         return;
       }
+      if(['/', '/boxphone.css','/boxphone.js'].includes(path)&&req.method==='GET'){
+        if(!auth.session(req)){
+          if(path==='/'){res.writeHead(303,{...safeHeaders,Location:'/__auth/google'});return res.end();}
+          return json(res,401,{error:'LOGIN_REQUIRED'});
+        }
+        const assets={'/':[page,'text/html; charset=utf-8'],'/boxphone.css':[style,'text/css; charset=utf-8'],'/boxphone.js':[script,'text/javascript; charset=utf-8']};
+        const [body,type]=assets[path];
+        res.writeHead(200,{...safeHeaders,'Content-Type':type,'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"});
+        return res.end(body);
+      }
       if(path==='/api/session'&&req.method==='GET'){
         const s=auth.session(req);
         return s?json(res,200,{csrf:s.csrf,expiresAt:s.expiresAt}):json(res,401,{error:'LOGIN_REQUIRED'});
@@ -93,7 +104,7 @@ export function createBoxPhoneServer({config,authOptions,adapter,approvedDeviceI
         if(stopped||!auth.authorizeMutation(req)||!validFrame(f,clock()))return json(res,503,{error:'FRAME_UNAVAILABLE'});
         // Retain metadata only, not screen bytes; copy trusted window data.
         e.frame={id:f.id,sessionId:s.id,capturedAt:f.capturedAt,deviceIds:[...f.deviceIds],window:{...f.window}};
-        res.writeHead(200,{...safeHeaders,'Content-Type':'image/png','Content-Length':f.png.length,'X-BoxPhone-Frame':f.id});
+        res.writeHead(200,{...safeHeaders,'Content-Type':'image/png','Content-Length':f.png.length,'X-BoxPhone-Frame':f.id,'X-BoxPhone-Sequence':String(e.controller.nextSequence())});
         return res.end(f.png);
       }
       if(Object.keys(body).some(k=>!['frameId','sequence','point'].includes(k))||
