@@ -35,3 +35,7 @@ test('native rejection consumes sequence',async()=>{const s=setup({applyNative:a
 test('clock reversal stops controller',async()=>{const s=setup();await s.submit();s.setTick(99);assert.equal((await s.submit({sequence:2})).reason,'CLOCK_INVALID');});
 test('closed controller refuses input',async()=>{const s=setup();s.controller.close();assert.equal((await s.submit()).reason,'CONTROLLER_STOPPED');});
 test('context failure rejects safely',async()=>{const s=setup({readContext:()=>{throw Error('unavailable')}});assert.equal((await s.submit()).reason,'CONTEXT_UNAVAILABLE');});
+
+test('valid swipe forwards bounded gesture',async()=>{const s=setup();assert.equal((await s.submit({action:'swipe',start:{x:5,y:6},end:{x:70,y:60},durationMs:200})).ok,true);assert.deepEqual({start:s.calls[0].start,end:s.calls[0].end,durationMs:s.calls[0].durationMs},{start:{x:5,y:6},end:{x:70,y:60},durationMs:200});});
+test('valid scroll forwards normalized deltas',async()=>{const s=setup();assert.equal((await s.submit({action:'scroll',point:{x:50,y:40},deltaX:0.2,deltaY:-0.5})).ok,true);assert.equal(s.calls[0].deltaY,-0.5);});
+test('valid printable ASCII text is forwarded without point or clipboard data',async()=>{const s=setup();assert.equal((await s.submit({action:'text',text:'VIN 123'})).ok,true);assert.equal(s.calls[0].text,'VIN 123');assert.equal('point' in s.calls[0],false);});
