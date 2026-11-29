@@ -55,13 +55,13 @@ const cases = [
   ["C:/assets/scene.json", false], ["a//scene.json", true],
   ["assets/" + "x".repeat(510), false],
   [Array(18).fill("a").join("/") + "/x.json", false],
-  ["assets/scene\\u0000.json", false]
+  ["assets/scene" + String.fromCharCode(0) + ".json", false]
 ];
 for (const [input, expected] of cases) {
   const actual = safeLottieArchivePath(input);
   if (actual !== expected) throw new Error(JSON.stringify({input, expected, actual}));
 }
-const selected = /^(?:a|animations)\\/[^/]+\\.json$/;
+const selected = new RegExp("^(?:a|animations)/[^/]+[.]json$");
 if (selected.test("a//scene.json")) throw new Error("empty-segment alias selected as animation");
 if (!selected.test("a/scene.json")) throw new Error("normal animation path rejected");
 process.stdout.write(JSON.stringify({result:"PASS", cases:cases.length,
