@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createInputController} from './input-controller.mjs';
 const origin='https://boxphone.tigeriq.io.vn';
 const setup=(opts={})=>{
-  let tick=100,now=10000,ctx, calls=[];
+  let tick=100,now=10000,ctx,calls=[];
   const w={hwnd:'w',pid:42,processStartId:'p',generation:'g',frameId:'f',width:100,height:80};
   ctx={origin,sameOrigin:true,csrfVerified:true,session:{verifiedOwner:true,audience:origin,id:'s',expiresAt:11000},
     activeSessionId:'s',frame:{id:'f',sessionId:'s',capturedAt:9500,deviceIds:['s7']},
@@ -14,7 +14,7 @@ const setup=(opts={})=>{
   const submit=(r={})=>controller.submit({frameId:'f',sequence:1,action:'tap',point:{x:5,y:6},...r});
   return {controller,ctx,calls,submit,setTick:v=>tick=v,setNow:v=>now=v};
 };
-test('valid intent forwards only typed fields and server target',async()=>{const s=setup();assert.equal((await s.submit({deviceIds:['other'],command:'forbidden'})).ok,true);assert.deepEqual(s.calls[0].deviceIds,['s7']);assert.equal('command' in s.calls[0],false);assert.equal(s.calls[0].expiresAt,10250);});
+test('valid intent forwards only typed tap fields and server target',async()=>{const s=setup();assert.equal((await s.submit({deviceIds:['other'],command:'forbidden'})).ok,true);assert.deepEqual(s.calls[0].deviceIds,['s7']);assert.equal(s.calls[0].action,'tap');assert.equal('command' in s.calls[0],false);assert.equal(s.calls[0].expiresAt,10250);});
 test('replayed sequence never dispatched',async()=>{const s=setup();await s.submit();assert.equal((await s.submit()).reason,'SEQUENCE_DENIED');assert.equal(s.calls.length,1);});
 test('rate limit and retry after interval',async()=>{const s=setup();await s.submit();await s.submit({sequence:2});assert.equal((await s.submit({sequence:3})).reason,'RATE_LIMITED');s.setTick(1100);assert.equal((await s.submit({sequence:3})).ok,true);});
 test('wrong origin blocked',async()=>{const s=setup();s.ctx.origin='https://example.invalid';assert.equal((await s.submit()).reason,'ORIGIN_DENIED');assert.equal(s.calls.length,0);});
@@ -24,12 +24,9 @@ test('window changed blocked',async()=>{const s=setup();s.ctx.observedWindow.hwn
 test('window resized blocked',async()=>{const s=setup();s.ctx.observedWindow.width=101;assert.equal((await s.submit()).reason,'CLIENT_RESIZED');});
 test('occluded window blocked',async()=>{const s=setup();s.ctx.observedWindow.occluded=true;assert.equal((await s.submit()).reason,'WINDOW_UNSAFE');});
 test('out of bounds blocked',async()=>{const s=setup();assert.equal((await s.submit({point:{x:100,y:5}})).reason,'OUTSIDE_CLIENT_RECT');});
-test('swipe endpoint validated',async()=>{const s=setup();assert.equal((await s.submit({action:'swipe',end:{x:100,y:6},durationMs:200})).reason,'OUTSIDE_CLIENT_RECT');});
-test('valid swipe',async()=>{const s=setup();assert.equal((await s.submit({action:'swipe',end:{x:7,y:8},durationMs:200})).ok,true);});
-test('invalid swipe duration',async()=>{const s=setup();assert.equal((await s.submit({action:'swipe',end:{x:7,y:8},durationMs:2000})).reason,'INVALID_DURATION');});
-test('invalid scroll delta',async()=>{const s=setup();assert.equal((await s.submit({action:'scroll',delta:99})).reason,'INVALID_SCROLL');});
-test('valid scroll',async()=>{const s=setup();assert.equal((await s.submit({action:'scroll',delta:-2})).ok,true);});
-test('no shell or text',async()=>{const s=setup();assert.equal((await s.submit({action:'shell'})).reason,'ACTION_DENIED');assert.equal((await s.submit({action:'text'})).reason,'ACTION_DENIED');});
+test('swipe rejected before native dispatch',async()=>{const s=setup();assert.equal((await s.submit({action:'swipe',end:{x:7,y:8},durationMs:200})).reason,'ACTION_DENIED');assert.equal(s.calls.length,0);});
+test('scroll rejected before native dispatch',async()=>{const s=setup();assert.equal((await s.submit({action:'scroll',delta:-2})).reason,'ACTION_DENIED');assert.equal(s.calls.length,0);});
+test('shell and text rejected',async()=>{const s=setup();assert.equal((await s.submit({action:'shell'})).reason,'ACTION_DENIED');assert.equal((await s.submit({action:'text'})).reason,'ACTION_DENIED');assert.equal(s.calls.length,0);});
 test('unapproved group blocked',async()=>{const s=setup();s.ctx.currentDeviceIds=['note8'];s.ctx.frame.deviceIds=['note8'];assert.equal((await s.submit()).reason,'DEVICE_SCOPE_DENIED');});
 test('concurrent dispatch blocked',async()=>{let release;const s=setup({applyNative:i=>new Promise(r=>release=()=>r({sequence:i.sequence,frameId:i.frameId,outcome:'applied'}))});const first=s.submit();assert.equal((await s.submit({sequence:2})).reason,'CONTROLLER_BUSY');release();assert.equal((await first).ok,true);});
 test('uncertain native failure stops controller',async()=>{const s=setup({applyNative:async()=>{throw Error('transport')}});assert.equal((await s.submit()).reason,'NATIVE_OUTCOME_UNKNOWN');assert.equal((await s.submit({sequence:2})).reason,'CONTROLLER_STOPPED');});
