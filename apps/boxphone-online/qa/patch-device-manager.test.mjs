@@ -35,7 +35,7 @@ test('removes the exact API30 and xwdb ADB permission mutations while preserving
 });
 
 test('fails closed if the API30 mutation is outside the removed startup block',()=>{
-  assert.throws(()=>removeAdbPermissionMutationBlock(realisticSource({api30Inside:false}).replace(lanStart,api30Mutation+'\n'+lanStart)),{message:'ADB_MUTATION_REMAINS'});
+  assert.throws(()=>removeAdbPermissionMutationBlock(realisticSource({api30Inside:false}).replace(lanStart,api30Mutation+'\n'+lanStart)),{message:'API30_ADB_MUTATION_NOT_IN_REMOVED_BLOCK'});
 });
 
 test('fails closed if the exact xwdb mutation anchor is missing',()=>{
