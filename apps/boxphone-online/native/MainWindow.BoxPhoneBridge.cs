@@ -26,8 +26,15 @@ public partial class MainWindow
            !BoxPhoneTarget(locallyApprovedDeviceId,out _,out _))
             throw new InvalidOperationException("BRIDGE_SCOPE_DENIED");
         boxPhoneBridge=new BoxPhonePipe(pipeName,capability,async (request,ct)=>
-            await Dispatcher.InvokeAsync(()=>HandleBoxPhoneRequest(request,ct,locallyApprovedDeviceId),
-                DispatcherPriority.Normal,ct).Task);
+        {
+            // DispatcherOperation<Task<object?>> must be awaited twice: first marshal
+            // onto WPF, then await the async handler's actual result.
+            var operation=Dispatcher.InvokeAsync(
+                ()=>HandleBoxPhoneRequest(request,ct,locallyApprovedDeviceId),
+                DispatcherPriority.Normal,ct);
+            var handlerTask=await operation.Task;
+            return await handlerTask;
+        });
         Closed+=async (_,_)=>await StopBoxPhoneBridgeAsync();
     }
 
