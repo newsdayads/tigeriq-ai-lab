@@ -30,15 +30,7 @@ internal sealed class BoxPhoneWebHost : IAsyncDisposable
            !Regex.IsMatch(pipeName,@"\ATigerIQ\.BoxPhone\.[a-f0-9]{32}\z")||
            !Regex.IsMatch(clientId,@"\A[A-Za-z0-9_-]+\.apps\.googleusercontent\.com\z")||
            port<0||port>65535)throw new InvalidOperationException("HOST_CONFIG_DENIED");
-        var start=new ProcessStartInfo(nodeExe){
-            UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
-            RedirectStandardOutput=true,RedirectStandardError=true,
-            WorkingDirectory=Path.GetDirectoryName(scriptPath)!
-        };
-        start.ArgumentList.Add(scriptPath);
-        // Prevent ambient NODE_OPTIONS preload/debug flags from altering startup.
-        start.Environment.Remove("NODE_OPTIONS");
-        start.Environment.Remove("NODE_PATH");
+        var start=CreateStartInfo(nodeExe,scriptPath);
         var child=Process.Start(start)??throw new InvalidOperationException("HOST_START_FAILED");
         // Drain diagnostics without retaining secrets, screen content or payloads.
         child.ErrorDataReceived+=(_,_)=>{};
@@ -58,6 +50,25 @@ internal sealed class BoxPhoneWebHost : IAsyncDisposable
             return new BoxPhoneWebHost(child,actual);
         }
         catch{await StopAsync(child);throw;}
+    }
+
+    // Absolute executable and script; no inherited runtime flags, proxy settings,
+    // CA overrides, credentials or PATH search from the invoking process.
+    internal static ProcessStartInfo CreateStartInfo(string nodeExe,string scriptPath)
+    {
+        var windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        if(!OperatingSystem.IsWindows()||!Path.IsPathFullyQualified(windows))
+            throw new InvalidOperationException("HOST_OS_DENIED");
+        var start=new ProcessStartInfo(nodeExe){
+            UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
+            RedirectStandardOutput=true,RedirectStandardError=true,
+            WorkingDirectory=Path.GetDirectoryName(scriptPath)!
+        };
+        start.ArgumentList.Add(scriptPath);
+        start.Environment.Clear();
+        start.Environment["SystemRoot"]=windows;
+        start.Environment["WINDIR"]=windows;
+        return start;
     }
 
     internal Task WaitForExitAsync()=>child.WaitForExitAsync();
