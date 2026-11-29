@@ -30,7 +30,7 @@ export function patchDeviceManager(bytes){
   replace('    readonly Dispatcher ui;',`    readonly Dispatcher ui;
     readonly string? boxPhoneUsbAddr = SingleAddr;
     bool BoxPhoneUsbTarget(string addr) =>
-        boxPhoneUsbAddr != null && Regex.IsMatch(boxPhoneUsbAddr, @"\\A[A-Za-z0-9]{6,64}\\z") &&
+        boxPhoneUsbAddr != null && Regex.IsMatch(boxPhoneUsbAddr, @"\A[A-Za-z0-9]{6,64}\z") &&
         !AdbClient.IsWifiSerial(boxPhoneUsbAddr) &&
         string.Equals(addr, boxPhoneUsbAddr, StringComparison.Ordinal);
 `);
