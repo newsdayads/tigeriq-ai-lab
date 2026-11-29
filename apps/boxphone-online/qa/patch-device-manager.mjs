@@ -8,16 +8,20 @@ const expected='f31d8c05c42af0a3d70e334d71f75a487abcb3f0';
 const hash=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
 export function removeAdbPermissionMutationBlock(input){
   if(typeof input!=='string')throw Error('PATCH_SOURCE_INVALID');
+  const xwMutation='        try { await AdbClient.ShellAsync(xw, "settings put global adb_allowed_connection_time 0", 8000); } catch { }';
+  if(input.split(xwMutation).length!==2)throw Error('XWDB_ADB_MUTATION_ANCHOR_MISMATCH');
+  let source=input.replace(xwMutation,'        // BoxPhone: xwdb authorization mutation disabled.');
   const start='            if (type == "wifi" && Store.Settings.LanAuto)';
   const end='            ChooseTransport(d);';
-  const a=input.indexOf(start),b=input.indexOf(end,a);
-  if(a<0||b<a||input.indexOf(start,a+1)>=0)throw Error('PATCH_RANGE_MISMATCH');
-  const removed=input.slice(a,b);
-  const marker='adb_allowed_connection_time';
-  if(!removed.toLowerCase().includes(marker))throw Error('ADB_MUTATION_NOT_IN_REMOVED_BLOCK');
-  const output=input.slice(0,a)+input.slice(b);
-  if(output.toLowerCase().includes(marker))throw Error('ADB_MUTATION_REMAINS');
-  return output;
+  const a=source.indexOf(start),b=source.indexOf(end,a);
+  if(a<0||b<a||source.indexOf(start,a+1)>=0)throw Error('LAN_BLOCK_RANGE_MISMATCH');
+  const removed=source.slice(a,b);
+  if(!removed.includes('settings put global adb_allowed_connection_time'))
+    throw Error('API30_ADB_MUTATION_NOT_IN_REMOVED_BLOCK');
+  source=source.slice(0,a)+source.slice(b);
+  if(source.includes('settings put global adb_allowed_connection_time'))
+    throw Error('ADB_MUTATION_REMAINS');
+  return source;
 }
 export function boxPhoneUsbTargetDeclaration(){
   return String.raw`    readonly string? boxPhoneUsbAddr = SingleAddr;
@@ -55,6 +59,7 @@ export function patchDeviceManager(bytes){
   // Remove the entire automatic privilege persistence, LAN, autoboot, keyboard
   // and power-setting block from this candidate, even if config changes.
 
+  replace('    public static async Task<string> HealViaXwdbAsync(string usbAddr, string xw, string? expectAid)\n    {','    public static async Task<string> HealViaXwdbAsync(string usbAddr, string xw, string? expectAid)\n    {\n        if (SingleAddr != null) return "BOXPHONE_XWDB_DISABLED";');
   replace('    bool TryHealViaXwdb(string addr)\n    {','    bool TryHealViaXwdb(string addr)\n    {\n        if (boxPhoneUsbAddr != null) return false;');
   replace('        infoTimer.Start(); wifiTimer.Start();','        infoTimer.Start(); // no WiFi reconnect or LAN discovery timer');
   replace('        if (Store.Settings.LanAuto) _ = Task.Delay(4000).ContinueWith(_ => ui.BeginInvoke(() => _ = LanDiscoverAsync()), TaskScheduler.Default);','        // no automatic LAN discovery');
