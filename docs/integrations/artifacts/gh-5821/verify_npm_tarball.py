@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Offline, non-extracting npm tarball auditor for the GH-5821 R05 gate.
+
+Verifies caller-supplied npm SHA-512 SRI (and optional SHA-1 shasum), validates
+bounded gzip/tar metadata, rejects unsafe member types/paths/duplicates, and
+reports package.json lifecycle/dependency metadata. It never extracts or runs code.
+"""
+from __future__ import annotations
+import argparse, base64, hashlib, io, json, os, re, sys, tarfile
+from pathlib import PurePosixPath
+
+MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
+MAX_MEMBERS = 10_000
+MAX_MEMBER_BYTES = 64 * 1024 * 1024
+MAX_TOTAL_BYTES = 256 * 1024 * 1024
+LIFECYCLE = ("preinstall", "install", "postinstall", "prepare")
+
+class Reject(ValueError):
+    pass
+
+def _read_archive(path: str) -> bytes:
+    try:
+        size = os.path.getsize(path)
+        if size > MAX_ARCHIVE_BYTES:
+            raise Reject("compressed archive size limit exceeded")
+        with open(path, "rb") as stream:
+            raw = stream.read(MAX_ARCHIVE_BYTES + 1)
+    except OSError as exc:
+        raise Reject(f"cannot read archive: {exc}") from exc
+    if len(raw) > MAX_ARCHIVE_BYTES:
+        raise Reject("compressed archive size limit exceeded")
+    if not raw.startswith(b"\x1f\x8b"):
+        raise Reject("npm tarball must be gzip-compressed")
+    return raw
+
+def _verify_integrity(raw: bytes, expected: str, expected_shasum: str | None) -> dict:
+    match = re.fullmatch(r"sha512-([A-Za-z0-9+/]+={0,2})", expected or "")
+    if not match:
+        raise Reject("expected SRI must be a single sha512-<base64> value")
+    actual_sha512 = hashlib.sha512(raw).digest()
+    actual_sri = "sha512-" + base64.b64encode(actual_sha512).decode("ascii")
+    if actual_sri != expected:
+        raise Reject("npm SHA-512 SRI mismatch")
+    actual_sha1 = hashlib.sha1(raw).hexdigest()
+    if expected_shasum is not None and actual_sha1.lower() != expected_shasum.lower():
+        raise Reject("npm SHA-1 shasum mismatch")
+    return {"sri": actual_sri, "sha1": actual_sha1, "sha256": hashlib.sha256(raw).hexdigest()}
+
+def _safe_name(name: str) -> str:
+    if not name or "\\" in name or name.startswith("/"):
+        raise Reject(f"unsafe tar path: {name!r}")
+    path = PurePosixPath(name)
+    if path.is_absolute() or any(part in ("", ".", "..") for part in name.split("/")):
+        raise Reject(f"unsafe tar path: {name!r}")
+    if not (name == "package" or name.startswith("package/")):
+        raise Reject(f"tar member outside package/: {name!r}")
+    return name
+
+def audit(path: str, expected_sri: str, expected_name: str, expected_version: str,
+          expected_shasum: str | None = None) -> dict:
+    raw = _read_archive(path)
+    digests = _verify_integrity(raw, expected_sri, expected_shasum)
+    try:
+        archive = tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz")
+    except (tarfile.TarError, OSError, EOFError) as exc:
+        raise Reject(f"invalid gzip/tar archive: {exc}") from exc
+    with archive:
+        members = archive.getmembers()
+        if not members:
+            raise Reject("empty tar archive")
+        if len(members) > MAX_MEMBERS:
+            raise Reject("tar member-count limit exceeded")
+        names, total = set(), 0
+        package_json = None
+        for member in members:
+            name = _safe_name(member.name)
+            if name in names:
+                raise Reject(f"duplicate tar member: {name}")
+            names.add(name)
+            if member.issym() or member.islnk() or member.isdev() or member.isfifo():
+                raise Reject(f"unsafe tar member type: {name}")
+            if not (member.isfile() or member.isdir()):
+                raise Reject(f"unsupported tar member type: {name}")
+            if member.size < 0 or member.size > MAX_MEMBER_BYTES:
+                raise Reject(f"tar member size limit exceeded: {name}")
+            total += member.size
+            if total > MAX_TOTAL_BYTES:
+                raise Reject("total uncompressed size limit exceeded")
+            if name == "package/package.json":
+                if not member.isfile():
+                    raise Reject("package/package.json must be a regular file")
+                if member.size > 2 * 1024 * 1024:
+                    raise Reject("package.json size limit exceeded")
+                handle = archive.extractfile(member)
+                if handle is None:
+                    raise Reject("cannot read package/package.json")
+                try:
+                    package_json = json.loads(handle.read().decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise Reject(f"invalid package.json: {exc}") from exc
+        if package_json is None:
+            raise Reject("package/package.json missing")
+    if not isinstance(package_json, dict):
+        raise Reject("package.json root must be an object")
+    if package_json.get("name") != expected_name:
+        raise Reject(f"package name mismatch: {package_json.get('name')!r}")
+    if package_json.get("version") != expected_version:
+        raise Reject(f"package version mismatch: {package_json.get('version')!r}")
+    scripts = package_json.get("scripts") or {}
+    if not isinstance(scripts, dict):
+        raise Reject("package.json scripts must be an object")
+    lifecycle = {key: scripts[key] for key in LIFECYCLE if key in scripts}
+    for field in ("dependencies", "optionalDependencies"):
+        if package_json.get(field) is not None and not isinstance(package_json[field], dict):
+            raise Reject(f"package.json {field} must be an object")
+    return {
+        "result": "PASS", "package": package_json["name"], "version": package_json["version"],
+        "license": package_json.get("license"), "bin": package_json.get("bin"),
+        "scripts": scripts, "lifecycle_hooks": lifecycle,
+        "dependencies": package_json.get("dependencies", {}),
+        "optional_dependencies": package_json.get("optionalDependencies", {}),
+        "archive": {"bytes": len(raw), "member_count": len(members),
+                    "unpacked_bytes": total, "extraction_performed": False},
+        "digests": digests,
+        "scope": "tarball-integrity-and-package-manifest-only; not-provenance-or-transitive-audit"
+    }
+
+def self_test() -> dict:
+    def build(path: str, entries: list[tuple[str, bytes, str]]) -> bytes:
+        with tarfile.open(path, "w:gz") as tf:
+            for name, data, kind in entries:
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                if kind == "symlink":
+                    info.type = tarfile.SYMTYPE; info.linkname = "../../escape"; info.size = 0
+                    tf.addfile(info)
+                else:
+                    tf.addfile(info, io.BytesIO(data))
+        return open(path, "rb").read()
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        pkg = json.dumps({"name":"hyperframes","version":"0.9.106","license":"Apache-2.0",
+                          "scripts":{"install":"node setup.js"},"dependencies":{"adm-zip":"^0.6.1"}}).encode()
+        path = os.path.join(tmp, "valid.tgz")
+        raw = build(path, [("package/package.json", pkg, "file"), ("package/README.md", b"ok", "file")])
+        sri = "sha512-" + base64.b64encode(hashlib.sha512(raw).digest()).decode()
+        assert audit(path, sri, "hyperframes", "0.9.106")["lifecycle_hooks"] == {"install":"node setup.js"}
+        cases = {}
+        def reject(name, entries, expected_sri=None, expected_name="hyperframes", expected_version="0.9.106"):
+            p = os.path.join(tmp, name + ".tgz")
+            data = build(p, entries)
+            supplied = expected_sri or ("sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode())
+            try: audit(p, supplied, expected_name, expected_version)
+            except Reject as exc: cases[name] = str(exc)
+            else: raise AssertionError(f"{name}: malicious fixture unexpectedly accepted")
+        reject("path_traversal", [("package/package.json",pkg,"file"),("package/../escape",b"x","file")])
+        reject("outside_root", [("package/package.json",pkg,"file"),("other/file",b"x","file")])
+        reject("symlink", [("package/package.json",pkg,"file"),("package/link",b"","symlink")])
+        reject("duplicate", [("package/package.json",pkg,"file"),("package/package.json",pkg,"file")])
+        reject("wrong_version", [("package/package.json",pkg,"file")], expected_version="9.9.9")
+        reject("wrong_name", [("package/package.json",pkg,"file")], expected_name="other")
+        reject("bad_integrity", [("package/package.json",pkg,"file")],
+               expected_sri="sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")
+        return {"result":"PASS","valid_fixture":"PASS","rejected_cases":cases,
+                "case_count":len(cases),"scope":"synthetic-tarballs-only; no package installation or extraction"}
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("tarball", nargs="?")
+    parser.add_argument("--integrity")
+    parser.add_argument("--shasum")
+    parser.add_argument("--name", default="hyperframes")
+    parser.add_argument("--version", default="0.9.106")
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    try:
+        result = self_test() if args.self_test else audit(args.tarball, args.integrity, args.name, args.version, args.shasum) if args.tarball and args.integrity else parser.error("tarball and --integrity are required")
+    except Reject as exc:
+        print(json.dumps({"result":"FAIL","error":str(exc)}, indent=2), file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main())
