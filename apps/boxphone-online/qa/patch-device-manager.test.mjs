@@ -7,7 +7,7 @@ const lanStart='            if (type == "wifi" && Store.Settings.LanAuto)';
 const lanEnd='            ChooseTransport(d);';
 const api30Mutation='                        try { await AdbClient.ShellAsync(addr, "[ \\"$(settings get global adb_allowed_connection_time)\\" = 0 ] || settings put global adb_allowed_connection_time 0", 10000); } catch { }';
 
-function realisticSource({api30Inside=true,includeXw=true,duplicateLanStart=false}={}){
+function realisticSource({api30Inside=true,includeXw=true,duplicateLanStart=false,duplicateLanEnd=false}={}){
   return [
     'static async Task<string> FixKeyViaXwdbAsync(string xw){',
     ...(includeXw?[xwMutation]:[]),
@@ -21,7 +21,8 @@ function realisticSource({api30Inside=true,includeXw=true,duplicateLanStart=fals
     ...(api30Inside?['                    if (d.Sdk >= 30)',api30Mutation]:[]),
     ...(duplicateLanStart?[lanStart]:[]),
     lanEnd,
-    '            RefreshInfo(d);',
+    ...(duplicateLanEnd?[lanEnd]:[]),
+    '            RefreshInfo(d);'
     '}'
   ].join('\n');
 }
@@ -46,6 +47,7 @@ test('fails closed if the LAN block is missing or duplicated',()=>{
   const missing=realisticSource().replace(lanStart,'');
   assert.throws(()=>removeAdbPermissionMutationBlock(missing),{message:'LAN_BLOCK_RANGE_MISMATCH'});
   assert.throws(()=>removeAdbPermissionMutationBlock(realisticSource({duplicateLanStart:true})),{message:'LAN_BLOCK_RANGE_MISMATCH'});
+  assert.throws(()=>removeAdbPermissionMutationBlock(realisticSource({duplicateLanEnd:true})),{message:'LAN_BLOCK_RANGE_MISMATCH'});
 });
 
 test('fails closed if the removed LAN block does not contain the API30 mutation',()=>{
