@@ -55,7 +55,10 @@ export function patchWindow(bytes){
   const b=s.indexOf('            RenderAll();',a);
   if(a<0||b<a)throw Error('OTHER_ADB_ANCHOR_MISMATCH');
   s=s.slice(0,a)+'            // Candidate must never release another ADB server.\n'+s.slice(b);
-  s=one(s,'        if (Store.Settings.KillAdbOnExit && !SelfTest.On)','        if (false) // candidate never stops shared ADB server');
+  const closeStart=s.indexOf('        if (Store.Settings.KillAdbOnExit && !SelfTest.On)');
+  const closeEnd=s.indexOf('        closingDone = true;',closeStart);
+  if(closeStart<0||closeEnd<closeStart)throw Error('CLOSE_ANCHOR_MISMATCH');
+  s=s.slice(0,closeStart)+'        // Never stop the shared ADB server.\n        await Task.Delay(800);\n'+s.slice(closeEnd);
   return s;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
