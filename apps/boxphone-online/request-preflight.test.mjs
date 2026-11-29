@@ -12,7 +12,7 @@ const cases=[
  ['expired',{}, {session:{...ctx.session,expiresAt:now}},false],['other controller',{}, {activeSessionId:'other'},false],
  ['wrong origin',{}, {origin:'https://evil.invalid'},false],['missing origin',{}, {origin:null},false],
  ['cross origin',{}, {sameOrigin:false},false],['missing csrf',{}, {csrfVerified:false},false],
- ['other frame',{frameId:'other'},{},false],['stale',{}, {frame:{...ctx.frame,capturedAt:8999}},false],
+ ['other frame',{frameId:'other'},{},false],['stale',{}, {frame:{...ctx.frame,capturedAt:9250}},false],
  ['future frame',{}, {frame:{...ctx.frame,capturedAt:10001}},false],['foreign frame session',{}, {frame:{...ctx.frame,sessionId:'other'}},false],
  ['replay',{}, {lastSequence:1},false],['sequence gap',{sequence:2},{},false],['bad sequence',{sequence:'1'},{},false],
  ['unapproved device',{}, {currentDeviceIds:['note8'],frame:{...ctx.frame,deviceIds:['note8']}},false],
