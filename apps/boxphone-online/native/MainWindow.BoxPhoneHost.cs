@@ -10,13 +10,14 @@ namespace ControlPhone;
 public partial class MainWindow
 {
     private BoxPhoneWebHost? boxPhoneHost;
-    private bool boxPhoneHostStarting;
+    private bool boxPhoneHostStarting,boxPhoneHostStopping;
+    private IDisposable? boxPhonePackage;
     private BoxPhoneActivationPlan? boxPhoneActivation;
     // A trusted local caller supplies independently approved hashes, identity,
     // OAuth origin and exclusive writer. No remote activation path exists.
     internal async Task<int> StartBoxPhoneOnlineAsync(BoxPhoneActivationPlan plan,CancellationToken ct)
     {
-        if(!Dispatcher.CheckAccess()||boxPhoneHostStarting||boxPhoneHost!=null||
+        if(!Dispatcher.CheckAccess()||boxPhoneHostStarting||boxPhoneHostStopping||boxPhoneHost!=null||boxPhonePackage!=null||
            boxPhoneBridge!=null||boxPhoneActivation!=null||plan==null)
             throw new InvalidOperationException("HOST_SCOPE_DENIED");
         boxPhoneHostStarting=true;
@@ -29,11 +30,12 @@ public partial class MainWindow
             boxPhoneActivation=null;boxPhonePending=null;lifetime.Cancel();
         }
         Closing+=OnClosing;
+        IDisposable? package=null;
         try
         {
             if(!BoxPhoneTarget(plan.DeviceId,out _,out _))
                 throw new InvalidOperationException("HOST_SCOPE_DENIED");
-            await Task.Run(plan.VerifyPackage,lifetime.Token);
+            package=await Task.Run(plan.AcquirePackage,lifetime.Token);
             lifetime.Token.ThrowIfCancellationRequested();
             if(!BoxPhoneTarget(plan.DeviceId,out _,out _))
                 throw new InvalidOperationException("HOST_SCOPE_CHANGED");
@@ -42,14 +44,14 @@ public partial class MainWindow
                 plan.DeviceId,plan.GoogleClientId,plan.Port,lifetime.Token);
             if(lifetime.IsCancellationRequested||!IsLoaded||!BoxPhoneTarget(plan.DeviceId,out _,out _))
             {await host.DisposeAsync();throw new InvalidOperationException("HOST_SCOPE_CHANGED");}
-            boxPhoneHost=host;
+            boxPhoneHost=host;boxPhonePackage=package;package=null;
             Closing+=RevokeBoxPhoneOnClosing;
             Closed+=OnBoxPhoneClosed;
             _=ObserveBoxPhoneHostAsync(host);
             return host.Port;
         }
         catch{boxPhoneActivation=null;await StopBoxPhoneBridgeAsync();throw;}
-        finally{Closing-=OnClosing;CryptographicOperations.ZeroMemory(capability);boxPhoneHostStarting=false;}
+        finally{package?.Dispose();Closing-=OnClosing;CryptographicOperations.ZeroMemory(capability);boxPhoneHostStarting=false;}
     }
     private void RevokeBoxPhoneOnClosing(object? sender,CancelEventArgs e)
     {
@@ -69,8 +71,11 @@ public partial class MainWindow
         if(!Dispatcher.CheckAccess())throw new InvalidOperationException("DISPATCHER_REQUIRED");
         boxPhoneActivation=null;boxPhonePending=null;
         Closing-=RevokeBoxPhoneOnClosing;Closed-=OnBoxPhoneClosed;
+        if(boxPhoneHostStopping)return;
+        boxPhoneHostStopping=true;
         var host=boxPhoneHost;boxPhoneHost=null;
-        await StopBoxPhoneBridgeAsync();
-        if(host!=null)await host.DisposeAsync();
+        var package=boxPhonePackage;boxPhonePackage=null;
+        try{try{await StopBoxPhoneBridgeAsync();}finally{if(host!=null)await host.DisposeAsync();}}
+        finally{package?.Dispose();boxPhoneHostStopping=false;}
     }
 }
