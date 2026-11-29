@@ -196,9 +196,9 @@ def self_test():
             target=next(i for i in zf.infolist() if i.filename=="README.md")
             patch_central(crc,"README.md",16,"<I",(target.CRC ^ 1) & 0xffffffff)
         cases=[
-            ("traversal",mutated("traversal",lambda z:z.writestr("../escape",b"x")),"unsafe archive path"),
-            ("duplicate",mutated("duplicate",lambda z:z.writestr("README.md",b"x")),"duplicate ZIP member"),
-            ("symlink",mutated("symlink",lambda z:(lambda i:(setattr(i,"create_system",3),setattr(i,"external_attr",(stat.S_IFLNK|0o777)<<16),z.writestr(i,b"../outside")))(zipfile.ZipInfo("link"))),"symlink member"),
+            ("traversal",mutated("traversal",lambda z:z.writestr("../escape",b"x"),change=lambda x:x.pop("verification.json"),refresh=True),"unsafe archive path"),
+            ("duplicate",mutated("duplicate",lambda z:z.writestr("README.md",b"x"),change=lambda x:x.pop("verification.json"),refresh=True),"duplicate ZIP member"),
+            ("symlink",mutated("symlink",lambda z:(lambda i:(setattr(i,"create_system",3),setattr(i,"external_attr",(stat.S_IFLNK|0o777)<<16),z.writestr(i,b"../outside")))(zipfile.ZipInfo("link")),change=lambda x:x.pop("verification.json"),refresh=True),"symlink member"),
             ("hash",mutated("hash",change=lambda x:x.update({"README.md":b"tampered"})),"SHA-256 mismatch"),
             ("remote",mutated("remote",change=lambda x:x.update({"pilot-video.html":b'<img src="https://example.invalid/x"><img src="scene-01.svg"><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"HTML external/active"),
             ("inline_network",mutated("inline_network",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>fetch("https://example.invalid")</script><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"inline script contains network"),
