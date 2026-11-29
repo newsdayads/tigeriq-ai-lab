@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,writeFileSync,mkdirSync,rmSync,symlinkSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,mkdirSync,rmSync,symlinkSync,realpathSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {verifyGroup} from './verify-candidate.mjs';
 function fixture(t){
-  const root=mkdtempSync(join(tmpdir(),'boxphone-verifier-'));
+  const root=mkdtempSync(join(realpathSync.native(tmpdir()),'boxphone-verifier-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   const body='original',file=join(root,'a.mjs');
   writeFileSync(file,body);
