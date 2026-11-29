@@ -39,4 +39,19 @@ var original=File.ReadAllBytes(P(files[2]));File.AppendAllText(P(files[2]),"tamp
 File.WriteAllBytes(P(files[2]),original);File.AppendAllText(P(files[0]),"tampered");Denied(plan.VerifyPackage,"changed executable denied");
 File.WriteAllText(P(files[0]),"synthetic fixture "+files[0]);File.Delete(P(files[9]));Denied(plan.VerifyPackage,"missing transitive import denied");
 File.WriteAllText(P(files[9]),"synthetic fixture "+files[9]);plan.VerifyPackage();Check(true,"restored package verified");
+// Regression: verification alone must not leave the module writable before launch.
+using(var package=plan.AcquirePackage())
+{
+    Denied(()=>File.AppendAllText(P(files[2]),"late tamper"),"verified module write blocked during lease");
+    Denied(()=>File.Delete(P(files[0])),"verified executable delete blocked during lease");
+    Denied(()=>File.Move(P(files[9]),P(files[9])+".old"),"verified import rename blocked during lease");
+    Denied(()=>Directory.Move(Path.GetDirectoryName(P(files[2]))!,Path.GetDirectoryName(P(files[2]))!+".old"),"module directory rename blocked during lease");
+    Check(File.ReadAllBytes(P(files[2])).AsSpan().SequenceEqual(original),"verified content remains readable");
+}
+File.AppendAllText(P(files[2]),"released");File.WriteAllBytes(P(files[2]),original);
+Check(true,"lease releases handles after shutdown");
+using(var writer=new FileStream(P(files[2]),FileMode.Open,FileAccess.Write,FileShare.ReadWrite))
+    Denied(()=>{using var p=plan.AcquirePackage();},"existing writer denies activation");
+File.WriteAllBytes(P(files[2]),original);
+using(var package=plan.AcquirePackage())Check(true,"partial acquisition failure releases locks");
 Console.WriteLine("PASS_TOTAL="+count);
