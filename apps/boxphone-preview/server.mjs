@@ -1,4 +1,4 @@
-// BoxPhone preview: window-only, read-only. No input, shell API or desktop capture.
+// BoxPhone window-only viewer: click mapped existing App buttons, no desktop input.
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -7,7 +7,53 @@ import {promisify} from 'node:util';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 const HOST='boxphone.tigeriq.io.vn';
+const GEOMETRY=String.raw`
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public class BoxPhoneGeometry {
+ [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left,Top,Right,Bottom; }
+ [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X,Y; }
+ [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr v);
+ [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h,out RECT r);
+ [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h,ref POINT p);
+ [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
+ [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+ [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+}
+'@
+[void][BoxPhoneGeometry]::SetThreadDpiAwarenessContext([IntPtr](-4))
+function Get-Snapshot {
+ $p=@(Get-Process ControlPhone -ErrorAction SilentlyContinue)
+ if($p.Count -ne 1){throw 'WINDOW_NOT_UNIQUE'}
+ $p=$p[0];$hw=$p.MainWindowHandle
+ if($p.Path -ne 'D:\TigerIQ\Tools\ControlPhone\v2.2.5\app\ControlPhone-v2.2.5-win64\ControlPhone.exe' -or $p.SessionId -ne (Get-Process -Id $PID).SessionId -or !$hw -or !$p.Responding -or [BoxPhoneGeometry]::IsIconic($hw) -or ![BoxPhoneGeometry]::IsWindowVisible($hw)){throw 'WINDOW_NOT_AVAILABLE'}
+ [uint32]$pidCheck=0;[void][BoxPhoneGeometry]::GetWindowThreadProcessId($hw,[ref]$pidCheck)
+ if($pidCheck -ne $p.Id){throw 'WINDOW_OWNER'}
+ $r=New-Object BoxPhoneGeometry+RECT;$origin=New-Object BoxPhoneGeometry+POINT
+ if(![BoxPhoneGeometry]::GetClientRect($hw,[ref]$r) -or ![BoxPhoneGeometry]::ClientToScreen($hw,[ref]$origin)){throw 'WINDOW_GEOMETRY'}
+ $w=$r.Right-$r.Left;$h=$r.Bottom-$r.Top
+ if($w -lt 100 -or $h -lt 100 -or $w -gt 7680 -or $h -gt 4320){throw 'WINDOW_SIZE'}
+ $root=[Windows.Automation.AutomationElement]::FromHandle($hw)
+ $buttons=@()
+ foreach($id in @('BtnFit','BtnSidebar','BtnHideOff','BtnTheme','BtnSync')){
+  $cond=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::AutomationIdProperty,$id)
+  $items=$root.FindAll([Windows.Automation.TreeScope]::Descendants,$cond)
+  if($items.Count -ne 1){continue};$el=$items[0];$c=$el.Current
+  if($c.ProcessId -ne $p.Id -or $c.IsOffscreen -or !$c.IsEnabled -or $c.ControlType -ne [Windows.Automation.ControlType]::Button){continue}
+  $q=$c.BoundingRectangle;$x=$q.X-$origin.X;$y=$q.Y-$origin.Y
+  if($q.Width -le 0 -or $q.Height -le 0 -or $x -lt 0 -or $y -lt 0 -or $x+$q.Width -gt $w -or $y+$q.Height -gt $h){continue}
+  $pattern=$null;if(!$el.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)){continue}
+  $buttons+=@([ordered]@{id=$id;x=[double]$x;y=[double]$y;w=[double]$q.Width;h=[double]$q.Height})
+ }
+ [ordered]@{pid=$p.Id;hwnd=$hw.ToInt64().ToString();w=$w;h=$h;buttons=$buttons}
+}
+`;
+
 const CAPTURE=String.raw`$ErrorActionPreference='Stop'
+${GEOMETRY}
+$before=Get-Snapshot
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System;
@@ -47,51 +93,54 @@ $p.Refresh()
 if($p.HasExited -or $p.MainWindowHandle -ne $hw -or $wid -ne $p.Id -or [BoxPhoneWindow]::IsIconic($hw) -or ![BoxPhoneWindow]::IsWindowVisible($hw)){throw 'WINDOW_CHANGED'}
 $w2=[Math]::Min(1920,$w);$h2=[int]($w2*$h/$w)
 $o=New-Object Drawing.Bitmap($w2,$h2)
-try{$gg=[Drawing.Graphics]::FromImage($o);try{$gg.DrawImage($b,0,0,$w2,$h2)}finally{$gg.Dispose()};$m=New-Object IO.MemoryStream;try{$enc=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|Where-Object MimeType -eq 'image/jpeg';$pr=New-Object Drawing.Imaging.EncoderParameters(1);$pr.Param[0]=New-Object Drawing.Imaging.EncoderParameter([Drawing.Imaging.Encoder]::Quality,[long]70);$o.Save($m,$enc,$pr);[Convert]::ToBase64String($m.ToArray())}finally{$m.Dispose()}}finally{$o.Dispose()}
+try{$gg=[Drawing.Graphics]::FromImage($o);try{$gg.DrawImage($b,0,0,$w2,$h2)}finally{$gg.Dispose()};$m=New-Object IO.MemoryStream;try{$enc=[Drawing.Imaging.ImageCodecInfo]::GetImageEncoders()|Where-Object MimeType -eq 'image/jpeg';$pr=New-Object Drawing.Imaging.EncoderParameters(1);$pr.Param[0]=New-Object Drawing.Imaging.EncoderParameter([Drawing.Imaging.Encoder]::Quality,[long]70);$o.Save($m,$enc,$pr);$encoded=[Convert]::ToBase64String($m.ToArray());$after=Get-Snapshot;if(($before|ConvertTo-Json -Depth 6 -Compress) -ne ($after|ConvertTo-Json -Depth 6 -Compress)){throw 'LAYOUT_CHANGED'};[ordered]@{image=$encoded;geometry=$after}|ConvertTo-Json -Depth 7 -Compress}finally{$m.Dispose()}}finally{$o.Dispose()}
 }finally{$b.Dispose()}
 `;
 const run=promisify(execFile);
 export async function captureWindow(){
  const cmd=Buffer.from(CAPTURE,'utf16le').toString('base64');
  const {stdout}=await run('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',cmd],{timeout:10000,maxBuffer:6*1024*1024,windowsHide:true});
- const frame=Buffer.from(stdout.trim(),'base64');
+ const payload=JSON.parse(stdout);const frame=Buffer.from(payload.image,'base64');
  if(frame.length<1000||frame[0]!==255||frame[1]!==216||frame.at(-2)!==255||frame.at(-1)!==217)throw Error('INVALID_FRAME');
- return frame;
+ return {image:frame,geometry:payload.geometry};
 }
 
 const UIA=String.raw`$ErrorActionPreference='Stop'
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-$p=@(Get-Process ControlPhone -ErrorAction SilentlyContinue)
-if($p.Count -ne 1){throw 'WINDOW_NOT_UNIQUE'}
-$p=$p[0]
-if($p.Path -ne 'D:\TigerIQ\Tools\ControlPhone\v2.2.5\app\ControlPhone-v2.2.5-win64\ControlPhone.exe' -or $p.SessionId -ne (Get-Process -Id $PID).SessionId -or !$p.MainWindowHandle -or !$p.Responding){throw 'WINDOW_NOT_AVAILABLE'}
+${GEOMETRY}
+$expected=$env:BOXPHONE_UI_GEOMETRY|ConvertFrom-Json
+$current=Get-Snapshot
+if($current.pid -ne $expected.pid -or $current.hwnd -ne $expected.hwnd -or $current.w -ne $expected.w -or $current.h -ne $expected.h){throw 'STALE_WINDOW'}
+$target=@($current.buttons|Where-Object {$_.id -eq $expected.button.id})
+if($target.Count -ne 1){throw 'TARGET_DENIED'}
+$t=$target[0];$e=$expected.button
+if($t.x -ne $e.x -or $t.y -ne $e.y -or $t.w -ne $e.w -or $t.h -ne $e.h){throw 'STALE_LAYOUT'}
+$p=Get-Process -Id $current.pid
+if($p.MainWindowHandle.ToInt64().ToString() -ne $current.hwnd){throw 'WINDOW_CHANGED'}
 $root=[Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
-$map=@{fit='BtnFit';sidebar='BtnSidebar';hideOffline='BtnHideOff';theme='BtnTheme';sync='BtnSync'}
-$id=$map[$env:BOXPHONE_UI_ACTION]
-if(!$id){throw 'ACTION_DENIED'}
-$cond=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::AutomationIdProperty,$id)
+$cond=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::AutomationIdProperty,$t.id)
 $items=$root.FindAll([Windows.Automation.TreeScope]::Descendants,$cond)
 if($items.Count -ne 1){throw 'TARGET_NOT_UNIQUE'}
 $el=$items[0];$c=$el.Current
 if($c.ProcessId -ne $p.Id -or $c.IsOffscreen -or !$c.IsEnabled -or $c.ControlType -ne [Windows.Automation.ControlType]::Button){throw 'TARGET_DENIED'}
-$rect=$c.BoundingRectangle;$win=$root.Current.BoundingRectangle
-if($rect.Width -le 0 -or $rect.Height -le 0 -or !$win.Contains($rect)){throw 'OUT_OF_WINDOW'}
-$p.Refresh()
-if($p.MainWindowHandle.ToInt64() -ne $root.Current.NativeWindowHandle -or $p.HasExited){throw 'WINDOW_CHANGED'}
 $pat=$el.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
 $pat.Invoke()
 'OK'
 `;
-const UI_ACTIONS=new Set(['fit','sidebar','hideOffline','theme','sync']);
-export async function invokeControl(action){
- if(!UI_ACTIONS.has(action))throw Error('ACTION_DENIED');
+const UI_IDS=new Set(['BtnFit','BtnSidebar','BtnHideOff','BtnTheme','BtnSync']);
+export function hitButton(geometry,x,y){
+ if(!geometry||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>=1||y<0||y>=1)return null;
+ const hits=geometry.buttons.filter(b=>UI_IDS.has(b.id)&&x*geometry.w>=b.x&&x*geometry.w<b.x+b.w&&y*geometry.h>=b.y&&y*geometry.h<b.y+b.h);
+ return hits.length===1?hits[0]:null;
+}
+export async function invokeControl(geometry,button){
+ if(!UI_IDS.has(button?.id))throw Error('ACTION_DENIED');
  const cmd=Buffer.from(UIA,'utf16le').toString('base64');
- const {stdout}=await run('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',cmd],{env:{...process.env,BOXPHONE_UI_ACTION:action},timeout:8000,maxBuffer:16384,windowsHide:true});
+ const {stdout}=await run('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',cmd],{env:{...process.env,BOXPHONE_UI_GEOMETRY:JSON.stringify({pid:geometry.pid,hwnd:geometry.hwnd,w:geometry.w,h:geometry.h,button})},timeout:8000,maxBuffer:16384,windowsHide:true});
  if(stdout.trim()!=='OK')throw Error('ACTION_FAILED');
 }
 
-const html='<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TigerIQ BoxPhone</title><style>*{box-sizing:border-box}body{margin:0;background:#0b101a;color:#e7edf5;font:15px system-ui}header{padding:14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155}main{padding:8px}img{width:100%;height:auto;display:block;background:#131c29}p{color:#94a3b8;font-size:13px}button{padding:9px 13px;background:#1d4ed8;color:white;border:0;border-radius:8px}#status{font-size:12px;color:#a9c4ff}</style><header><strong>TigerIQ BoxPhone</strong><span id="status">Đang kết nối</span></header><main><img id="view" alt="Cửa sổ ControlPhone"><p>Điều khiển App giới hạn · Chưa hỗ trợ chạm/vuốt điện thoại.</p><div id="controls"><button data-act="fit">Vừa màn hình</button> <button data-act="sidebar">Thanh bên</button> <button data-act="hideOffline">Ẩn máy offline</button> <button data-act="sync">Đồng bộ</button> <button data-act="theme">Sáng/tối</button></div><p id="actionStatus" role="status"></p><button id="pause">Tạm dừng</button></main><script src="/viewer.js"></script></html>';
-const js='const v=document.getElementById("view"),s=document.getElementById("status"),b=document.getElementById("pause");let paused=false,url=null;function clear(){v.removeAttribute("src");if(url)URL.revokeObjectURL(url);url=null}b.onclick=()=>{paused=!paused;b.textContent=paused?"Tiếp tục":"Tạm dừng";if(paused){clear();s.textContent="Tạm dừng"}};async function tick(){try{if(!paused&&!document.hidden){const r=await fetch("/frame",{cache:"no-store",signal:AbortSignal.timeout(13000)});if(!r.ok)throw Error();const blob=await r.blob();if(paused||document.hidden)return;const next=URL.createObjectURL(blob);if(url)URL.revokeObjectURL(url);url=next;v.src=url;s.textContent="Đã cập nhật "+new Date().toLocaleTimeString("vi-VN")}else if(document.hidden)clear()}catch{clear();s.textContent="Không có khung mới"}finally{setTimeout(tick,2000)}}document.addEventListener("visibilitychange",()=>{if(document.hidden)clear()});tick();document.querySelectorAll("[data-act]").forEach(btn=>btn.onclick=async()=>{const out=document.getElementById("actionStatus");btn.disabled=true;try{const t=await fetch("/control-token",{cache:"no-store"});if(!t.ok)throw Error();const {token}=await t.json();const r=await fetch("/control",{method:"POST",headers:{"Content-Type":"application/json","X-BoxPhone-Token":token},body:JSON.stringify({action:btn.dataset.act})});out.textContent=r.ok?"Đã gửi thao tác App":"Thao tác bị từ chối hoặc App không sẵn sàng"}catch{out.textContent="Không kết nối được"}finally{btn.disabled=false}});';
+const html='<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TigerIQ BoxPhone</title><style>*{box-sizing:border-box}body{margin:0;background:#0b101a;color:#e7edf5;font:15px system-ui}header{padding:10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155}main{padding:4px}img{width:100%;height:auto;display:block;cursor:pointer;user-select:none;-webkit-user-drag:none;background:#131c29}#status{font-size:12px;color:#a9c4ff}</style><header><strong>TigerIQ BoxPhone</strong><span id="status" role="status">Đang kết nối</span></header><main><img id="view" alt="Cửa sổ ControlPhone"></main><script src="/viewer.js"></script></html>';
+const js='const v=document.getElementById("view"),s=document.getElementById("status");let url=null,frame=null,busy=false;function clear(){frame=null;v.removeAttribute("src");if(url)URL.revokeObjectURL(url);url=null}async function refresh(){if(busy||document.hidden)return;busy=true;try{const r=await fetch("/frame",{cache:"no-store",signal:AbortSignal.timeout(13000)});if(!r.ok)throw Error();const id=r.headers.get("x-boxphone-frame"),blob=await r.blob();if(document.hidden)return;const next=URL.createObjectURL(blob);await new Promise((resolve,reject)=>{v.onload=resolve;v.onerror=reject;v.src=next});if(url)URL.revokeObjectURL(url);url=next;frame=id;s.textContent="Trực tiếp "+new Date().toLocaleTimeString("vi-VN")}catch{clear();s.textContent="Không có khung mới"}finally{busy=false}}async function tick(){await refresh();setTimeout(tick,2000)}document.addEventListener("visibilitychange",()=>{if(document.hidden)clear()});v.addEventListener("click",async e=>{if(busy||!frame||document.hidden)return;const q=v.getBoundingClientRect(),x=(e.clientX-q.left)/q.width,y=(e.clientY-q.top)/q.height;if(x<0||x>=1||y<0||y>=1)return;busy=true;const id=frame;frame=null;try{const r=await fetch("/control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({frameId:id,x,y})});s.textContent=r.ok?"Đã bấm":r.status===422?"Nút này chưa hỗ trợ":"Khung thay đổi, thử lại"}catch{s.textContent="Không kết nối được"}finally{busy=false;await refresh()}});tick();';
 export function makeServer({passwordHash,expires,admin=null,capture=captureWindow,invoke=invokeControl}){
  if(!/^[a-f0-9]{64}$/.test(passwordHash)||!Number.isSafeInteger(expires))throw Error('AUTH_CONFIG');
  const expected=Buffer.from(passwordHash,'hex');
@@ -99,7 +148,7 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
  let active=null,last=0,globalFails=0,globalWindow=0;
  const failures=new Map(),verified=new Map();
  const min=60000;
- const sessions=new Map(),challenges=new Map(),controlTokens=new Map();
+ const sessions=new Map(),challenges=new Map(),frameTokens=new Map();
  let controller=null,controllerUntil=0,controlBusy=false,lastControl=0;
  const SESSION='__Host-boxphone-session',CHALLENGE='__Host-boxphone-login';
  const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
@@ -175,21 +224,24 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
     res.setHeader('Set-Cookie',[SESSION+'='+id+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age='+Math.floor((end-Date.now())/1000),CHALLENGE+'=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0']);
     res.writeHead(303,{Location:'/'});return res.end();
   }
-  // Only fixed WPF controls are available. No coordinates, global keyboard, shell or ADB input.
+  // Frame-bound coordinates resolve only to approved existing WPF buttons.
   const sid=cookie(req,SESSION);
   if(req.method==='POST'&&pathname==='/control'){
     if(!sessions.has(sid))return send(401,'Login required');
     if(req.headers.origin!=='https://'+HOST||req.headers['sec-fetch-site']==='cross-site')return send(403,'Origin denied');
     if(!String(req.headers['content-type']||'').startsWith('application/json'))return send(415,'Unsupported');
-    const t=controlTokens.get(sid);controlTokens.delete(sid);
-    if(!t||t.expires<Date.now()||req.headers['x-boxphone-token']!==t.token)return send(403,'Control token denied');
     let body='';try{for await(const chunk of req){body+=chunk.toString('utf8');if(Buffer.byteLength(body)>256)return send(413,'Too large')}}catch{return send(400,'Invalid request')}
     let value;try{value=JSON.parse(body)}catch{return send(400,'Invalid request')}
-    if(!value||Object.keys(value).length!==1||!UI_ACTIONS.has(value.action))return send(400,'Action denied');
+    if(!value||Object.keys(value).length!==3||typeof value.frameId!=='string'||typeof value.x!=='number'||typeof value.y!=='number')return send(400,'Invalid click');
+    const t=frameTokens.get(value.frameId);
+    if(!t||t.sid!==sid||t.expires<Date.now())return send(403,'Frame token denied');
+    frameTokens.delete(value.frameId);
+    const button=hitButton(t.geometry,value.x,value.y);
+    if(!button)return send(422,'Button unavailable');
     if(!sessions.has(sid)||sessions.get(sid)<=Date.now())return send(401,'Login required');
     if(controlBusy||Date.now()-lastControl<1000||(controller&&controller!==sid&&controllerUntil>Date.now()))return send(429,'Controller busy');
     controller=sid;controllerUntil=Date.now()+30000;lastControl=Date.now();controlBusy=true;
-    try{await invoke(value.action);return send(200,'OK')}catch{return send(503,'ControlPhone unavailable')}finally{controlBusy=false}
+    try{await invoke(t.geometry,button);return send(200,'OK')}catch{return send(503,'ControlPhone unavailable')}finally{controlBusy=false}
   }
   if(req.method!=='GET')return send(405,'Read only');
   if(pathname==='/login'||(pathname==='/'&&req.headers['sec-fetch-site']==='cross-site'))return issueLogin(res,send);
@@ -199,15 +251,15 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
     return send(401,'Owner authentication required');
   }
   if(pathname==='/')return send(200,html,'text/html; charset=utf-8');
-  if(pathname==='/control-token'){
-    for(const [k,v] of controlTokens)if(v.expires<Date.now()||!sessions.has(k))controlTokens.delete(k);
-    const token=key();controlTokens.set(sid,{token,expires:Date.now()+15000});return send(200,JSON.stringify({token}),'application/json');
-  }
   if(pathname==='/viewer.js')return send(200,js,'text/javascript; charset=utf-8');
   if(pathname!=='/frame')return send(404,'Not found');
   if(active||Date.now()-last<1000)return send(429,'Busy');
   last=Date.now();active=Promise.resolve().then(capture);
-  try{const f=await active;send(200,f,'image/jpeg')}catch{send(503,'ControlPhone window unavailable')}finally{active=null}
+  try{const f=await active;
+    for(const [k,v] of frameTokens)if(v.expires<Date.now()||!sessions.has(v.sid)||v.sid===sid)frameTokens.delete(k);
+    if(!sessions.has(sid)||sessions.get(sid)<=Date.now())return send(401,'Login required');
+    const id=key();frameTokens.set(id,{sid,geometry:f.geometry,expires:Date.now()+15000});
+    res.setHeader('X-BoxPhone-Frame',id);send(200,f.image,'image/jpeg')}catch{send(503,'ControlPhone window unavailable')}finally{active=null}
  });
  server.on('upgrade',(_req,socket)=>socket.destroy());
  server.requestTimeout=15000;server.headersTimeout=10000;server.maxHeadersCount=40;
