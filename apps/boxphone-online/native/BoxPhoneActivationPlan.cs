@@ -2,6 +2,9 @@
 // release/provisioning caller, never by HTTP, an untrusted manifest or the device.
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -59,23 +62,78 @@ internal sealed class BoxPhoneActivationPlan
         if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
             throw new InvalidOperationException("ACTIVATION_REPARSE_DENIED");
     }
-    // Verify all executable imports before start. This is integrity verification,
-    // not proof of ACL ownership/signature or a replacement for a writer grant.
-    // The caller must keep the verified package immutable during its lifetime.
-    internal void VerifyPackage()
+    // Retain the exact files and their package directories for the whole child
+    // lifetime. This blocks ordinary Windows write/delete/rename sharing races.
+    // A trusted caller must still provision an ACL-protected package/root and
+    // independently approved pins; privileged writers are outside this guarantee.
+    internal IDisposable AcquirePackage()
     {
-        for(var d=new DirectoryInfo(Root);d!=null;d=d.Parent)RejectReparse(d.FullName);
-        foreach(var f in Files)
+        if(!OperatingSystem.IsWindows())throw new InvalidOperationException("WINDOWS_REQUIRED");
+        var lease=new PackageLease();
+        try
         {
-            var path=FilePath(f);
-            for(var d=new FileInfo(path).Directory;d!=null&&
-                !string.Equals(d.FullName,Root,StringComparison.OrdinalIgnoreCase);d=d.Parent)
-                RejectReparse(d.FullName);
-            RejectReparse(path);
-            using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
-            var actual=Convert.ToHexString(SHA256.HashData(stream));
-            if(!string.Equals(actual,pins[f],StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("ACTIVATION_HASH_MISMATCH");
+            for(var d=new DirectoryInfo(Root);d!=null;d=d.Parent)RejectReparse(d.FullName);
+            var dirs=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void LockDir(string path)
+            {
+                if(!dirs.Add(path))return;
+                var handle=CreateFileW(path,0x80,1,IntPtr.Zero,3,0x02200000,IntPtr.Zero);
+                if(handle.IsInvalid){handle.Dispose();throw new IOException("ACTIVATION_DIRECTORY_LOCK_DENIED",new Win32Exception());}
+                lease.Add(handle);
+                if(!GetFileInformationByHandle(handle,out var info)||
+                   (info.Attributes&0x410)!=0x10)
+                    throw new InvalidOperationException("ACTIVATION_DIRECTORY_DENIED");
+            }
+            LockDir(Root);
+            foreach(var f in Files)
+            {
+                var path=FilePath(f);
+                var parent=new Stack<string>();
+                for(var d=new FileInfo(path).Directory;d!=null&&
+                    !string.Equals(d.FullName,Root,StringComparison.OrdinalIgnoreCase);d=d.Parent)
+                    parent.Push(d.FullName);
+                foreach(var dir in parent)LockDir(dir);
+                var file=CreateFileW(path,0x80000000,1,IntPtr.Zero,3,0x00200000,IntPtr.Zero);
+                if(file.IsInvalid){file.Dispose();throw new IOException("ACTIVATION_FILE_LOCK_DENIED",new Win32Exception());}
+                lease.Add(file);
+                if(!GetFileInformationByHandle(file,out var fileInfo)||
+                   (fileInfo.Attributes&0x410)!=0)
+                    throw new InvalidOperationException("ACTIVATION_FILE_DENIED");
+                // FileStream takes ownership of the SafeFileHandle; both are
+                // retained in the lease and disposed idempotently in reverse order.
+                var stream=new FileStream(file,FileAccess.Read);
+                lease.Add(stream);
+                var actual=Convert.ToHexString(SHA256.HashData(stream));
+                if(!string.Equals(actual,pins[f],StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("ACTIVATION_HASH_MISMATCH");
+            }
+            return lease;
+        }
+        catch{lease.Dispose();throw;}
+    }
+    internal void VerifyPackage(){using var lease=AcquirePackage();}
+
+    private sealed class PackageLease:IDisposable
+    {
+        private readonly List<IDisposable> handles=new();
+        internal void Add(IDisposable handle)=>handles.Add(handle);
+        public void Dispose()
+        {
+            for(int i=handles.Count-1;i>=0;i--)handles[i].Dispose();
+            handles.Clear();
         }
     }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileInformation
+    {
+        public uint Attributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME Creation,Access,Write;
+        public uint Volume,SizeHigh,SizeLow,Links,IndexHigh,IndexLow;
+    }
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,ExactSpelling=true)]
+    private static extern SafeFileHandle CreateFileW(string path,uint access,uint share,IntPtr security,
+        uint disposition,uint flags,IntPtr template);
+    [DllImport("kernel32.dll",SetLastError=true)]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandle(SafeFileHandle handle,out FileInformation info);
 }
