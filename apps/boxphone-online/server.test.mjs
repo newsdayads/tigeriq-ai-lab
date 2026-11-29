@@ -21,7 +21,10 @@ async function setup(t){
  const adapter={
    async capture({deviceId}){captures++;const id=crypto.randomBytes(16).toString('hex');frame={id,capturedAt:now,deviceIds:[deviceId],png,window:{hwnd:'123',pid:42,processStartId:'start',generation:'g',frameId:id,width:1,height:1,visible:true,minimized:false,occluded:false,systemDialog:false,clientVerified:true}};return frame;},
    async observe(){return {deviceIds:altered?['other']:frame.deviceIds,window:frame.window};},
-   async tap(intent){calls++;if(wait)await wait;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:rejected?'rejected':'queued'};},\n   async swipe(intent){calls++;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:'queued'};},\n   async scroll(intent){calls++;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:'queued'};},\n   async text(intent){calls++;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:'queued'};}
+   async tap(intent){calls++;if(wait)await wait;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:rejected?'rejected':'queued'};},
+   async swipe(intent){calls++;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:'queued'};},
+   async scroll(intent){calls++;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:'queued'};},
+   async text(intent){calls++;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:'queued'};}
  };
  const service=createBoxPhoneServer({config,authOptions:{fetchImpl,ttlMs:10000},adapter,approvedDeviceId:'s7',clock:()=>now,monotonic:()=>tick});
  const address=await service.listen();t.after(()=>service.close());
