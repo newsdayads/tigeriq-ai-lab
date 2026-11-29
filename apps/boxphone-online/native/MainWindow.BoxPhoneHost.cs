@@ -1,5 +1,6 @@
-// GH-5833: local composition hook, never invoked by HTTP or automatic startup.
+// GH-5833: local composition hook; never invoked by HTTP or automatic startup.
 using System;
+using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,35 +11,53 @@ public partial class MainWindow
 {
     private BoxPhoneWebHost? boxPhoneHost;
     private bool boxPhoneHostStarting;
-    // Caller must verify package provenance, approved device, OAuth origin and
-    // applicable exclusive writer before invoking this local activation hook.
-    internal async Task<int> StartBoxPhoneOnlineAsync(string nodeExe,string verifiedScriptPath,
-        string locallyApprovedDeviceId,string googleClientId,int port,CancellationToken ct)
+    private BoxPhoneActivationPlan? boxPhoneActivation;
+    // A trusted local caller supplies independently approved hashes, identity,
+    // OAuth origin and exclusive writer. No remote activation path exists.
+    internal async Task<int> StartBoxPhoneOnlineAsync(BoxPhoneActivationPlan plan,CancellationToken ct)
     {
-        if(!Dispatcher.CheckAccess()||boxPhoneHostStarting||boxPhoneHost!=null||boxPhoneBridge!=null||
-           !BoxPhoneTarget(locallyApprovedDeviceId,out _,out _))
+        if(!Dispatcher.CheckAccess()||boxPhoneHostStarting||boxPhoneHost!=null||
+           boxPhoneBridge!=null||boxPhoneActivation!=null||plan==null)
             throw new InvalidOperationException("HOST_SCOPE_DENIED");
         boxPhoneHostStarting=true;
+        boxPhoneActivation=plan;
         var capability=RandomNumberGenerator.GetBytes(32);
         var pipeName="TigerIQ.BoxPhone."+Guid.NewGuid().ToString("N");
         using var lifetime=CancellationTokenSource.CreateLinkedTokenSource(ct);
-        void OnClosed(object? s,EventArgs e)=>lifetime.Cancel();
-        Closed+=OnClosed;
+        void OnClosing(object? s,CancelEventArgs e)
+        {
+            boxPhoneActivation=null;boxPhonePending=null;lifetime.Cancel();
+        }
+        Closing+=OnClosing;
         try
         {
-            StartBoxPhoneBridge(pipeName,capability,locallyApprovedDeviceId);
-            var host=await BoxPhoneWebHost.StartAsync(nodeExe,verifiedScriptPath,pipeName,capability,
-                locallyApprovedDeviceId,googleClientId,port,lifetime.Token);
-            if(lifetime.IsCancellationRequested||!IsLoaded||!BoxPhoneTarget(locallyApprovedDeviceId,out _,out _))
+            if(!BoxPhoneTarget(plan.DeviceId,out _,out _))
+                throw new InvalidOperationException("HOST_SCOPE_DENIED");
+            await Task.Run(plan.VerifyPackage,lifetime.Token);
+            lifetime.Token.ThrowIfCancellationRequested();
+            if(!BoxPhoneTarget(plan.DeviceId,out _,out _))
+                throw new InvalidOperationException("HOST_SCOPE_CHANGED");
+            StartBoxPhoneBridge(pipeName,capability,plan.DeviceId);
+            var host=await BoxPhoneWebHost.StartAsync(plan.NodeExe,plan.Script,pipeName,capability,
+                plan.DeviceId,plan.GoogleClientId,plan.Port,lifetime.Token);
+            if(lifetime.IsCancellationRequested||!IsLoaded||!BoxPhoneTarget(plan.DeviceId,out _,out _))
             {await host.DisposeAsync();throw new InvalidOperationException("HOST_SCOPE_CHANGED");}
             boxPhoneHost=host;
-            Closed+=async (_,_)=>await StopBoxPhoneOnlineAsync();
+            Closing+=RevokeBoxPhoneOnClosing;
+            Closed+=OnBoxPhoneClosed;
             _=ObserveBoxPhoneHostAsync(host);
             return host.Port;
         }
-        catch{await StopBoxPhoneBridgeAsync();throw;}
-        finally{Closed-=OnClosed;CryptographicOperations.ZeroMemory(capability);boxPhoneHostStarting=false;}
+        catch{boxPhoneActivation=null;await StopBoxPhoneBridgeAsync();throw;}
+        finally{Closing-=OnClosing;CryptographicOperations.ZeroMemory(capability);boxPhoneHostStarting=false;}
     }
+    private void RevokeBoxPhoneOnClosing(object? sender,CancelEventArgs e)
+    {
+        // Invalidate the frame and target even before the asynchronous WPF
+        // Closing handler finishes. No more capture/input may be accepted.
+        boxPhoneActivation=null;boxPhonePending=null;
+    }
+    private async void OnBoxPhoneClosed(object? sender,EventArgs e)=>await StopBoxPhoneOnlineAsync();
     private async Task ObserveBoxPhoneHostAsync(BoxPhoneWebHost host)
     {
         try{await host.WaitForExitAsync();}
@@ -48,6 +67,8 @@ public partial class MainWindow
     internal async Task StopBoxPhoneOnlineAsync()
     {
         if(!Dispatcher.CheckAccess())throw new InvalidOperationException("DISPATCHER_REQUIRED");
+        boxPhoneActivation=null;boxPhonePending=null;
+        Closing-=RevokeBoxPhoneOnClosing;Closed-=OnBoxPhoneClosed;
         var host=boxPhoneHost;boxPhoneHost=null;
         await StopBoxPhoneBridgeAsync();
         if(host!=null)await host.DisposeAsync();
