@@ -47,5 +47,5 @@ test('emits a correctly anchored C# USB serial regex with one backslash per anch
     bool BoxPhoneUsbTarget(string addr) =>
         boxPhoneUsbAddr != null && Regex.IsMatch(boxPhoneUsbAddr, @"\A[A-Za-z0-9]{6,64}\z") &&
         !AdbClient.IsWifiSerial(boxPhoneUsbAddr) &&
-        string.Equals(addr, boxPhoneUsbAddr, StringComparison.Ordinal);`)+ '\n');
+        string.Equals(addr, boxPhoneUsbAddr, StringComparison.Ordinal);`+ '\n');
 });
