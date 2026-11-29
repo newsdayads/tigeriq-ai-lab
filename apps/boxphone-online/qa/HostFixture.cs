@@ -2,6 +2,9 @@
 // No device, actual OAuth login, trusted release manifest or production route.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.Json;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -27,6 +30,32 @@ var key=RandomNumberGenerator.GetBytes(32);
 int port=0;
 using(var package=plan.AcquirePackage())
 {
+    // Poison this fixture process only, never the machine or installed app.
+    var names=new[]{"NODE_TLS_REJECT_UNAUTHORIZED","NODE_OPTIONS","NODE_PATH","NODE_EXTRA_CA_CERTS",
+        "NODE_USE_SYSTEM_CA","NODE_USE_ENV_PROXY","HTTPS_PROXY","SSL_CERT_FILE","BOXPHONE_FIXTURE_SECRET"};
+    var prior=names.ToDictionary(n=>n,n=>Environment.GetEnvironmentVariable(n));
+    try
+    {
+        foreach(var n in names)Environment.SetEnvironmentVariable(n,n=="NODE_TLS_REJECT_UNAUTHORIZED"?"0":"fixture-poison");
+        var start=BoxPhoneWebHost.CreateStartInfo(plan.NodeExe,plan.Script);
+        if(start.Environment.Count!=2||!start.Environment.ContainsKey("SystemRoot")||!start.Environment.ContainsKey("WINDIR"))
+            throw new Exception("HOST_ENV_ALLOWLIST_FAILED");
+        // Probe the actual child environment through the same process builder.
+        // Only this QA process changes arguments; the application never exposes them.
+        start.ArgumentList.Clear();
+        start.ArgumentList.Add("-e");
+        start.ArgumentList.Add("console.log(JSON.stringify({keys:Object.keys(process.env).filter(k=>/NODE_|PROXY|SSL_CERT|BOXPHONE_FIXTURE_SECRET/i.test(k)),root:!!process.env.SystemRoot}))");
+        using var probe=Process.Start(start)??throw new Exception("PROBE_FAILED");
+        probe.StandardInput.Close();
+        var line=await probe.StandardOutput.ReadLineAsync(cts.Token);
+        await probe.WaitForExitAsync(cts.Token);
+        if(probe.ExitCode!=0||line==null)throw new Exception("PROBE_EXIT_FAILED");
+        using var json=JsonDocument.Parse(line);
+        if(json.RootElement.GetProperty("keys").GetArrayLength()!=0||!json.RootElement.GetProperty("root").GetBoolean())
+            throw new Exception("CHILD_ENV_INHERITED");
+        Console.WriteLine("CHILD_ENV_ISOLATION_PASS");
+    }
+    finally{foreach(var pair in prior)Environment.SetEnvironmentVariable(pair.Key,pair.Value);}
     BoxPhoneWebHost host;
     try{host=await BoxPhoneWebHost.StartAsync(plan.NodeExe,plan.Script,pipeName,key,plan.DeviceId,plan.GoogleClientId,plan.Port,cts.Token);}
     finally{CryptographicOperations.ZeroMemory(key);}
