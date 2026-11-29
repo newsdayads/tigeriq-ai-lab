@@ -121,8 +121,8 @@ public partial class MainWindow
                        !TryPoint(request.GetProperty("end"),out int ex,out int ey)||
                        !request.GetProperty("durationMs").TryGetInt32(out int duration)||
                        duration<80||duration>500)return new {frameId=id,sequence=seq,outcome="rejected"};
-                    outcome=await ApplyBoxPhoneSwipeAsync(session,id,sx,sy,ex,ey,duration,deadline,ct) switch {
-                        "QUEUED"=>"queued","REJECTED"=>"rejected",_=>"unknown"};
+                    var swipeResult=await ApplyBoxPhoneSwipeAsync(session,id,sx,sy,ex,ey,duration,deadline,ct);
+                    outcome=swipeResult switch {"QUEUED"=>"queued","REJECTED"=>"rejected",_=>"unknown"};
                     break;
                 }
                 case "scroll":
