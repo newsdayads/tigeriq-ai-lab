@@ -23,6 +23,11 @@ export function removeAdbPermissionMutationBlock(input){
     throw Error('ADB_MUTATION_REMAINS');
   return source;
 }
+export function replaceExpectedCount(input,from,to,expectedCount){
+  if(typeof input!=='string'||typeof from!=='string'||!from||!Number.isSafeInteger(expectedCount)||expectedCount<0||
+     input.split(from).length-1!==expectedCount)throw Error('PATCH_ANCHOR_COUNT_MISMATCH');
+  return input.split(from).join(to);
+}
 export function boxPhoneUsbTargetDeclaration(){
   return String.raw`    readonly string? boxPhoneUsbAddr = SingleAddr;
     bool BoxPhoneUsbTarget(string addr) =>
@@ -63,7 +68,7 @@ export function patchDeviceManager(bytes){
   replace('    bool TryHealViaXwdb(string addr)\n    {','    bool TryHealViaXwdb(string addr)\n    {\n        if (boxPhoneUsbAddr != null) return false;');
   replace('        infoTimer.Start(); wifiTimer.Start();','        infoTimer.Start(); // no WiFi reconnect or LAN discovery timer');
   replace('        if (Store.Settings.LanAuto) _ = Task.Delay(4000).ContinueWith(_ => ui.BeginInvoke(() => _ = LanDiscoverAsync()), TaskScheduler.Default);','        // no automatic LAN discovery');
-  replace('PowerOn = s.PowerOnConnect','PowerOn = false');
+  source=replaceExpectedCount(source,'PowerOn = s.PowerOnConnect','PowerOn = false',2);
   replace('if (Store.Settings.ScreenOffOnConnect) { await Task.Delay(600); sess.Send(ControlMessages.DisplayPower(false)); }','// no automatic display power change');
   return source;
 }
