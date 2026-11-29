@@ -1,31 +1,59 @@
-// QA only: exercise the actual local parent/child lifecycle; no Google login or devices.
+// QA only: real parent/child lifecycle with a locked, hash-verified test package.
+// No device, actual OAuth login, trusted release manifest or production route.
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using ControlPhone;
-if(args.Length!=2)throw new Exception("ARGS_REQUIRED");
+if(args.Length!=1)throw new Exception("PACKAGE_ROOT_REQUIRED");
+var root=Path.GetFullPath(args[0]);
+var paths=new[]{"node/node.exe","apps/boxphone-online/local-host.mjs",
+    "apps/boxphone-online/server.mjs","apps/boxphone-online/owner-auth.mjs",
+    "apps/boxphone-online/native-pipe.mjs","apps/boxphone-online/input-controller.mjs",
+    "apps/boxphone-online/window-scope.mjs","apps/boxphone-online/request-preflight.mjs",
+    "apps/boxphone-online/web-ui.mjs","apps/phonebox-web/google-oauth.mjs"};
+var pins=new Dictionary<string,string>(StringComparer.Ordinal);
+foreach(var p in paths)pins.Add(p,Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(root,p)))));
+// Self-derived pins are ONLY suitable for this isolated fixture; release
+// provisioning must independently pin the authorized package.
+var plan=new BoxPhoneActivationPlan(root,"FIXTURES7001","1234567890abcdef","fixture.apps.googleusercontent.com",0,pins);
 using var cts=new CancellationTokenSource(TimeSpan.FromSeconds(15));
 var pipeName="TigerIQ.BoxPhone."+Guid.NewGuid().ToString("N");
-var key=new byte[32];
-System.Security.Cryptography.RandomNumberGenerator.Fill(key);
-var host=await BoxPhoneWebHost.StartAsync(args[0],args[1],pipeName,key,"fixture-s7","fixture.apps.googleusercontent.com",0,cts.Token);
-System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
-int port=host.Port;
-using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseProxy=false});
-http.Timeout=TimeSpan.FromSeconds(3);
-async Task<HttpResponseMessage> Request(HttpMethod method,string path){
-    using var req=new HttpRequestMessage(method,"http://127.0.0.1:"+port+path);
-    req.Headers.Host="boxphone.tigeriq.io.vn";
-    return await http.SendAsync(req,cts.Token);
+var key=RandomNumberGenerator.GetBytes(32);
+int port=0;
+using(var package=plan.AcquirePackage())
+{
+    BoxPhoneWebHost host;
+    try{host=await BoxPhoneWebHost.StartAsync(plan.NodeExe,plan.Script,pipeName,key,plan.DeviceId,plan.GoogleClientId,plan.Port,cts.Token);}
+    finally{CryptographicOperations.ZeroMemory(key);}
+    port=host.Port;
+    try
+    {
+        Console.WriteLine("LOCKED_NODE_START_PASS");
+        using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseProxy=false});
+        http.Timeout=TimeSpan.FromSeconds(3);
+        async Task<HttpResponseMessage> Request(HttpMethod method,string path){
+            using var req=new HttpRequestMessage(method,"http://127.0.0.1:"+port+path);
+            req.Headers.Host="boxphone.tigeriq.io.vn";
+            return await http.SendAsync(req,cts.Token);
+        }
+        using var login=await Request(HttpMethod.Get,"/");
+        if(login.StatusCode!=HttpStatusCode.SeeOther||login.Headers.Location?.OriginalString!="/__auth/google")throw new Exception("AUTH_REDIRECT_FAILED");
+        using var frame=await Request(HttpMethod.Post,"/api/frame");
+        if(frame.StatusCode!=HttpStatusCode.Forbidden)throw new Exception("UNAUTH_CAPTURE_FAILED");
+        Console.WriteLine("HOST_AUTH_GATE_PASS");
+        try{using var writer=new FileStream(plan.Script,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);throw new Exception("LIVE_PACKAGE_WRITABLE");}
+        catch(IOException){Console.WriteLine("LIVE_PACKAGE_WRITE_DENIED_PASS");}
+    }
+    finally{await host.DisposeAsync();}
+    using var client=new HttpClient(new HttpClientHandler{UseProxy=false});
+    client.Timeout=TimeSpan.FromSeconds(3);
+    try{using var response=await client.GetAsync("http://127.0.0.1:"+port+"/",cts.Token);throw new Exception("HOST_STILL_LISTENING");}
+    catch(HttpRequestException){Console.WriteLine("PARENT_EOF_SHUTDOWN_PASS");}
 }
-try{
-    using var login=await Request(HttpMethod.Get,"/");
-    if(login.StatusCode!=HttpStatusCode.SeeOther||login.Headers.Location?.OriginalString!="/__auth/google")throw new Exception("AUTH_REDIRECT_FAILED");
-    using var frame=await Request(HttpMethod.Post,"/api/frame");
-    if(frame.StatusCode!=HttpStatusCode.Forbidden)throw new Exception("UNAUTH_CAPTURE_FAILED");
-    Console.WriteLine("HOST_AUTH_GATE_PASS");
-}finally{await host.DisposeAsync();}
-try{using var response=await Request(HttpMethod.Get,"/");throw new Exception("HOST_STILL_LISTENING");}
-catch(HttpRequestException){Console.WriteLine("PARENT_EOF_SHUTDOWN_PASS");}
+using(var writer=new FileStream(plan.Script,FileMode.Open,FileAccess.Write,FileShare.ReadWrite)){}
+Console.WriteLine("PACKAGE_RELEASE_PASS");
