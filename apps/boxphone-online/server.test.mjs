@@ -41,7 +41,7 @@ async function setup(t){
  }
  async function capture(h){const a=await request('/api/frame','POST',h,{});assert.equal(a.status,200);assert.deepEqual(a.body,png);return a.headers['x-boxphone-frame'];}
  const tap=(h,id,sequence=1,point={x:0,y:0})=>request('/api/tap','POST',h,{frameId:id,sequence,point});
- return {address,request,login,capture,tap,calls:()=>calls,advance:n=>{now+=n},fault:()=>{fault=true},alter:()=>{altered=true},block:p=>{wait=p}};
+ return {address,request,login,capture,tap,calls:()=>calls,advance:n=>{now+=n},fault:()=>{fault=true},alter:(value=true)=>{altered=value},block:p=>{wait=p}};
 }
 test('loopback-only listener and unauthenticated capture denied',async t=>{const s=await setup(t);assert.equal(s.address.address,'127.0.0.1');assert.equal((await s.request('/api/frame','POST',{origin},{})).status,403);assert.equal((await s.request('/api/session')).status,401);assert.equal(s.calls(),0);});
 test('authenticated frame + tap returns queue receipt, not device acceptance',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h),r=await s.tap(h,id);assert.equal(r.status,200);assert.deepEqual(JSON.parse(r.body),{queued:true,sequence:1,deviceVerified:false});assert.equal(s.calls(),1);assert.equal((await s.tap(h,id)).status,409);assert.equal(s.calls(),1);});
@@ -53,3 +53,5 @@ test('logout invalidates session',async t=>{const s=await setup(t),h=await s.log
 test('uncertain native failure permanently latches across re-login',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h);s.fault();assert.equal((await s.tap(h,id)).status,409);const h2=await s.login();assert.equal((await s.request('/api/frame','POST',h2,{})).status,503);assert.equal(s.calls(),1);});
 test('session expires before frame request',async t=>{const s=await setup(t),h=await s.login();s.advance(10001);assert.equal((await s.request('/api/frame','POST',h,{})).status,403);});
 test('native call serializes capture and logout',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h);let release;s.block(new Promise(r=>release=r));const pending=s.tap(h,id);try{for(let i=0;i<100&&s.calls()===0;i++)await new Promise(r=>setTimeout(r,5));assert.equal(s.calls(),1);assert.equal((await s.request('/api/frame','POST',h,{})).status,409);assert.equal((await s.request('/__logout','POST',h)).status,409);}finally{release();}assert.equal((await pending).status,200);});
+test('native 750ms frame deadline rejects before dispatch',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h);s.advance(800);assert.equal((await s.tap(h,id)).status,409);assert.equal(s.calls(),0);});
+test('scope denial consumes the frame even if native device returns',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h);s.alter();assert.equal((await s.tap(h,id)).status,403);s.alter(false);assert.equal((await s.tap(h,id)).status,409);assert.equal(s.calls(),0);});
