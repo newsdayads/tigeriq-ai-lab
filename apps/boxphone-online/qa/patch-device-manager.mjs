@@ -35,7 +35,8 @@ export function patchDeviceManager(bytes){
     source=source.replace(from,()=>to);
   };
   source=removeAdbPermissionMutationBlock(source);
-  replace('    readonly Dispatcher ui;',`    readonly Dispatcher ui;\n${boxPhoneUsbTargetDeclaration()}`);\n  replace('    public void Start()\n    {',`    public void Start()
+  replace('    readonly Dispatcher ui;',`    readonly Dispatcher ui;\n${boxPhoneUsbTargetDeclaration()}`);
+  replace('    public void Start()\n    {',`    public void Start()
     {
         if (boxPhoneUsbAddr == null || !BoxPhoneUsbTarget(boxPhoneUsbAddr))
             throw new InvalidOperationException("BOXPHONE_SINGLE_USB_REQUIRED");`);
