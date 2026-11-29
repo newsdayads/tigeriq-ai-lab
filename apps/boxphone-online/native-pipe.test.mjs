@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createNativePipeAdapter} from './native-pipe.mjs';
+import {readFile} from 'node:fs/promises';
 
 const sdk=process.env.BOXPHONE_QA_DOTNET,dll=process.env.BOXPHONE_QA_FIXTURE;
 const key=Buffer.from('aa'.repeat(32),'hex');
@@ -72,4 +73,11 @@ test('typed actions reject unsafe payloads before opening the pipe',async()=>{
     await assert.rejects(adapter.text({action:'text',deviceIds:['s7'],text:'xin chào'}),/TEXT_DENIED/);
     await assert.rejects(adapter.text({action:'text',deviceIds:['other'],text:'ABC'}),/DEVICE_SCOPE_DENIED/);
   }finally{adapter.close();}
+});
+
+
+test('native scroll dispatch remains executable C# source',async()=>{
+  const source=await readFile(new URL('./native/MainWindow.BoxPhone.cs',import.meta.url),'utf8');
+  assert.match(source,/^\\s*if\\(!session\\.Scroll\\(nx,ny,deltaX\\*16f,deltaY\\*16f\\)\\)/m);
+  assert.doesNotMatch(source,/\\\\n\\s*if\\(!session\\.Scroll/);
 });
