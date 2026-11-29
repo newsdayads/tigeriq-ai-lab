@@ -22,7 +22,8 @@ public partial class MainWindow
     internal void StartBoxPhoneBridge(string pipeName, byte[] capability, string locallyApprovedDeviceId)
     {
         if(!Dispatcher.CheckAccess() || boxPhoneBridge!=null ||
-           string.IsNullOrWhiteSpace(locallyApprovedDeviceId) || single==null)
+           boxPhoneActivation?.DeviceId!=locallyApprovedDeviceId ||
+           !BoxPhoneTarget(locallyApprovedDeviceId,out _,out _))
             throw new InvalidOperationException("BRIDGE_SCOPE_DENIED");
         boxPhoneBridge=new BoxPhonePipe(pipeName,capability,async (request,ct)=>
             await Dispatcher.InvokeAsync(()=>HandleBoxPhoneRequest(request,ct,locallyApprovedDeviceId),
