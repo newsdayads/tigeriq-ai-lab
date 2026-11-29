@@ -14,12 +14,12 @@ const setup=(opts={})=>{
   const submit=(r={})=>controller.submit({frameId:'f',sequence:1,action:'tap',point:{x:5,y:6},...r});
   return {controller,ctx,calls,submit,setTick:v=>tick=v,setNow:v=>now=v};
 };
-test('valid intent forwards only typed fields and server target',async()=>{const s=setup();assert.equal((await s.submit({deviceIds:['other'],command:'forbidden'})).ok,true);assert.deepEqual(s.calls[0].deviceIds,['s7']);assert.equal('command' in s.calls[0],false);assert.equal(s.calls[0].expiresAt,10500);});
+test('valid intent forwards only typed fields and server target',async()=>{const s=setup();assert.equal((await s.submit({deviceIds:['other'],command:'forbidden'})).ok,true);assert.deepEqual(s.calls[0].deviceIds,['s7']);assert.equal('command' in s.calls[0],false);assert.equal(s.calls[0].expiresAt,10250);});
 test('replayed sequence never dispatched',async()=>{const s=setup();await s.submit();assert.equal((await s.submit()).reason,'SEQUENCE_DENIED');assert.equal(s.calls.length,1);});
 test('rate limit and retry after interval',async()=>{const s=setup();await s.submit();await s.submit({sequence:2});assert.equal((await s.submit({sequence:3})).reason,'RATE_LIMITED');s.setTick(1100);assert.equal((await s.submit({sequence:3})).ok,true);});
 test('wrong origin blocked',async()=>{const s=setup();s.ctx.origin='https://example.invalid';assert.equal((await s.submit()).reason,'ORIGIN_DENIED');assert.equal(s.calls.length,0);});
 test('expired session blocked',async()=>{const s=setup();s.setNow(11000);assert.equal((await s.submit()).reason,'SESSION_DENIED');});
-test('stale frame blocked',async()=>{const s=setup();s.setNow(10501);assert.equal((await s.submit()).reason,'STALE_FRAME');});
+test('stale frame blocked',async()=>{const s=setup();s.setNow(10250);assert.equal((await s.submit()).reason,'STALE_FRAME');});
 test('window changed blocked',async()=>{const s=setup();s.ctx.observedWindow.hwnd='other';assert.equal((await s.submit()).reason,'STALE_OR_WRONG_WINDOW');});
 test('window resized blocked',async()=>{const s=setup();s.ctx.observedWindow.width=101;assert.equal((await s.submit()).reason,'CLIENT_RESIZED');});
 test('occluded window blocked',async()=>{const s=setup();s.ctx.observedWindow.occluded=true;assert.equal((await s.submit()).reason,'WINDOW_UNSAFE');});
