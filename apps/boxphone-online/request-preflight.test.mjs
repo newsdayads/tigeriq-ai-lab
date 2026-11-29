@@ -6,7 +6,7 @@ const now=10000;
 const ctx={origin,sameOrigin:true,csrfVerified:true,session:{verifiedOwner:true,audience:origin,id:'s',expiresAt:11000},activeSessionId:'s',frame:{id:'f',sessionId:'s',capturedAt:9500,deviceIds:['s7']},lastSequence:0,allowedDeviceIds:['s7'],currentDeviceIds:['s7']};
 const req={frameId:'f',sequence:1,action:'tap'};
 const cases=[
- ['valid',{}, {},true],['swipe',{action:'swipe'},{},true],['scroll',{action:'scroll'},{},true],
+ ['valid',{}, {},true],['swipe rejected',{action:'swipe'},{},false],['scroll rejected',{action:'scroll'},{},false],
  ['anonymous',{}, {session:null},false],['not owner',{}, {session:{...ctx.session,verifiedOwner:false}},false],
  ['other host',{}, {session:{...ctx.session,audience:'https://phonebox.tigeriq.io.vn'}},false],
  ['expired',{}, {session:{...ctx.session,expiresAt:now}},false],['other controller',{}, {activeSessionId:'other'},false],
