@@ -232,8 +232,21 @@ public partial class MainWindow
            !BoxPhoneMapPoint(frame,root,startX,startY,out var sx,out var sy)||
            !BoxPhoneMapPoint(frame,root,endX,endY,out var ex,out var ey))return "REJECTED";
         bool down=false,up=false;
+        bool StillSafe()
+        {
+            if(Stopwatch.GetElapsedTime(frame.CapturedAt).TotalMilliseconds>=750||
+               DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()>=expiresAt||
+               !BoxPhoneTarget(frame.DeviceId,out var currentDevice,out var currentSession)||
+               !ReferenceEquals(currentDevice,frame.Device)||!ReferenceEquals(currentSession,session)||
+               new WindowInteropHelper(this).Handle!=frame.Hwnd||
+               BoxPhoneRect(root)!=frame.Client||BoxPhoneRect(VScreen)!=frame.Screen||
+               !BoxPhoneUnobscured(frame.Hwnd,frame.Client)) return false;
+            return true;
+        }
         try
         {
+            // Revalidate immediately before the first native down event.
+            if(!StillSafe())return "REJECTED";
             if(!session.Touch(ControlMessages.ActionDown,sx,sy)){boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
             down=true;
             int steps=Math.Clamp((int)Math.Ceiling(durationMs/40d),2,13);
@@ -241,19 +254,15 @@ public partial class MainWindow
             for(int i=1;i<=steps;i++)
             {
                 ct.ThrowIfCancellationRequested();
-                if(Stopwatch.GetElapsedTime(frame.CapturedAt).TotalMilliseconds>=750||
-                   DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()>=expiresAt||
-                   !BoxPhoneTarget(frame.DeviceId,out var device,out var current)||
-                   !ReferenceEquals(device,frame.Device)||!ReferenceEquals(current,session)||
-                   new WindowInteropHelper(this).Handle!=frame.Hwnd||
-                   BoxPhoneRect(root)!=frame.Client||BoxPhoneRect(VScreen)!=frame.Screen||
-                   !BoxPhoneUnobscured(frame.Hwnd,frame.Client))
-                {boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
                 await Task.Delay(delay,ct);
+                // The delay yields the WPF dispatcher. Recheck freshness and exact window
+                // after the yield, not before it, so no move is sent on an expired frame.
+                if(!StillSafe()){boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
                 double t=(double)i/steps;
                 if(!session.Touch(ControlMessages.ActionMove,sx+(ex-sx)*t,sy+(ey-sy)*t))
                 {boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
             }
+            if(!StillSafe()){boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
             if(!session.Touch(ControlMessages.ActionUp,ex,ey)){boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
             up=true;return "QUEUED";
         }
