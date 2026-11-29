@@ -10,7 +10,7 @@ const keys=crypto.generateKeyPairSync('rsa',{modulusLength:2048});
 const jwk={...keys.publicKey.export({format:'jwk'}),kid:'fixture'};
 const fetchImpl=async()=>({ok:true,json:async()=>({keys:[jwk]})});
 // Valid 1x1 PNG fixture, no real screen data.
-const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4ZkAAAAASUVORK5CYII=','base64');
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAYAAACZgbYnAAAADklEQVR4nGP4DwQMIAIAJ+IH+dGbZDoAAAAASUVORK5CYII=','base64');
 function sign(nonce){
  const now=Math.floor(Date.now()/1000),b=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
  const p=b({alg:'RS256',kid:'fixture'})+'.'+b({iss:'https://accounts.google.com',aud:config.clientId,sub:'fixture-owner',email:config.ownerEmail,email_verified:true,iat:now,exp:now+300,nonce});
@@ -19,7 +19,7 @@ function sign(nonce){
 async function setup(t){
  let frame, calls=0, captures=0, tick=0, now=Date.now(), fault=false, altered=false, rejected=false, wait=null;
  const adapter={
-   async capture({deviceId}){captures++;const id=crypto.randomBytes(16).toString('hex');frame={id,capturedAt:now,deviceIds:[deviceId],png,window:{hwnd:'123',pid:42,processStartId:'start',generation:'g',frameId:id,width:1,height:1,visible:true,minimized:false,occluded:false,systemDialog:false,clientVerified:true}};return frame;},
+   async capture({deviceId}){captures++;const id=crypto.randomBytes(16).toString('hex');frame={id,capturedAt:now,deviceIds:[deviceId],png,window:{hwnd:'123',pid:42,processStartId:'start',generation:'g',frameId:id,width:1,height:2,visible:true,minimized:false,occluded:false,systemDialog:false,clientVerified:true}};return frame;},
    async observe(){return {deviceIds:altered?['other']:frame.deviceIds,window:frame.window};},
    async tap(intent){calls++;if(wait)await wait;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:rejected?'rejected':'queued'};},
    async swipe(intent){calls++;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:'queued'};},
@@ -67,4 +67,4 @@ test('typed scroll dispatches bounded deltas',async t=>{const s=await setup(t),h
 test('typed ASCII text is accepted and non-ASCII text fails closed',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h);const r=await s.request('/api/input','POST',h,{action:'text',frameId:id,sequence:1,text:'ABC 123'});assert.equal(r.status,200);assert.equal(s.calls(),1);const id2=await s.capture(h);const denied=await s.request('/api/input','POST',h,{action:'text',frameId:id2,sequence:2,text:'xin chào'});assert.equal(denied.status,409);assert.equal(s.calls(),1);});
 test('unsupported action and malformed typed payload do not dispatch',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h);const r=await s.request('/api/input','POST',h,{action:'shell',frameId:id,sequence:1,command:'no'});assert.equal(r.status,400);assert.equal(s.calls(),0);});
 
-test('typed swipe dispatches bounded gesture through authenticated input route',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h);const r=await s.request('/api/input','POST',h,{action:'swipe',frameId:id,sequence:1,start:{x:0,y:0},end:{x:0,y:0},durationMs:180});assert.equal(r.status,200);assert.deepEqual(JSON.parse(r.body),{queued:true,sequence:1,deviceVerified:false});assert.equal(s.calls(),1);});
+test('typed swipe dispatches bounded gesture through authenticated input route',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h);const r=await s.request('/api/input','POST',h,{action:'swipe',frameId:id,sequence:1,start:{x:0,y:0},end:{x:0,y:1},durationMs:180});assert.equal(r.status,200);assert.deepEqual(JSON.parse(r.body),{queued:true,sequence:1,deviceVerified:false});assert.equal(s.calls(),1);});
