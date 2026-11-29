@@ -2,50 +2,62 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boxPhoneUsbTargetDeclaration,removeAdbPermissionMutationBlock} from './patch-device-manager.mjs';
 
-const start='            if (type == "wifi" && Store.Settings.LanAuto)';
-const end='            ChooseTransport(d);';
+const xwMutation='        try { await AdbClient.ShellAsync(xw, "settings put global adb_allowed_connection_time 0", 8000); } catch { }';
+const lanStart='            if (type == "wifi" && Store.Settings.LanAuto)';
+const lanEnd='            ChooseTransport(d);';
+const api30Mutation=String.raw`                        try { await AdbClient.ShellAsync(addr, "[ "$(settings get global adb_allowed_connection_time)" = 0 ] || settings put global adb_allowed_connection_time 0", 10000); } catch { }`;
 
-test('removes the exact ADB permission mutation block and preserves transport selection',()=>{
-  const source=[
-    '    async void Connect(string addr) {',
-    start,
-    '                SetGlobal("adb_allowed_connection_time", 0);',
-    '                Store.Settings.AutoPersistKey = false;',
-    end,
-    '                RegisterDevice(d);',
-    '    }'
-  ].join('\n');
-  const output=removeAdbPermissionMutationBlock(source);
-  assert.ok(!output.toLowerCase().includes('adb_allowed_connection_time'));
-  assert.ok(output.includes(end));
-  assert.ok(output.includes('RegisterDevice(d);'));
+function realisticSource({api30Inside=true,includeXw=true,duplicateLanStart=false}={}){
+  return [
+    'static async Task<string> FixKeyViaXwdbAsync(string xw){',
+    ...(includeXw?[xwMutation]:[]),
+    '}',
+    'async Task ProbeAsync(string addr){',
+    '    if (d.Sdk >= 30)',
+    ...(api30Inside?[api30Mutation]:[]),
+    '    if (!d.Root || !Store.Settings.AutoPersistKey) return;',
+    lanStart,
+    '                _ = Task.Run(async () => {',
+    '                    if (Store.Settings.LanAuto) await PrepareLanAsync(d, addr);',
+    '                });',
+    ...(duplicateLanStart?[lanStart]:[]),
+    lanEnd,
+    '            RefreshInfo(d);',
+    '}'
+  ].join('\\n');
+}
+
+test('removes the exact API30 and xwdb ADB permission mutations while preserving transport selection',()=>{
+  const output=removeAdbPermissionMutationBlock(realisticSource());
+  assert.ok(!output.includes('settings put global adb_allowed_connection_time'));
+  assert.ok(output.includes('BoxPhone: xwdb authorization mutation disabled.'));
+  assert.ok(output.includes(lanEnd));
+  assert.ok(output.includes('RefreshInfo(d);'));
 });
 
-test('fails closed if the ADB permission mutation is outside the removed range',()=>{
-  const source=[
-    '    SetGlobal("adb_allowed_connection_time", 0);',
-    start,
-    '                if (Store.Settings.LanAuto) DiscoverLan();',
-    end
-  ].join('\n');
-  assert.throws(()=>removeAdbPermissionMutationBlock(source),{message:'ADB_MUTATION_NOT_IN_REMOVED_BLOCK'});
+test('fails closed if the API30 mutation is outside the removed startup block',()=>{
+  assert.throws(()=>removeAdbPermissionMutationBlock(realisticSource({api30Inside:false})),{message:'ADB_MUTATION_REMAINS'});
 });
 
-test('fails closed if the exact source anchors are missing or duplicated',()=>{
-  assert.throws(()=>removeAdbPermissionMutationBlock('no upstream anchors'),{message:'PATCH_RANGE_MISMATCH'});
-  const duplicate=[start,'x',end,start,'y',end].join('\n');
-  assert.throws(()=>removeAdbPermissionMutationBlock(duplicate),{message:'PATCH_RANGE_MISMATCH'});
+test('fails closed if the exact xwdb mutation anchor is missing',()=>{
+  assert.throws(()=>removeAdbPermissionMutationBlock(realisticSource({includeXw:false})),{message:'XWDB_ADB_MUTATION_ANCHOR_MISMATCH'});
 });
 
-test('fails closed if the removed range does not contain the required ADB mutation marker',()=>{
-  const source=[start,'                Store.Settings.LanAuto = false;',end].join('\n');
-  assert.throws(()=>removeAdbPermissionMutationBlock(source),{message:'ADB_MUTATION_NOT_IN_REMOVED_BLOCK'});
+test('fails closed if the LAN block is missing or duplicated',()=>{
+  const missing=realisticSource().replace(lanStart,'');
+  assert.throws(()=>removeAdbPermissionMutationBlock(missing),{message:'LAN_BLOCK_RANGE_MISMATCH'});
+  assert.throws(()=>removeAdbPermissionMutationBlock(realisticSource({duplicateLanStart:true})),{message:'LAN_BLOCK_RANGE_MISMATCH'});
+});
+
+test('fails closed if the removed LAN block does not contain the API30 mutation',()=>{
+  const source=realisticSource().replace(api30Mutation,'');
+  assert.throws(()=>removeAdbPermissionMutationBlock(source),{message:'API30_ADB_MUTATION_NOT_IN_REMOVED_BLOCK'});
 });
 
 test('emits a correctly anchored C# USB serial regex with one backslash per anchor',()=>{
   assert.equal(boxPhoneUsbTargetDeclaration(),String.raw`    readonly string? boxPhoneUsbAddr = SingleAddr;
     bool BoxPhoneUsbTarget(string addr) =>
-        boxPhoneUsbAddr != null && Regex.IsMatch(boxPhoneUsbAddr, @"\A[A-Za-z0-9]{6,64}\z") &&
+        boxPhoneUsbAddr != null && Regex.IsMatch(boxPhoneUsbAddr, @"\\A[A-Za-z0-9]{6,64}\\z") &&
         !AdbClient.IsWifiSerial(boxPhoneUsbAddr) &&
-        string.Equals(addr, boxPhoneUsbAddr, StringComparison.Ordinal);`+ '\n');
+        string.Equals(addr, boxPhoneUsbAddr, StringComparison.Ordinal);`+'\\n');
 });
