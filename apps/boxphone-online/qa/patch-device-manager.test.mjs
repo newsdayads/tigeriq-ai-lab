@@ -22,7 +22,7 @@ function realisticSource({api30Inside=true,includeXw=true,duplicateLanStart=fals
     ...(duplicateLanStart?[lanStart]:[]),
     lanEnd,
     ...(duplicateLanEnd?[lanEnd]:[]),
-    '            RefreshInfo(d);'
+    '            RefreshInfo(d);',
     '}'
   ].join('\n');
 }
