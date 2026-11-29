@@ -91,16 +91,19 @@ function centralNames(zip) {
 }
 
 function fixture() {
+  // Put the alias first: with extractAllTo()'s default overwrite=false,
+  // the first canonical target wins. getEntry('assets/scene.json') still
+  // resolves the exact-name entry below, so validation and extraction diverge.
   return makeZip([
+    { name: 'assets//scene.json', data: '{"source":"first-alias-entry"}' },
     { name: 'assets/scene.json', data: '{"source":"validated-entry"}' },
-    { name: 'assets//scene.json', data: '{"source":"later-alias-entry"}' },
   ]);
 }
 
 function selfTestFixture() {
   const zip = fixture();
   const names = centralNames(zip);
-  assert.deepEqual(names, ['assets/scene.json', 'assets//scene.json']);
+  assert.deepEqual(names, ['assets//scene.json', 'assets/scene.json']);
   assert.equal(path.resolve('/tmp/admzip-fixture', ...names[0].split('/')),
                path.resolve('/tmp/admzip-fixture', ...names[1].split('/')),
                'the two distinct ZIP names must resolve to the same filesystem path');
@@ -124,11 +127,11 @@ function runAgainstPackage(packageDir) {
   assert.ok(validated, 'validation lookup entry missing');
   const validatedBytes = validated.getData().toString('utf8');
   assert.equal(validatedBytes, '{"source":"validated-entry"}');
-  const aliasBytes = '{"source":"later-alias-entry"}';
+  const aliasBytes = '{"source":"first-alias-entry"}';
 
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'adm-zip-canonical-duplicate-'));
   try {
-    zip.extractAllTo(temp, true);
+    zip.extractAllTo(temp); // exercise the library's default overwrite=false behavior
     const extracted = fs.readFileSync(path.join(temp, 'assets', 'scene.json'), 'utf8');
     const mismatch = extracted !== validatedBytes;
     return {
