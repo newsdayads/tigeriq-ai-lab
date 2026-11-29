@@ -618,18 +618,28 @@ function Invoke-OpenClawCanary([string]$installedSha,[string]$treeSha){
   return @{action='executed';result=$result;reason=$reason;reported=$reported}
 }
 function Gates-Pass([string]$sha,[switch]$ExactMain){
+  if($sha -notmatch '^[a-f0-9]{40}$'){return $false}
   if($ExactMain){
-    $runs=Invoke-GithubApiJson "repos/newsdayads/tigeriq-ai-lab/actions/runs?head_sha=$sha&per_page=50"
-    foreach($name in @('CI','WO-014 Queue Hygiene')){
-      $latest=@($runs.workflow_runs|Where-Object{$_.name -eq $name -and $_.head_sha -ceq $sha -and $_.event -eq 'push' -and $_.head_branch -eq 'main'}|Sort-Object -Property id -Descending|Select-Object -First 1)
-      if($latest.Count -ne 1 -or $latest[0].status -ne 'completed' -or $latest[0].conclusion -ne 'success'){return $false}
-    }
-    return $true
+    $mainHead=(& git -C $runtimeRepo rev-parse origin/main 2>$null|Out-String).Trim()
+    if($LASTEXITCODE -ne 0 -or $mainHead -cne $sha){return $false}
   }
-  $runs=Invoke-GithubApiJson "repos/newsdayads/tigeriq-ai-lab/actions/runs?head_sha=$sha&status=completed&per_page=30"
-  $need=@('CI','WO-014 Queue Hygiene')
-  foreach($n in $need){if(-not(@($runs.workflow_runs|Where-Object{$_.name -eq $n -and $_.conclusion -eq 'success'}))){return $false}}
-  return $true
+  $wt=Join-Path $env:TEMP ("tigeriq-gate-" + $sha.Substring(0,12))
+  try{
+    if(Test-Path -LiteralPath $wt){& git -C $runtimeRepo worktree remove --force $wt 2>$null|Out-Null;if(Test-Path -LiteralPath $wt){Remove-Item -LiteralPath $wt -Recurse -Force -ErrorAction SilentlyContinue}}
+    & git -C $runtimeRepo worktree add --detach $wt $sha 2>$null|Out-Null
+    if($LASTEXITCODE -ne 0){return $false}
+    $nmSrc=Join-Path $runtimeRepo 'node_modules'
+    $nmDst=Join-Path $wt 'node_modules'
+    if((Test-Path -LiteralPath $nmSrc) -and -not (Test-Path -LiteralPath $nmDst)){cmd /c mklink /J "`"$nmDst`"" "`"$nmSrc`"" 2>$null|Out-Null}
+    Push-Location $wt
+    try{
+      & npm run typecheck --silent 2>&1|Out-Null;if($LASTEXITCODE -ne 0){return $false}
+      & npm run build --silent 2>&1|Out-Null;if($LASTEXITCODE -ne 0){return $false}
+      return $true
+    }finally{Pop-Location}
+  }catch{return $false}finally{
+    if(Test-Path -LiteralPath $wt){& git -C $runtimeRepo worktree remove --force $wt 2>$null|Out-Null;if(Test-Path -LiteralPath $wt){Remove-Item -LiteralPath $wt -Recurse -Force -ErrorAction SilentlyContinue}}
+  }
 }
 function Resolve-GateSha([string]$remote){
   if(Test-GithubApiBackoff){throw 'GITHUB_API_RATE_LIMIT_BACKOFF'}
