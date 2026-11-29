@@ -36,6 +36,7 @@ import { normalizeCampaignPhases, currentCampaignGoal, campaignPhaseCapability, 
 import { buildAutonomousCodingHandoffWorkOrder, normalizeTerminalWorkItems, handoffGenerationKey, evaluateChildObjectiveStates, isCodingHandoff } from './work-handoff.mjs';
 import { FUNCTIONAL_REPROBE_MAX, FUNCTIONAL_SUCCESS_TTL_MS, ROUTING_PROFILE_LABELS, createResourceId, deriveRoutingProfile, failurePolicy, diagnoseRoutingFailure, functionalReprobeCandidates, functionalRoutingReadiness, normalizeQuota, rankCandidates, rateLimitFailureState } from './smart-router.mjs';
 import { runExecutionPreflight } from './execution-preflight.mjs';
+import { periodicLocalProbeMode, shouldAnalyzeApiDoctorItem, API_DOCTOR_SAME_STATE_WINDOW_MS } from './local-work-admission.mjs';
 import { detectIdleWithBacklog, routingFault } from './github-backlog-policy.mjs';
 import { staleLeaseRecoveryPlan } from './job-recovery-policy.mjs';
 import { withCoreRcaPgLease } from './core-rca-pg-lease.mjs';
@@ -1378,7 +1379,7 @@ async function probeResource(resourceOrEmployeeId){
     if(!released)await event('SHARED_RESOURCE_LEASE_RELEASE_MISSED',{employeeId:r.id,resourceId:r.resourceId,workId:probeWorkId,role:'probe',lane:'core_probe'});
   }
 }
-async function probeReadyResources(){const rows=(await pool.query("select resource_id,runtime_binding,credential_state,health_state,current_job_id,last_seen_at,cooldown_until from tigeriq_ai_resources where enabled=true and credential_state in ('LOCAL','READY') and current_job_id is null order by rank")).rows;const functionalEvidence=await routingFunctionalEvidence();const now=Date.now();for(const row of rows){if(row.runtime_binding==='ollama_on_demand')continue;const cooldownMs=row.cooldown_until?Date.parse(String(row.cooldown_until)):NaN;if(Number.isFinite(cooldownMs)&&cooldownMs>now)continue;const neverSeen=!row.last_seen_at,staleOnline=row.health_state==='ONLINE'&&row.last_seen_at&&(now-new Date(row.last_seen_at).getTime())>=FUNCTIONAL_SUCCESS_TTL_MS;const readiness=functionalRoutingReadiness(withFunctionalRoutingEvidence(row,functionalEvidence),{nowMs:now,requireEvidence:true});const functionalProbeDue=['READY','ONLINE'].includes(String(row.health_state||'').toUpperCase())&&!readiness.ready&&String(readiness.reason||'').startsWith('functional_');if(!neverSeen&&!staleOnline&&!functionalProbeDue)continue;try{await probeResource(row.resource_id);}catch{}}}
+async function probeReadyResources(){const rows=(await pool.query("select resource_id,employee_id,provider,runtime_binding,credential_state,health_state,current_job_id,last_seen_at,cooldown_until from tigeriq_ai_resources where enabled=true and credential_state in ('LOCAL','READY') and current_job_id is null order by rank")).rows;const functionalEvidence=await routingFunctionalEvidence();const now=Date.now();for(const row of rows){if(periodicLocalProbeMode(row)==='metadata_only')continue;const cooldownMs=row.cooldown_until?Date.parse(String(row.cooldown_until)):NaN;if(Number.isFinite(cooldownMs)&&cooldownMs>now)continue;const neverSeen=!row.last_seen_at,staleOnline=row.health_state==='ONLINE'&&row.last_seen_at&&(now-new Date(row.last_seen_at).getTime())>=FUNCTIONAL_SUCCESS_TTL_MS;const readiness=functionalRoutingReadiness(withFunctionalRoutingEvidence(row,functionalEvidence),{nowMs:now,requireEvidence:true});const functionalProbeDue=['READY','ONLINE'].includes(String(row.health_state||'').toUpperCase())&&!readiness.ready&&String(readiness.reason||'').startsWith('functional_');if(!neverSeen&&!staleOnline&&!functionalProbeDue)continue;try{await probeResource(row.resource_id);}catch{}}}
 async function apiDoctorRecentResourceEvents(resourceId){
   return (await pool.query(`select seq,ts,type,task_kind,data from tigeriq_events where resource_id=$1 and type in ('RESOURCE_SUCCESS','RESOURCE_PROBE_OK','RESOURCE_FAILURE','RESOURCE_PROBE_FAIL') and ts>=now()-interval '12 hours' order by seq desc limit 30`,[resourceId])).rows;
 }
@@ -1737,10 +1738,10 @@ async function createApiDoctorRepairHandoff(resource,failureClass,latestFailure,
   });
   return {created,signature,repairIssueNumber,repairIssueUrl,codingObjectiveId:null};
 }
-async function invokeApiDoctorLocal(prompt){
+async function invokeApiDoctorLocal(prompt,model){
   const body=await fetchJson('http://127.0.0.1:11434/api/generate',{
     method:'POST',headers:{'content-type':'application/json'},
-    body:JSON.stringify({model:process.env.TIGERIQ_OLLAMA_MODEL||'qwen3:4b',prompt,stream:false,think:false,format:'json',options:{temperature:0,num_predict:160}})
+    body:JSON.stringify({model,prompt,stream:false,think:false,format:'json',keep_alive:'0s',options:{temperature:0,num_predict:160}})
   },60000);
   return parseApiDoctorDecision(body?.response||'');
 }
@@ -1751,7 +1752,7 @@ async function runApiDoctorAnalysisJob(items,scanSignature){
   catch(error){if(localInferenceBusy(error))return {skipped:'local_inference_busy'};throw error;}
 }
 async function runApiDoctorAnalysisJobInSlot(items,scanSignature){
-  const recent=(await pool.query("select 1 from tigeriq_events where type='API_DOCTOR_ANALYSIS_DONE' and data->>'signature'=$1 and ts>now()-($2::text||' milliseconds')::interval limit 1",[scanSignature,String(API_DOCTOR_ANALYSIS_DEDUPE_MS)])).rows[0];
+  const recent=(await pool.query("select 1 from tigeriq_events where type in ('API_DOCTOR_ANALYSIS_DONE','API_DOCTOR_ANALYSIS_FAILED') and data->>'signature'=$1 and ts>now()-($2::text||' milliseconds')::interval limit 1",[scanSignature,String(Math.max(API_DOCTOR_ANALYSIS_DEDUPE_MS,API_DOCTOR_SAME_STATE_WINDOW_MS))])).rows[0];
   if(recent)return {skipped:'deduped'};
   const recentUnavailable=(await pool.query("select 1 from tigeriq_events where type='API_DOCTOR_ANALYSIS_SKIPPED' and data->>'signature'=$1 and data->>'reason'='nv10_unavailable' and ts>now()-($2::text||' milliseconds')::interval limit 1",[scanSignature,String(API_DOCTOR_ANALYSIS_DEDUPE_MS)])).rows[0];
   if(recentUnavailable)return {skipped:'deduped_nv10_unavailable'};
@@ -1792,7 +1793,7 @@ async function runApiDoctorAnalysisJobInSlot(items,scanSignature){
   await pool.query("update tigeriq_jobs set employee_id=$2,resource_id=$3,provider=$4,routing_profile='LOCAL',lease_until=now()+interval '2 minutes' where id=$1",[id,r.id,r.resourceId,r.provider]);
   const started=Date.now();
   try{
-    const decision=await invokeApiDoctorLocal(prompt);
+    const decision=await invokeApiDoctorLocal(prompt,r.model);
     const latency=Date.now()-started;
     await markResourceSuccess(r,id,latency,'RESOURCE_SUCCESS',true,{taskKind:'api_doctor',profile:'LOCAL'});
     await pool.query("update tigeriq_jobs set status='done',employee_id=$2,resource_id=$3,provider=$4,routing_profile='LOCAL',result=$5,lease_until=null,completed_at=now() where id=$1",[id,r.id,r.resourceId,r.provider,JSON.stringify({decision,latencyMs:latency})]);
@@ -2007,7 +2008,7 @@ async function runApiDoctorScan(){
     actions.push(row);
   }
   const degraded=actions.filter(x=>!['idle'].includes(x.action));
-  const analysisCandidates=degraded.filter(x=>!['wait','wait_repair','busy_skip','external_blocked'].includes(x.action));
+  const analysisCandidates=degraded.filter(shouldAnalyzeApiDoctorItem);
   const scanSignature=apiDoctorScanSignature(analysisCandidates);
   const analysis=analysisCandidates.length
     ?await runApiDoctorAnalysisJob(analysisCandidates,scanSignature)
@@ -2324,7 +2325,7 @@ async function runJob(j) {
           id:j.id,
           resourceScope:meta.resourceScope||'',
           priority:meta.priority||'P1',
-          difficulty:meta.difficulty||'MEDIUM',
+          difficulty:meta.difficulty||'LOW',
           idempotencyKey:meta.idempotencyKey||undefined,
           codexGrant:meta.codexGrant||null,
         },
@@ -4190,6 +4191,10 @@ const server=createServer(async(req,res)=>{
       const b=await readBody(req);
       const promptText=String(b.prompt||b.objective||'').trim();
       const resourceScope=String(b.resourceScope||'').trim();
+      if(/^\/goal(?:\s|$)/i.test(promptText)){
+        res.writeHead(409,{'content-type':'application/json','cache-control':'no-store'});
+        return res.end(JSON.stringify({ok:false,error:'AGY_GOAL_INTERACTIVE_EXECUTOR_REQUIRED'}));
+      }
       if(!promptText||!resourceScope){
         res.writeHead(400,{'content-type':'application/json'});
         return res.end(JSON.stringify({ok:false,error:'PROMPT_AND_RESOURCE_SCOPE_REQUIRED'}));
@@ -4205,7 +4210,7 @@ const server=createServer(async(req,res)=>{
         source:b.source||'owner_cli_api',
         resourceScope,
         priority:['P1','P2'].includes(priority)?priority:'P1',
-        difficulty:String(b.difficulty||'MEDIUM').toUpperCase(),
+        difficulty:String(b.difficulty||'LOW').toUpperCase(),
         idempotencyKey:b.idempotencyKey?String(b.idempotencyKey):`${jobId}:${resourceScope}`,
         ...(b.codexGrant?{codexGrant:b.codexGrant}:{}),
         ...(b.timeoutMs?{timeoutMs:Number(b.timeoutMs)}:{}),
