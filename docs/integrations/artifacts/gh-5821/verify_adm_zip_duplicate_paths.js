@@ -91,11 +91,12 @@ function centralNames(zip) {
 }
 
 function fixture() {
-  // Put the alias first: with extractAllTo()'s default overwrite=false,
-  // the first canonical target wins. getEntry('assets/scene.json') still
-  // resolves the exact-name entry below, so validation and extraction diverge.
+  // Match CVE-2026-116137's documented alias pair exactly. Put the alias
+  // first: with extractAllTo()'s default overwrite=false, it claims the
+  // canonical target. getEntry('assets/scene.json') normalizes its lookup and
+  // returns the later exact-name entry, so validation and extraction diverge.
   return makeZip([
-    { name: 'assets//scene.json', data: '{"source":"first-alias-entry"}' },
+    { name: './assets/scene.json', data: '{"source":"first-alias-entry"}' },
     { name: 'assets/scene.json', data: '{"source":"validated-entry"}' },
   ]);
 }
@@ -103,20 +104,35 @@ function fixture() {
 function selfTestFixture() {
   const zip = fixture();
   const names = centralNames(zip);
-  assert.deepEqual(names, ['assets//scene.json', 'assets/scene.json']);
+  assert.deepEqual(names, ['./assets/scene.json', 'assets/scene.json']);
+  assert.notEqual(names[0], names[1], 'the raw ZIP entry names must differ');
+  assert.equal(path.posix.normalize(names[0]), names[1],
+               'the advisory alias must normalize to the validated entry name');
   assert.equal(path.resolve('/tmp/admzip-fixture', ...names[0].split('/')),
                path.resolve('/tmp/admzip-fixture', ...names[1].split('/')),
                'the two distinct ZIP names must resolve to the same filesystem path');
   return { result: 'PASS', archive_bytes: zip.length, central_names: names,
-    canonical_target_collision: true, package_execution: false };
+    canonical_target_collision: true, package_execution: false,
+    advisory_fixture: 'GHSA-mv5w-h6hm-qcp7 / CVE-2026-116137' };
 }
 
 function runAgainstPackage(packageDir) {
-  const manifestPath = path.join(packageDir, 'package.json');
+  const root = path.resolve(packageDir);
+  const rootStat = fs.lstatSync(root);
+  assert.ok(rootStat.isDirectory() && !rootStat.isSymbolicLink(),
+            'package directory must be a real directory, not a symlink');
+  const manifestPath = path.join(root, 'package.json');
+  const manifestStat = fs.lstatSync(manifestPath);
+  assert.ok(manifestStat.isFile() && !manifestStat.isSymbolicLink(),
+            'package.json must be a regular file, not a symlink');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   assert.equal(manifest.name, 'adm-zip');
   assert.equal(manifest.version, '0.6.1', 'only the exact locked package version is accepted');
-  const AdmZip = require(path.join(packageDir, manifest.main || 'adm-zip.js'));
+  const mainPath = path.resolve(root, manifest.main || 'adm-zip.js');
+  assert.ok(mainPath.startsWith(root + path.sep), 'package main must remain inside the package directory');
+  const mainStat = fs.lstatSync(mainPath);
+  assert.ok(mainStat.isFile() && !mainStat.isSymbolicLink(), 'package main must be a regular file');
+  const AdmZip = require(mainPath);
   const archive = fixture();
   let zip;
   try { zip = new AdmZip(archive); }
