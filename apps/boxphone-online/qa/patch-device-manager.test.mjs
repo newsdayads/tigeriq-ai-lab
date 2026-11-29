@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {removeAdbPermissionMutationBlock} from './patch-device-manager.mjs';
+import {boxPhoneUsbTargetDeclaration,removeAdbPermissionMutationBlock} from './patch-device-manager.mjs';
 
 const start='            if (type == "wifi" && Store.Settings.LanAuto)';
 const end='            ChooseTransport(d);';
@@ -40,4 +40,12 @@ test('fails closed if the exact source anchors are missing or duplicated',()=>{
 test('fails closed if the removed range does not contain the required ADB mutation marker',()=>{
   const source=[start,'                Store.Settings.LanAuto = false;',end].join('\n');
   assert.throws(()=>removeAdbPermissionMutationBlock(source),{message:'ADB_MUTATION_NOT_IN_REMOVED_BLOCK'});
+});
+
+test('emits a correctly anchored C# USB serial regex with one backslash per anchor',()=>{
+  assert.equal(boxPhoneUsbTargetDeclaration(),String.raw`    readonly string? boxPhoneUsbAddr = SingleAddr;
+    bool BoxPhoneUsbTarget(string addr) =>
+        boxPhoneUsbAddr != null && Regex.IsMatch(boxPhoneUsbAddr, @"\A[A-Za-z0-9]{6,64}\z") &&
+        !AdbClient.IsWifiSerial(boxPhoneUsbAddr) &&
+        string.Equals(addr, boxPhoneUsbAddr, StringComparison.Ordinal);`);
 });
