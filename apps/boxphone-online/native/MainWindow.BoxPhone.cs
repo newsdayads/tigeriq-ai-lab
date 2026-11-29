@@ -43,7 +43,8 @@ public partial class MainWindow
             !VScreen.IsVisible || !VImg.IsVisible || VOv.Visibility == Visibility.Visible ||
             vBmp == null || !ReferenceEquals(VImg.Source, vBmp)) return false;
         var d = ViewerDev;
-        if (d == null || d.Id != approvedId || d.Serial != single || d.Pending || d.Root ||
+        if (d == null || boxPhoneActivation is not { } activation || activation.DeviceId != approvedId ||
+            !activation.MatchesDevice(d.Id,d.Serial,d.AndroidId) || d.Serial != single || d.Pending || d.Root ||
             d.InRecovery || !d.IsOnline || !d.UsbActive || d.Sdk is not (26 or 27) ||
             !(d.Model.StartsWith("SM-G930", StringComparison.OrdinalIgnoreCase) ||
               d.Model.StartsWith("SM-G935", StringComparison.OrdinalIgnoreCase))) return false;
