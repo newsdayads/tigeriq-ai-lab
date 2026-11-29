@@ -51,6 +51,19 @@ test('closed adapter cannot reconnect',async t=>{
 });
 test('reject arbitrary pipe path',()=>assert.throws(()=>createNativePipeAdapter({name:'other',capability:key,approvedDeviceId:'s7'}),/PIPE_CONFIG/));
 
+test('typed swipe, scroll and ASCII text traverse the authenticated C# named pipe',async t=>{
+  const {adapter}=await setup(t);
+  const swipe=await adapter.swipe({action:'swipe',sessionId,deviceIds:['s7'],frameId:'swipe-frame',
+    sequence:2,start:{x:2,y:3},end:{x:40,y:50},durationMs:180,expiresAt:Date.now()+500});
+  assert.deepEqual(swipe,{frameId:'swipe-frame',sequence:2,outcome:'queued',op:'swipe',count:1});
+  const scroll=await adapter.scroll({action:'scroll',sessionId,deviceIds:['s7'],frameId:'scroll-frame',
+    sequence:3,point:{x:10,y:11},deltaX:0.25,deltaY:-0.5,expiresAt:Date.now()+500});
+  assert.deepEqual(scroll,{frameId:'scroll-frame',sequence:3,outcome:'queued',op:'scroll',count:2});
+  const text=await adapter.text({action:'text',sessionId,deviceIds:['s7'],frameId:'text-frame',
+    sequence:4,text:'VIN 123',expiresAt:Date.now()+500});
+  assert.deepEqual(text,{frameId:'text-frame',sequence:4,outcome:'queued',op:'text',count:3});
+});
+
 test('typed actions reject unsafe payloads before opening the pipe',async()=>{
   const adapter=createNativePipeAdapter({name:'TigerIQ.BoxPhone.'+'a'.repeat(32),capability:key,approvedDeviceId:'s7'});
   try{
