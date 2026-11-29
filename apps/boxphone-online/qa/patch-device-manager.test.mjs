@@ -5,7 +5,7 @@ import {boxPhoneUsbTargetDeclaration,removeAdbPermissionMutationBlock} from './p
 const xwMutation='        try { await AdbClient.ShellAsync(xw, "settings put global adb_allowed_connection_time 0", 8000); } catch { }';
 const lanStart='            if (type == "wifi" && Store.Settings.LanAuto)';
 const lanEnd='            ChooseTransport(d);';
-const api30Mutation='                        try { await AdbClient.ShellAsync(addr, "[ \"$(settings get global adb_allowed_connection_time)\" = 0 ] || settings put global adb_allowed_connection_time 0", 10000); } catch { }';
+const api30Mutation='                        try { await AdbClient.ShellAsync(addr, "[ \\"$(settings get global adb_allowed_connection_time)\\" = 0 ] || settings put global adb_allowed_connection_time 0", 10000); } catch { }';
 
 function realisticSource({api30Inside=true,includeXw=true,duplicateLanStart=false}={}){
   return [
