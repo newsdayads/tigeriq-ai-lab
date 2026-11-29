@@ -25,11 +25,22 @@ async function readJson(req){
 // locally approved adapter. Never accept a native address or device from HTTP.
 // Native capture/observe/tap must enforce its own UI-thread scope and expiry.
 // This initial service deliberately exposes only single-device tap.
-export function createBoxPhoneServer({config,authOptions,adapter,approvedDeviceId,clock=Date.now}){
+export function createBoxPhoneServer({config,authOptions,adapter,approvedDeviceId,clock=Date.now,monotonic=()=>performance.now()}){
   if(!adapter||!['capture','observe','tap'].every(k=>typeof adapter[k]==='function')||
      typeof approvedDeviceId!=='string'||!approvedDeviceId)throw Error('NATIVE_ADAPTER_REQUIRED');
   const auth=createBoxPhoneOwnerAuth(config,{...authOptions,clock});
   let busy=false, stopped=false, nativeFault=false, state=null;
+  // Global budget survives login/logout. Only admitted capture attempts count,
+  // including native failures; wall-clock adjustments cannot reset the budget.
+  let captures=[],lastCaptureTick=-Infinity;
+  function admitCapture(){
+    const tick=monotonic();
+    if(!Number.isFinite(tick)||tick<lastCaptureTick)return false;
+    lastCaptureTick=tick;
+    captures=captures.filter(t=>tick-t<1000);
+    if(captures.length>=5)return false;
+    captures.push(tick);return true;
+  }
   function reset(){state?.controller.close();state=null;}
   function current(s){
     if(state?.id!==s.id){
@@ -100,6 +111,10 @@ export function createBoxPhoneServer({config,authOptions,adapter,approvedDeviceI
       if(path==='/api/frame'){
         if(Object.keys(body).length)return json(res,400,{error:'INVALID_REQUEST'});
         e.frame=null;
+        if(!admitCapture()){
+          res.writeHead(429,{...safeHeaders,'Content-Type':'application/json; charset=utf-8','Retry-After':'1'});
+          return res.end(JSON.stringify({error:'CAPTURE_RATE_LIMIT'}));
+        }
         const f=await adapter.capture({sessionId:s.id,deviceId:approvedDeviceId,expiresAt:s.expiresAt});
         if(stopped||!auth.authorizeMutation(req)||!validFrame(f,clock()))return json(res,503,{error:'FRAME_UNAVAILABLE'});
         // Retain metadata only, not screen bytes; copy trusted window data.
