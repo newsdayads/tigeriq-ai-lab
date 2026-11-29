@@ -39,7 +39,7 @@ test('wrong capability rejects before sending request payload',async t=>{
 test('typed tap receives queue receipt from C# fixture',async t=>{
   const {adapter}=await setup(t);
   const r=await adapter.tap({action:'tap',sessionId,deviceIds:['s7'],frameId:'f',sequence:1,point:{x:2,y:3},expiresAt:Date.now()+500});
-  assert.deepEqual(r,{frameId:'f',sequence:1,outcome:'queued',count:1});
+  assert.deepEqual(r,{frameId:'f',sequence:1,outcome:'queued',op:'tap',count:1});
 });
 test('unapproved target and untyped action never reach pipe',async t=>{
   const {adapter}=await setup(t);
