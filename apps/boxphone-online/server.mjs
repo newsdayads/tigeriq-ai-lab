@@ -27,7 +27,7 @@ export function createBoxPhoneServer({config,authOptions,adapter,approvedDeviceI
   if(!adapter||!['capture','observe','tap'].every(k=>typeof adapter[k]==='function')||
      typeof approvedDeviceId!=='string'||!approvedDeviceId)throw Error('NATIVE_ADAPTER_REQUIRED');
   const auth=createBoxPhoneOwnerAuth(config,{...authOptions,clock});
-  let busy=false, stopped=false, state=null;
+  let busy=false, stopped=false, nativeFault=false, state=null;
   function reset(){state?.controller.close();state=null;}
   function current(s){
     if(state?.id!==s.id){
@@ -37,9 +37,10 @@ export function createBoxPhoneServer({config,authOptions,adapter,approvedDeviceI
         readContext:()=>entry.context,
         applyNative:async intent=>{
           // Adapter returns queued/rejected/unknown, never Android success.
-          const result=await adapter.tap(intent);
+          let result;
+          try{result=await adapter.tap(intent);}catch{nativeFault=true;throw Error('UNKNOWN_NATIVE_OUTCOME');}
           if(!result||result.frameId!==intent.frameId||result.sequence!==intent.sequence||
-             !['queued','rejected'].includes(result.outcome))throw Error('UNKNOWN_NATIVE_OUTCOME');
+             !['queued','rejected'].includes(result.outcome)){nativeFault=true;throw Error('UNKNOWN_NATIVE_OUTCOME');}
           return {frameId:result.frameId,sequence:result.sequence,outcome:result.outcome==='queued'?'applied':'rejected'};
         }});
       state=entry;
@@ -79,6 +80,7 @@ export function createBoxPhoneServer({config,authOptions,adapter,approvedDeviceI
       const s=auth.authorizeMutation(req);
       if(!s)return json(res,403,{error:'AUTH_DENIED'});
       if(path==='/__logout'){reset();return auth.logout(req,res);}
+      if(nativeFault)return json(res,503,{error:'NATIVE_FAULT'});
       const e=current(s);
       const body=await readJson(req);
       if(!body||typeof body!=='object'||Array.isArray(body))return json(res,400,{error:'INVALID_REQUEST'});
