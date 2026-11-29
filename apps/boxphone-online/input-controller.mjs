@@ -1,4 +1,4 @@
-import {preflight} from './request-preflight.mjs';
+import {preflight,FRAME_MAX_AGE_MS} from './request-preflight.mjs';
 import {validateWindowScope} from './window-scope.mjs';
 
 // One controller per verified Owner session. No listener, credentials or OS input.
@@ -56,7 +56,7 @@ export function createInputController({sessionId, readContext, applyNative, cloc
           window:{hwnd:expectedWindow.hwnd,pid:expectedWindow.pid,
             processStartId:expectedWindow.processStartId,generation:expectedWindow.generation,
             frameId:expectedWindow.frameId,width:observedWindow.width,height:observedWindow.height},
-          deviceIds:[...c.currentDeviceIds],expiresAt:Math.min(c.session.expiresAt,c.frame.capturedAt+1000)};
+          deviceIds:[...c.currentDeviceIds],expiresAt:Math.min(c.session.expiresAt,c.frame.capturedAt+FRAME_MAX_AGE_MS)};
         let ack;
         try{ack=await applyNative(intent);}catch{faulted=true;return deny('NATIVE_OUTCOME_UNKNOWN');}
         if(ack?.sequence!==intent.sequence || ack?.frameId!==intent.frameId ||
