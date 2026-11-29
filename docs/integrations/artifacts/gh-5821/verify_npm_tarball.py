@@ -46,9 +46,13 @@ def _verify_integrity(raw: bytes, expected: str, expected_shasum: str | None) ->
         raise Reject("npm SHA-1 shasum mismatch")
     return {"sri": actual_sri, "sha1": actual_sha1, "sha256": hashlib.sha256(raw).hexdigest()}
 
-def _safe_name(name: str) -> str:
+def _safe_name(name: str, is_dir: bool) -> str:
     if not name or "\\" in name or name.startswith("/"):
         raise Reject(f"unsafe tar path: {name!r}")
+    if name.endswith("/"):
+        if not is_dir:
+            raise Reject(f"file member has directory path: {name!r}")
+        name = name[:-1]
     path = PurePosixPath(name)
     if path.is_absolute() or any(part in ("", ".", "..") for part in name.split("/")):
         raise Reject(f"unsafe tar path: {name!r}")
@@ -65,15 +69,13 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
     except (tarfile.TarError, OSError, EOFError) as exc:
         raise Reject(f"invalid gzip/tar archive: {exc}") from exc
     with archive:
-        members = archive.getmembers()
-        if not members:
-            raise Reject("empty tar archive")
-        if len(members) > MAX_MEMBERS:
-            raise Reject("tar member-count limit exceeded")
-        names, total = set(), 0
-        package_json = None
-        for member in members:
-            name = _safe_name(member.name)
+        names, total, member_count = set(), 0, 0
+        package_info = None
+        for member in archive:
+            member_count += 1
+            if member_count > MAX_MEMBERS:
+                raise Reject("tar member-count limit exceeded")
+            name = _safe_name(member.name, member.isdir())
             if name in names:
                 raise Reject(f"duplicate tar member: {name}")
             names.add(name)
@@ -91,15 +93,18 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
                     raise Reject("package/package.json must be a regular file")
                 if member.size > 2 * 1024 * 1024:
                     raise Reject("package.json size limit exceeded")
-                handle = archive.extractfile(member)
-                if handle is None:
-                    raise Reject("cannot read package/package.json")
-                try:
-                    package_json = json.loads(handle.read().decode("utf-8"))
-                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise Reject(f"invalid package.json: {exc}") from exc
-        if package_json is None:
+                package_info = member
+        if member_count == 0:
+            raise Reject("empty tar archive")
+        if package_info is None:
             raise Reject("package/package.json missing")
+        handle = archive.extractfile(package_info)
+        if handle is None:
+            raise Reject("cannot read package/package.json")
+        try:
+            package_json = json.loads(handle.read().decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise Reject(f"invalid package.json: {exc}") from exc
     if not isinstance(package_json, dict):
         raise Reject("package.json root must be an object")
     if package_json.get("name") != expected_name:
@@ -119,7 +124,7 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
         "scripts": scripts, "lifecycle_hooks": lifecycle,
         "dependencies": package_json.get("dependencies", {}),
         "optional_dependencies": package_json.get("optionalDependencies", {}),
-        "archive": {"bytes": len(raw), "member_count": len(members),
+        "archive": {"bytes": len(raw), "member_count": member_count,
                     "unpacked_bytes": total, "extraction_performed": False},
         "digests": digests,
         "scope": "tarball-integrity-and-package-manifest-only; not-provenance-or-transitive-audit"
@@ -134,23 +139,27 @@ def self_test() -> dict:
                 if kind == "symlink":
                     info.type = tarfile.SYMTYPE; info.linkname = "../../escape"; info.size = 0
                     tf.addfile(info)
+                elif kind == "dir":
+                    info.type = tarfile.DIRTYPE; info.size = 0
+                    tf.addfile(info)
                 else:
                     tf.addfile(info, io.BytesIO(data))
-        return open(path, "rb").read()
+        with open(path, "rb") as stream:
+            return stream.read()
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         pkg = json.dumps({"name":"hyperframes","version":"0.9.106","license":"Apache-2.0",
                           "scripts":{"install":"node setup.js"},"dependencies":{"adm-zip":"^0.6.1"}}).encode()
         path = os.path.join(tmp, "valid.tgz")
-        raw = build(path, [("package/package.json", pkg, "file"), ("package/README.md", b"ok", "file")])
+        raw = build(path, [("package/", b"", "dir"), ("package/package.json", pkg, "file"), ("package/README.md", b"ok", "file")])
         sri = "sha512-" + base64.b64encode(hashlib.sha512(raw).digest()).decode()
         assert audit(path, sri, "hyperframes", "0.9.106")["lifecycle_hooks"] == {"install":"node setup.js"}
         cases = {}
-        def reject(name, entries, expected_sri=None, expected_name="hyperframes", expected_version="0.9.106"):
+        def reject(name, entries, expected_sri=None, expected_name="hyperframes", expected_version="0.9.106", expected_shasum=None):
             p = os.path.join(tmp, name + ".tgz")
             data = build(p, entries)
             supplied = expected_sri or ("sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode())
-            try: audit(p, supplied, expected_name, expected_version)
+            try: audit(p, supplied, expected_name, expected_version, expected_shasum)
             except Reject as exc: cases[name] = str(exc)
             else: raise AssertionError(f"{name}: malicious fixture unexpectedly accepted")
         reject("path_traversal", [("package/package.json",pkg,"file"),("package/../escape",b"x","file")])
@@ -159,8 +168,19 @@ def self_test() -> dict:
         reject("duplicate", [("package/package.json",pkg,"file"),("package/package.json",pkg,"file")])
         reject("wrong_version", [("package/package.json",pkg,"file")], expected_version="9.9.9")
         reject("wrong_name", [("package/package.json",pkg,"file")], expected_name="other")
-        reject("bad_integrity", [("package/package.json",pkg,"file")],
-               expected_sri="sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")
+        reject("bad_integrity", [("package/package.json",pkg,"file")], expected_sri="sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")
+        reject("bad_shasum", [("package/package.json",pkg,"file")], expected_shasum="0" * 40)
+        oversized_count = os.path.join(tmp, "too-many.tgz")
+        many = [("package/package.json", pkg, "file")] + [(f"package/f{i}", b"x", "file") for i in range(MAX_MEMBERS)]
+        build(oversized_count, many)
+        with open(oversized_count, "rb") as stream:
+            data = stream.read()
+        many_sri = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
+        try: audit(oversized_count, many_sri, "hyperframes", "0.9.106")
+        except Reject as exc:
+            if "member-count limit" not in str(exc): raise AssertionError(f"too_many_members: wrong rejection: {exc}")
+            cases["too_many_members"] = str(exc)
+        else: raise AssertionError("too_many_members: oversized tar unexpectedly accepted")
         return {"result":"PASS","valid_fixture":"PASS","rejected_cases":cases,
                 "case_count":len(cases),"scope":"synthetic-tarballs-only; no package installation or extraction"}
 
