@@ -624,10 +624,14 @@ function Gates-Pass([string]$sha,[switch]$ExactMain){
     if($LASTEXITCODE -ne 0 -or $mainHead -cne $sha){return $false}
   }
   $wt=Join-Path $env:TEMP ("tigeriq-gate-" + $sha.Substring(0,12))
+  $wtOut="$wt.out.log";$wtErr="$wt.err.log"
   try{
-    if(Test-Path -LiteralPath $wt){& git -c safe.directory=* -C $runtimeRepo worktree remove --force $wt 2>$null|Out-Null;if(Test-Path -LiteralPath $wt){Remove-Item -LiteralPath $wt -Recurse -Force -ErrorAction SilentlyContinue}}
-    & git -c safe.directory=* -C $runtimeRepo worktree add --detach $wt $sha 2>$null|Out-Null
-    if($LASTEXITCODE -ne 0){[IO.File]::WriteAllText('D:\TigerIQ\State\last-gate-error.txt',"WORKTREE_ADD_FAIL:$sha");return $false}
+    if(Test-Path -LiteralPath $wt){
+      $null=Start-Process -FilePath 'git' -ArgumentList @('-c','safe.directory=*','-C',$runtimeRepo,'worktree','remove','--force',$wt) -Wait -PassThru -NoNewWindow -RedirectStandardOutput $wtOut -RedirectStandardError $wtErr
+      if(Test-Path -LiteralPath $wt){Remove-Item -LiteralPath $wt -Recurse -Force -ErrorAction SilentlyContinue}
+    }
+    $pAdd=Start-Process -FilePath 'git' -ArgumentList @('-c','safe.directory=*','-C',$runtimeRepo,'worktree','add','--detach',$wt,$sha) -Wait -PassThru -NoNewWindow -RedirectStandardOutput $wtOut -RedirectStandardError $wtErr
+    if($pAdd.ExitCode -ne 0){[IO.File]::WriteAllText('D:\TigerIQ\State\last-gate-error.txt',"WORKTREE_ADD_FAIL:$sha");return $false}
     $nmSrc=Join-Path $runtimeRepo 'node_modules'
     $nmDst=Join-Path $wt 'node_modules'
     if((Test-Path -LiteralPath $nmSrc) -and -not (Test-Path -LiteralPath $nmDst)){cmd /c mklink /J "`"$nmDst`"" "`"$nmSrc`"" 2>$null|Out-Null}
@@ -639,7 +643,11 @@ function Gates-Pass([string]$sha,[switch]$ExactMain){
       return $true
     }finally{Pop-Location}
   }catch{[IO.File]::WriteAllText('D:\TigerIQ\State\last-gate-error.txt',"EX:"+$_.Exception.Message);return $false}finally{
-    if(Test-Path -LiteralPath $wt){& git -c safe.directory=* -C $runtimeRepo worktree remove --force $wt 2>$null|Out-Null;if(Test-Path -LiteralPath $wt){Remove-Item -LiteralPath $wt -Recurse -Force -ErrorAction SilentlyContinue}}
+    if(Test-Path -LiteralPath $wt){
+      $null=Start-Process -FilePath 'git' -ArgumentList @('-c','safe.directory=*','-C',$runtimeRepo,'worktree','remove','--force',$wt) -Wait -PassThru -NoNewWindow -RedirectStandardOutput $wtOut -RedirectStandardError $wtErr
+      if(Test-Path -LiteralPath $wt){Remove-Item -LiteralPath $wt -Recurse -Force -ErrorAction SilentlyContinue}
+    }
+    Remove-Item -LiteralPath $wtOut,$wtErr -Force -ErrorAction SilentlyContinue
   }
 }
 function Resolve-GateSha([string]$remote){
