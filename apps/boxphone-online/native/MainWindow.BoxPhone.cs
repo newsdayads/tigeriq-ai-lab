@@ -35,6 +35,11 @@ public partial class MainWindow
         return new Rect(p, q);
     }
 
+    internal static bool BoxPhoneIsApprovedS7(string? model, int sdk) =>
+        sdk == 26 &&
+        (string.Equals(model, "SM-G930S", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(model, "SM-G935F", StringComparison.OrdinalIgnoreCase));
+
     private bool BoxPhoneTarget(string approvedId, out PhoneDevice device, out ScrcpySession control)
     {
         device = null!; control = null!;
@@ -47,9 +52,8 @@ public partial class MainWindow
         var d = ViewerDev;
         if (d == null || boxPhoneActivation is not { } activation || activation.DeviceId != approvedId ||
             !activation.MatchesDevice(d.Id,d.Serial,d.AndroidId) || d.Serial != single || d.Pending || d.Root ||
-            d.InRecovery || !d.IsOnline || !d.UsbActive || d.Sdk is not (26 or 27) ||
-            !(d.Model.StartsWith("SM-G930", StringComparison.OrdinalIgnoreCase) ||
-              d.Model.StartsWith("SM-G935", StringComparison.OrdinalIgnoreCase))) return false;
+            d.InRecovery || !d.IsOnline || !d.UsbActive ||
+            !BoxPhoneIsApprovedS7(d.Model, d.Sdk)) return false;
         var targets = TargetsFor(d);
         if (targets.Count != 1 || !ReferenceEquals(targets[0], d) ||
             d.ControlSession is not { Running: true } s) return false;
