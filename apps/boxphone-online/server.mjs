@@ -2,6 +2,7 @@ import http from 'node:http';
 import {createBoxPhoneOwnerAuth} from './owner-auth.mjs';
 import {createInputController} from './input-controller.mjs';
 import {validateWindowScope} from './window-scope.mjs';
+import {FRAME_MAX_AGE_MS} from './request-preflight.mjs';
 
 const HOST='boxphone.tigeriq.io.vn';
 const ORIGIN='https://'+HOST;
@@ -50,7 +51,7 @@ export function createBoxPhoneServer({config,authOptions,adapter,approvedDeviceI
   function exactDevice(ids){return Array.isArray(ids)&&ids.length===1&&ids[0]===approvedDeviceId;}
   function validFrame(f,now){
     return f&&typeof f.id==='string'&&/^[a-f0-9]{32}$/.test(f.id)&&
-      exactDevice(f.deviceIds)&&Number.isSafeInteger(f.capturedAt)&&f.capturedAt<=now&&now-f.capturedAt<=750&&
+      exactDevice(f.deviceIds)&&Number.isSafeInteger(f.capturedAt)&&f.capturedAt<=now&&now-f.capturedAt<FRAME_MAX_AGE_MS&&
       f.window?.frameId===f.id&&Number.isSafeInteger(f.window.width)&&f.window.width>0&&f.window.width<=4096&&
       Number.isSafeInteger(f.window.height)&&f.window.height>0&&f.window.height<=2160&&
       validateWindowScope(f.window,f.window,{x:0,y:0}).ok&&
@@ -99,13 +100,15 @@ export function createBoxPhoneServer({config,authOptions,adapter,approvedDeviceI
         !body.point||Object.keys(body.point).some(k=>!['x','y'].includes(k)))return json(res,400,{error:'INVALID_REQUEST'});
       const frame=e.frame;
       if(!frame||body.frameId!==frame.id)return json(res,409,{error:'STALE_FRAME'});
+      // A matching frame is single-use even if observation rejects or throws.
+      e.frame=null;
+      if(clock()<frame.capturedAt||clock()-frame.capturedAt>=FRAME_MAX_AGE_MS)return json(res,409,{error:'STALE_FRAME'});
       const observed=await adapter.observe({sessionId:s.id,frameId:frame.id,deviceId:approvedDeviceId});
       const verified=auth.authorizeMutation(req);
       if(stopped||!verified||!observed||!exactDevice(observed.deviceIds))return json(res,403,{error:'SCOPE_DENIED'});
       e.context={session:verified,activeSessionId:verified.id,origin:ORIGIN,sameOrigin:true,csrfVerified:true,
         frame,expectedWindow:frame.window,observedWindow:observed.window,allowedDeviceIds:[approvedDeviceId],
         currentDeviceIds:observed.deviceIds};
-      e.frame=null;
       const result=await e.controller.submit({frameId:body.frameId,sequence:body.sequence,point:body.point,action:'tap'});
       e.context=null;
       if(!result.ok)return json(res,409,{error:result.reason});
