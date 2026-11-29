@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {boxPhoneUsbTargetDeclaration,removeAdbPermissionMutationBlock} from './patch-device-manager.mjs';
+import {boxPhoneUsbTargetDeclaration,removeAdbPermissionMutationBlock,replaceExpectedCount} from './patch-device-manager.mjs';
 
 const xwMutation='        try { await AdbClient.ShellAsync(xw, "settings put global adb_allowed_connection_time 0", 8000); } catch { }';
 const lanStart='            if (type == "wifi" && Store.Settings.LanAuto)';
@@ -61,4 +61,10 @@ test('emits a correctly anchored C# USB serial regex with one backslash per anch
     '        !AdbClient.IsWifiSerial(boxPhoneUsbAddr) &&',
     '        string.Equals(addr, boxPhoneUsbAddr, StringComparison.Ordinal);'
   ].join('\n')+'\n');
+});
+
+test('replaces both PowerOn settings only when the pinned upstream count is exactly two',()=>{
+  assert.equal(replaceExpectedCount('PowerOn = a; PowerOn = b;','PowerOn =','PowerOn = false;',2),'PowerOn = false; a; PowerOn = false; b;');
+  assert.throws(()=>replaceExpectedCount('PowerOn = a;','PowerOn =','PowerOn = false;',2),{message:'PATCH_ANCHOR_COUNT_MISMATCH'});
+  assert.throws(()=>replaceExpectedCount('PowerOn = a; PowerOn = b; PowerOn = c;','PowerOn =','PowerOn = false;',2),{message:'PATCH_ANCHOR_COUNT_MISMATCH'});
 });
