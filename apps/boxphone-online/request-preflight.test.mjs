@@ -6,7 +6,7 @@ const now=10000;
 const ctx={origin,sameOrigin:true,csrfVerified:true,session:{verifiedOwner:true,audience:origin,id:'s',expiresAt:11000},activeSessionId:'s',frame:{id:'f',sessionId:'s',capturedAt:9500,deviceIds:['s7']},lastSequence:0,allowedDeviceIds:['s7'],currentDeviceIds:['s7']};
 const req={frameId:'f',sequence:1,action:'tap'};
 const cases=[
- ['valid',{}, {},true],['swipe rejected',{action:'swipe'},{},false],['scroll rejected',{action:'scroll'},{},false],
+ ['valid tap',{}, {},true],['valid swipe',{action:'swipe',start:{x:1,y:2},end:{x:8,y:9},durationMs:180},{},true],['valid scroll',{action:'scroll',point:{x:4,y:5},deltaX:0,deltaY:0.5},{},true],['valid ASCII text',{action:'text',text:'hello 123'},{},true],['non-ASCII text rejected',{action:'text',text:'xin chào'},{},false],['oversized text rejected',{action:'text',text:'a'.repeat(301)},{},false],['invalid duration rejected',{action:'swipe',start:{x:1,y:2},end:{x:8,y:9},durationMs:900},{},false],['invalid scroll rejected',{action:'scroll',point:{x:4,y:5},deltaX:2,deltaY:0},{},false],
  ['anonymous',{}, {session:null},false],['not owner',{}, {session:{...ctx.session,verifiedOwner:false}},false],
  ['other host',{}, {session:{...ctx.session,audience:'https://phonebox.tigeriq.io.vn'}},false],
  ['expired',{}, {session:{...ctx.session,expiresAt:now}},false],['other controller',{}, {activeSessionId:'other'},false],
