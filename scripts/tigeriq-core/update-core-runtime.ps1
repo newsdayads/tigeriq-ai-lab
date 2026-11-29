@@ -620,26 +620,26 @@ function Invoke-OpenClawCanary([string]$installedSha,[string]$treeSha){
 function Gates-Pass([string]$sha,[switch]$ExactMain){
   if($sha -notmatch '^[a-f0-9]{40}$'){return $false}
   if($ExactMain){
-    $mainHead=(& git -C $runtimeRepo rev-parse origin/main 2>$null|Out-String).Trim()
+    $mainHead=(& git -c safe.directory=* -C $runtimeRepo rev-parse origin/main 2>$null|Out-String).Trim()
     if($LASTEXITCODE -ne 0 -or $mainHead -cne $sha){return $false}
   }
   $wt=Join-Path $env:TEMP ("tigeriq-gate-" + $sha.Substring(0,12))
   try{
-    if(Test-Path -LiteralPath $wt){& git -C $runtimeRepo worktree remove --force $wt 2>$null|Out-Null;if(Test-Path -LiteralPath $wt){Remove-Item -LiteralPath $wt -Recurse -Force -ErrorAction SilentlyContinue}}
-    & git -C $runtimeRepo worktree add --detach $wt $sha 2>$null|Out-Null
-    if($LASTEXITCODE -ne 0){return $false}
+    if(Test-Path -LiteralPath $wt){& git -c safe.directory=* -C $runtimeRepo worktree remove --force $wt 2>$null|Out-Null;if(Test-Path -LiteralPath $wt){Remove-Item -LiteralPath $wt -Recurse -Force -ErrorAction SilentlyContinue}}
+    & git -c safe.directory=* -C $runtimeRepo worktree add --detach $wt $sha 2>$null|Out-Null
+    if($LASTEXITCODE -ne 0){[IO.File]::WriteAllText('D:\TigerIQ\State\last-gate-error.txt',"WORKTREE_ADD_FAIL:$sha");return $false}
     $nmSrc=Join-Path $runtimeRepo 'node_modules'
     $nmDst=Join-Path $wt 'node_modules'
     if((Test-Path -LiteralPath $nmSrc) -and -not (Test-Path -LiteralPath $nmDst)){cmd /c mklink /J "`"$nmDst`"" "`"$nmSrc`"" 2>$null|Out-Null}
     Push-Location $wt
     try{
       if($env:Path -notlike "*C:\Program Files\nodejs*"){$env:Path="C:\Program Files\nodejs;"+$env:Path}
-      & npm.cmd run typecheck --silent 2>&1|Out-Null;if($LASTEXITCODE -ne 0){return $false}
-      & npm.cmd run build --silent 2>&1|Out-Null;if($LASTEXITCODE -ne 0){return $false}
+      & npm.cmd run typecheck --silent 2>&1|Out-Null;if($LASTEXITCODE -ne 0){[IO.File]::WriteAllText('D:\TigerIQ\State\last-gate-error.txt',"TYPECHECK_FAIL:$sha");return $false}
+      & npm.cmd run build --silent 2>&1|Out-Null;if($LASTEXITCODE -ne 0){[IO.File]::WriteAllText('D:\TigerIQ\State\last-gate-error.txt',"BUILD_FAIL:$sha");return $false}
       return $true
     }finally{Pop-Location}
-  }catch{return $false}finally{
-    if(Test-Path -LiteralPath $wt){& git -C $runtimeRepo worktree remove --force $wt 2>$null|Out-Null;if(Test-Path -LiteralPath $wt){Remove-Item -LiteralPath $wt -Recurse -Force -ErrorAction SilentlyContinue}}
+  }catch{[IO.File]::WriteAllText('D:\TigerIQ\State\last-gate-error.txt',"EX:"+$_.Exception.Message);return $false}finally{
+    if(Test-Path -LiteralPath $wt){& git -c safe.directory=* -C $runtimeRepo worktree remove --force $wt 2>$null|Out-Null;if(Test-Path -LiteralPath $wt){Remove-Item -LiteralPath $wt -Recurse -Force -ErrorAction SilentlyContinue}}
   }
 }
 function Resolve-GateSha([string]$remote){
