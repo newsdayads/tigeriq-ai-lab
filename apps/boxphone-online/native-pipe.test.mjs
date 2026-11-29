@@ -78,6 +78,6 @@ test('typed actions reject unsafe payloads before opening the pipe',async()=>{
 
 test('native scroll dispatch remains executable C# source',async()=>{
   const source=await readFile(new URL('./native/MainWindow.BoxPhone.cs',import.meta.url),'utf8');
-  assert.match(source,/^\\s*if\\(!session\\.Scroll\\(nx,ny,deltaX\\*16f,deltaY\\*16f\\)\\)/m);
-  assert.doesNotMatch(source,/\\\\n\\s*if\\(!session\\.Scroll/);
+  assert.match(source,/^\s*if\(!session\.Scroll\(nx,ny,deltaX\*16f,deltaY\*16f\)\)/m);
+  assert.doesNotMatch(source,/\\n\s*if\(!session\.Scroll/);
 });
