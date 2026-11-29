@@ -4,11 +4,13 @@ import { readFileSync } from 'node:fs';
 import { runBoundedManagerDecision,managerLocalRequestBody } from '../apps/tigeriq-core/manager-json.mjs';
 import { scoreResource } from '../apps/tigeriq-core/smart-router.mjs';
 import { completeRoster } from '../apps/tigeriq-core/workforce-registry.mjs';
+import { githubAutoworkEmployeeAllowlist, githubAutoworkZeroCostResource } from '../apps/tigeriq-core/objective-local-routing.mjs';
 
 const source=readFileSync(new URL('../apps/tigeriq-core/core.mjs',import.meta.url),'utf8');
 const manager=source.slice(source.indexOf('async function callManagerDecision('),source.indexOf('async function reconcileAutonomousHandoff('));
 const claimJob=source.slice(source.indexOf('async function claimJob('),source.indexOf('async function callManagerDecision('));
-const queueProjection=source.slice(source.indexOf('const employeeAllowlist=taskKind==='),source.indexOf('const reviewerResourceIds=capability===',source.indexOf('const employeeAllowlist=taskKind===')));
+const queueStart=source.indexOf("const profile=taskKind==='github_api_autowork'");
+const queueProjection=source.slice(queueStart,source.indexOf('const reviewerResourceIds=capability===',queueStart));
 
 test('Core Manager reserves dedicated NV08 Ollama without visiting cloud NV API',()=>{
   assert.ok(manager.startsWith('async function callManagerDecision('));
@@ -24,9 +26,14 @@ test('Core Manager reserves dedicated NV08 Ollama without visiting cloud NV API'
 
 test('GitHub auto-work shares the approved zero-cost roster and routing policy',()=>{
   assert.match(source,/CORE_AUTOWORK_EMPLOYEES = Object\.freeze\(\[OLLAMA_EMPLOYEE_ID,'NV11','NV12'\]\)/);
-  assert.match(claimJob,/employeeAllowlist=j\.kind==='github_api_autowork'\?CORE_AUTOWORK_EMPLOYEES:stabilityAllowlist/);
+  assert.match(claimJob,/employeeAllowlist=j\.kind==='github_api_autowork'\?githubAutoworkEmployeeAllowlist\(j,CORE_AUTOWORK_EMPLOYEES\):stabilityAllowlist/);
   assert.match(claimJob,/profile:effectiveCoreJobRoutingProfile\(j\)/);
-  assert.match(queueProjection,/new Set\(CORE_AUTOWORK_EMPLOYEES\)/);
+  assert.match(queueProjection,/new Set\(githubAutoworkEmployeeAllowlist\(job,CORE_AUTOWORK_EMPLOYEES\)\)/);
+  const base=['NV10','NV11','NV12'];
+  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork'},base),base);
+  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork',objective_metadata:{targetWorker:'NV17'}},base),base);
+  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork',objective_metadata:{targetWorker:'NV17',ownerDirect:true,admissionMode:'SAFE_P1_P5_POLICY'}},base),['NV17']);
+  assert.equal(githubAutoworkZeroCostResource({kind:'github_api_autowork'},{cost_tier:'PAID'}),false);
   assert.match(queueProjection,/effectiveCoreJobRoutingProfile\(job\)/);
   assert.doesNotMatch(queueProjection,/NV13|NV14|NV15|NV16|NV17|NV18|NV19|NV20/);
 });
