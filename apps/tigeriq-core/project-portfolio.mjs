@@ -6,6 +6,7 @@ const PROJECTS = Object.freeze([
   { id: 'tigeriq-workflow-lab', name: 'Workflow Lab', order: 40, kind: 'project', groupId: 'tigeriq-ai' },
   { id: 'tigeriq-app-chrome', name: 'App Chrome', order: 50, kind: 'project', groupId: 'tigeriq-ai' },
   { id: 'tigeriq-news', name: 'TigerIQ News', order: 60, kind: 'project', groupId: 'tigeriq-news' },
+  { id: 'tigeriq-auto-business', name: 'TigerIQ Auto Business', order: 70, kind: 'project', groupId: 'tigeriq-auto-business' },
   { id: 'tigeriq-driver', name: 'TigerIQ Driver', order: 90, kind: 'project', groupId: 'tigeriq-driver' },
   { id: 'tigeriq-camera', name: 'TigerIQ Camera', order: 95, kind: 'project', groupId: 'dexcam-personal' },
   { id: 'dexcam-personal', name: 'DeXCam Personal', order: 100, kind: 'project', groupId: 'dexcam-personal' },
@@ -42,6 +43,7 @@ const PROJECT_ALIASES = new Map([
 export const CANONICAL_PORTFOLIO_GROUPS = Object.freeze([
   { id: 'tigeriq-ai', name: 'TigerIQ AI', order: 10, childIds: ['tigeriq-platform','tigeriq-mobile-worker','tigeriq-live','tigeriq-workflow-lab','tigeriq-app-chrome'] },
   { id: 'tigeriq-news', name: 'TigerIQ News / Media', order: 20, childIds: ['tigeriq-news'] },
+  { id: 'tigeriq-auto-business', name: 'TigerIQ Auto Business', order: 40, childIds: ['tigeriq-auto-business'] },
   { id: 'tigeriq-driver', name: 'TigerIQ Driver', order: 50, childIds: ['tigeriq-driver'] },
   { id: 'dexcam-personal', name: 'DeXCam Personal', order: 60, childIds: ['dexcam-personal', 'tigeriq-camera'] },
   { id: 'tigeriq-coin', name: 'TigerIQ Coin', order: 70, childIds: ['tigeriq-coin'] },

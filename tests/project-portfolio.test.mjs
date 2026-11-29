@@ -171,13 +171,43 @@ describe('TigerIQ LIVE project portfolio', () => {
       workstreamName: 'Phát hành',
     });
   });
-  it('defines five Owner-approved portfolio groups and five independent TigerIQ AI components', () => {
+  it('renders TigerIQ Auto Business as an independent portfolio group from explicit project metadata', () => {
+    const issue = {
+      number: 5827,
+      title: '[P2][TIGERIQ AUTO BUSINESS] G0',
+      body: 'PROJECT_ID=tigeriq-auto-business\nPROJECT_NAME=TigerIQ Auto Business',
+    };
+    const rows = annotatePortfolioRows([{
+      number: issue.number, title: issue.title, workKind: 'WORK', status: 'WAITING',
+    }], [issue]);
+    expect(rows[0]).toMatchObject({
+      projectId: 'tigeriq-auto-business',
+      projectName: 'TigerIQ Auto Business',
+      projectGroupId: 'tigeriq-auto-business',
+    });
+    const groups = buildPortfolioGroups(buildProjectPortfolio(rows));
+    expect(groups.map(group => group.id)).toEqual([
+      'tigeriq-ai','tigeriq-news','tigeriq-auto-business','tigeriq-driver','dexcam-personal','tigeriq-coin',
+    ]);
+    const group = groups.find(item => item.id === 'tigeriq-auto-business');
+    expect(group).toMatchObject({ name: 'TigerIQ Auto Business', order: 40 });
+    expect(group.projects).toHaveLength(1);
+    expect(group.projects[0]).toMatchObject({
+      id: 'tigeriq-auto-business',
+      name: 'TigerIQ Auto Business',
+      kind: 'project',
+      presentInWorkSnapshot: true,
+    });
+    expect(group.projects[0].counts.waiting).toBe(1);
+  });
+
+  it('defines six Owner-approved portfolio groups and five independent TigerIQ AI components', () => {
     expect(CANONICAL_PORTFOLIO_GROUPS.map(group => group.name)).toEqual([
-      'TigerIQ AI','TigerIQ News / Media',
+      'TigerIQ AI','TigerIQ News / Media','TigerIQ Auto Business',
       'TigerIQ Driver','DeXCam Personal','TigerIQ Coin'
     ]);
     const groups = buildPortfolioGroups([]);
-    expect(groups).toHaveLength(5);
+    expect(groups).toHaveLength(6);
     expect(groups[0].projects.map(p => p.name)).toEqual([
       'Nền tảng TigerIQ','TigerIQ Mobile Worker','TigerIQ Live','Workflow Lab','App Chrome'
     ]);
@@ -218,7 +248,7 @@ describe('TigerIQ LIVE project portfolio', () => {
       { number: 7002, title: '[WORKFLOW LAB] Portfolio', workKind: 'WORK', status: 'WAITING' },
     ]);
     const groups = buildPortfolioGroups(buildProjectPortfolio(rows));
-    expect(groups).toHaveLength(5);
+    expect(groups).toHaveLength(6);
     expect(groups.find(g => g.id === 'tigeriq-driver').projects[0].counts.blocked).toBe(1);
     expect(groups.find(g => g.id === 'tigeriq-ai').projects.find(p => p.id === 'tigeriq-workflow-lab').counts.waiting).toBe(1);
     expect(groups.find(g => g.id === 'tigeriq-coin').projects[0].presentInWorkSnapshot).toBe(false);
@@ -284,7 +314,7 @@ describe('TigerIQ LIVE project portfolio', () => {
         recentWork: [done],
       };
       vm.runInContext('render(data)', context);
-      expect(grid.children).toHaveLength(6);
+      expect(grid.children).toHaveLength(7);
       const alpha = grid.children.find(card => card.dataset.projectId === 'alpha-lab');
       expect(alpha.innerHTML).toContain('Alpha &lt;Lab&gt;');
       expect(alpha.innerHTML).toContain('Đang làm 1');

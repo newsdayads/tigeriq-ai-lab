@@ -11,6 +11,10 @@ groups:
     name: TigerIQ News / Media
     order: 20
     children: [tigeriq-news]
+  - id: tigeriq-auto-business
+    name: TigerIQ Auto Business
+    order: 40
+    children: [tigeriq-auto-business]
   - id: tigeriq-driver
     name: TigerIQ Driver
     order: 50
