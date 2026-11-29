@@ -19,6 +19,14 @@ export function removeAdbPermissionMutationBlock(input){
   if(output.toLowerCase().includes(marker))throw Error('ADB_MUTATION_REMAINS');
   return output;
 }
+export function boxPhoneUsbTargetDeclaration(){
+  return String.raw`    readonly string? boxPhoneUsbAddr = SingleAddr;
+    bool BoxPhoneUsbTarget(string addr) =>
+        boxPhoneUsbAddr != null && Regex.IsMatch(boxPhoneUsbAddr, @"\A[A-Za-z0-9]{6,64}\z") &&
+        !AdbClient.IsWifiSerial(boxPhoneUsbAddr) &&
+        string.Equals(addr, boxPhoneUsbAddr, StringComparison.Ordinal);
+`;
+}
 export function patchDeviceManager(bytes){
   if(!Buffer.isBuffer(bytes)||hash(bytes)!==expected)throw Error('UPSTREAM_BLOB_MISMATCH');
   let source=bytes.toString('utf8');
@@ -27,14 +35,7 @@ export function patchDeviceManager(bytes){
     source=source.replace(from,()=>to);
   };
   source=removeAdbPermissionMutationBlock(source);
-  replace('    readonly Dispatcher ui;',`    readonly Dispatcher ui;
-    readonly string? boxPhoneUsbAddr = SingleAddr;
-    bool BoxPhoneUsbTarget(string addr) =>
-        boxPhoneUsbAddr != null && Regex.IsMatch(boxPhoneUsbAddr, @"\\A[A-Za-z0-9]{6,64}\\z") &&
-        !AdbClient.IsWifiSerial(boxPhoneUsbAddr) &&
-        string.Equals(addr, boxPhoneUsbAddr, StringComparison.Ordinal);
-`);
-  replace('    public void Start()\n    {',`    public void Start()
+  replace('    readonly Dispatcher ui;',`    readonly Dispatcher ui;\n${boxPhoneUsbTargetDeclaration()}`);\n  replace('    public void Start()\n    {',`    public void Start()
     {
         if (boxPhoneUsbAddr == null || !BoxPhoneUsbTarget(boxPhoneUsbAddr))
             throw new InvalidOperationException("BOXPHONE_SINGLE_USB_REQUIRED");`);
