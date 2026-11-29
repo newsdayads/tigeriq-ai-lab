@@ -633,8 +633,9 @@ function Gates-Pass([string]$sha,[switch]$ExactMain){
     if((Test-Path -LiteralPath $nmSrc) -and -not (Test-Path -LiteralPath $nmDst)){cmd /c mklink /J "`"$nmDst`"" "`"$nmSrc`"" 2>$null|Out-Null}
     Push-Location $wt
     try{
-      & npm run typecheck --silent 2>&1|Out-Null;if($LASTEXITCODE -ne 0){return $false}
-      & npm run build --silent 2>&1|Out-Null;if($LASTEXITCODE -ne 0){return $false}
+      if($env:Path -notlike "*C:\Program Files\nodejs*"){$env:Path="C:\Program Files\nodejs;"+$env:Path}
+      & npm.cmd run typecheck --silent 2>&1|Out-Null;if($LASTEXITCODE -ne 0){return $false}
+      & npm.cmd run build --silent 2>&1|Out-Null;if($LASTEXITCODE -ne 0){return $false}
       return $true
     }finally{Pop-Location}
   }catch{return $false}finally{
