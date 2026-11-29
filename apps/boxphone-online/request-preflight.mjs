@@ -1,5 +1,6 @@
 // GH-5833: isolated policy for an app-scoped input adapter. No transport or dispatch.
 // All context fields must come from verified server state, never from request JSON.
+export const FRAME_MAX_AGE_MS=750;
 export function preflight(request, context, now) {
   const deny = reason => ({ok:false, reason});
   const origin = 'https://boxphone.tigeriq.io.vn';
@@ -12,7 +13,7 @@ export function preflight(request, context, now) {
     return deny('ORIGIN_DENIED');
   if (!request || !frame || typeof frame.id !== 'string' || !frame.id || request.frameId !== frame.id ||
       frame.sessionId !== session.id || !Number.isSafeInteger(frame.capturedAt) ||
-      frame.capturedAt > now || now - frame.capturedAt > 1000)
+      frame.capturedAt > now || now - frame.capturedAt >= FRAME_MAX_AGE_MS)
     return deny('STALE_FRAME');
   if (!Number.isSafeInteger(lastSequence) || lastSequence < 0 ||
       !Number.isSafeInteger(request.sequence) || request.sequence !== lastSequence + 1)
