@@ -17,13 +17,13 @@ function sign(nonce){
  return p+'.'+crypto.sign('RSA-SHA256',Buffer.from(p),keys.privateKey).toString('base64url');
 }
 async function setup(t){
- let frame, calls=0, now=Date.now(), fault=false, altered=false, rejected=false, wait=null;
+ let frame, calls=0, captures=0, tick=0, now=Date.now(), fault=false, altered=false, rejected=false, wait=null;
  const adapter={
-   async capture({deviceId}){const id=crypto.randomBytes(16).toString('hex');frame={id,capturedAt:now,deviceIds:[deviceId],png,window:{hwnd:'123',pid:42,processStartId:'start',generation:'g',frameId:id,width:1,height:1,visible:true,minimized:false,occluded:false,systemDialog:false,clientVerified:true}};return frame;},
+   async capture({deviceId}){captures++;const id=crypto.randomBytes(16).toString('hex');frame={id,capturedAt:now,deviceIds:[deviceId],png,window:{hwnd:'123',pid:42,processStartId:'start',generation:'g',frameId:id,width:1,height:1,visible:true,minimized:false,occluded:false,systemDialog:false,clientVerified:true}};return frame;},
    async observe(){return {deviceIds:altered?['other']:frame.deviceIds,window:frame.window};},
    async tap(intent){calls++;if(wait)await wait;if(fault)throw Error('transport failed');return {frameId:intent.frameId,sequence:intent.sequence,outcome:rejected?'rejected':'queued'};}
  };
- const service=createBoxPhoneServer({config,authOptions:{fetchImpl,ttlMs:10000},adapter,approvedDeviceId:'s7',clock:()=>now});
+ const service=createBoxPhoneServer({config,authOptions:{fetchImpl,ttlMs:10000},adapter,approvedDeviceId:'s7',clock:()=>now,monotonic:()=>tick});
  const address=await service.listen();t.after(()=>service.close());
  const request=(path,method='GET',headers={},body)=>new Promise((resolve,reject)=>{
    const bytes=body===undefined?null:Buffer.from(JSON.stringify(body));
@@ -41,7 +41,7 @@ async function setup(t){
  }
  async function capture(h){const a=await request('/api/frame','POST',h,{});assert.equal(a.status,200);assert.deepEqual(a.body,png);return a.headers['x-boxphone-frame'];}
  const tap=(h,id,sequence=1,point={x:0,y:0})=>request('/api/tap','POST',h,{frameId:id,sequence,point});
- return {address,request,login,capture,tap,calls:()=>calls,advance:n=>{now+=n},fault:()=>{fault=true},reject:(value=true)=>{rejected=value},alter:(value=true)=>{altered=value},block:p=>{wait=p}};
+ return {address,request,login,capture,tap,calls:()=>calls,captures:()=>captures,advance:n=>{now+=n;tick+=n},fault:()=>{fault=true},reject:(value=true)=>{rejected=value},alter:(value=true)=>{altered=value},block:p=>{wait=p}};
 }
 test('loopback-only listener and unauthenticated capture denied',async t=>{const s=await setup(t);assert.equal(s.address.address,'127.0.0.1');assert.equal((await s.request('/api/frame','POST',{origin},{})).status,403);assert.equal((await s.request('/api/session')).status,401);assert.equal(s.calls(),0);});
 test('authenticated frame + tap returns queue receipt, not device acceptance',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h),r=await s.tap(h,id);assert.equal(r.status,200);assert.deepEqual(JSON.parse(r.body),{queued:true,sequence:1,deviceVerified:false});assert.equal(s.calls(),1);assert.equal((await s.tap(h,id)).status,409);assert.equal(s.calls(),1);});
@@ -57,3 +57,5 @@ test('native 750ms frame deadline rejects before dispatch',async t=>{const s=awa
 test('scope denial consumes the frame even if native device returns',async t=>{const s=await setup(t),h=await s.login(),id=await s.capture(h);s.alter();assert.equal((await s.tap(h,id)).status,403);s.alter(false);assert.equal((await s.tap(h,id)).status,409);assert.equal(s.calls(),0);});
 test('browser routes authenticate and send strict CSP',async t=>{const s=await setup(t);const a=await s.request('/');assert.equal(a.status,303);assert.equal(a.headers.location,'/__auth/google');assert.equal((await s.request('/boxphone.js')).status,401);const h=await s.login();for(const path of ['/','/boxphone.css','/boxphone.js']){const r=await s.request(path,'GET',h);assert.equal(r.status,200);assert.match(r.headers['content-security-policy'],/default-src 'none'/);assert.equal(r.headers['cache-control'],'no-store');}assert.match((await s.request('/','GET',h)).body.toString(),/id="screen"/);});
 test('browser sequence remains correct after native rejection and refresh',async t=>{const s=await setup(t),h=await s.login();const a=await s.request('/api/frame','POST',h,{});assert.equal(a.headers['x-boxphone-sequence'],'1');s.reject();assert.equal((await s.tap(h,a.headers['x-boxphone-frame'],1)).status,409);s.reject(false);const b=await s.request('/api/frame','POST',h,{});assert.equal(b.headers['x-boxphone-sequence'],'2');assert.equal((await s.tap(h,b.headers['x-boxphone-frame'],2)).status,200);assert.equal(s.calls(),2);});
+
+test('capture budget is host-wide and survives session rotation',async t=>{const s=await setup(t),h=await s.login();for(let i=0;i<5;i++)await s.capture(h);assert.equal(s.captures(),5);const h2=await s.login();const limited=await s.request('/api/frame','POST',h2,{});assert.equal(limited.status,429);assert.equal(limited.headers['retry-after'],'1');assert.equal(s.captures(),5);s.advance(999);assert.equal((await s.request('/api/frame','POST',h2,{})).status,429);s.advance(1);await s.capture(h2);assert.equal(s.captures(),6);});
