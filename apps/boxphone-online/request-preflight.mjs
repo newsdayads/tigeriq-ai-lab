@@ -25,8 +25,8 @@ export function preflight(request, context, now) {
       !currentDeviceIds.every((id,i) => typeof id === 'string' && id.length > 0 &&
         id === frame.deviceIds[i] && allowedDeviceIds.includes(id)))
     return deny('DEVICE_SCOPE_DENIED');
-  // No shell, clipboard, administrative actions or unverified focus/text route.
-  if (!['tap','swipe','scroll'].includes(request.action)) return deny('ACTION_DENIED');
-  // Coordinate validation is separately mandatory via window-scope.mjs.
+  // Native transport currently supports tap only. Gestures, text, shell and
+  // clipboard stay fail-closed until a typed WPF implementation is verified.
+  if (request.action !== 'tap') return deny('ACTION_DENIED');
   return {ok:true, sequence:request.sequence};
 }

@@ -2,8 +2,7 @@ import {preflight,FRAME_MAX_AGE_MS} from './request-preflight.mjs';
 import {validateWindowScope} from './window-scope.mjs';
 
 // One controller per verified Owner session. No listener, credentials or OS input.
-// Native adapter MUST revalidate frame, window, S7 device set and session on its
-// UI dispatcher immediately before applying the typed intent, or reject it.
+// Only tap is enabled until the native WPF pipe implements and verifies gestures.
 export function createInputController({sessionId, readContext, applyNative, clock=Date.now,
   monotonic=()=>performance.now(), maxPerSecond=8}) {
   if (typeof sessionId!=='string' || !sessionId || typeof readContext!=='function' ||
@@ -12,7 +11,6 @@ export function createInputController({sessionId, readContext, applyNative, cloc
   let busy=false, faulted=false, closed=false, lastSequence=0, lastTick=-Infinity;
   let recent=[];
   const deny=reason=>({ok:false,reason});
-  const point=p=>p && {x:p.x,y:p.y};
   return {
     close(){closed=true;},
     nextSequence(){return lastSequence+1;},
@@ -23,7 +21,7 @@ export function createInputController({sessionId, readContext, applyNative, cloc
       try {
         if (!raw || typeof raw!=='object') return deny('INVALID_REQUEST');
         const request={frameId:raw.frameId,sequence:raw.sequence,action:raw.action,
-          point:point(raw.point),end:point(raw.end),delta:raw.delta,durationMs:raw.durationMs};
+          point:raw.point && {x:raw.point.x,y:raw.point.y}};
         const c=readContext();
         if (c?.session?.id!==sessionId) return deny('SESSION_DENIED');
         const policy=preflight(request,{...c,lastSequence},clock());
@@ -35,14 +33,6 @@ export function createInputController({sessionId, readContext, applyNative, cloc
         if(!scope.ok) return scope;
         if(expectedWindow.width!==observedWindow.width || expectedWindow.height!==observedWindow.height)
           return deny('CLIENT_RESIZED');
-        if(request.action==='swipe'){
-          const end=validateWindowScope(expectedWindow,observedWindow,request.end);
-          if(!end.ok) return end;
-          if(!Number.isSafeInteger(request.durationMs)||request.durationMs<80||request.durationMs>1500)
-            return deny('INVALID_DURATION');
-        }
-        if(request.action==='scroll'&&(!Number.isSafeInteger(request.delta)||request.delta===0||Math.abs(request.delta)>8))
-          return deny('INVALID_SCROLL');
         const t=monotonic();
         if(!Number.isFinite(t)||t<lastTick){faulted=true;return deny('CLOCK_INVALID');}
         lastTick=t;
@@ -51,9 +41,7 @@ export function createInputController({sessionId, readContext, applyNative, cloc
         recent.push(t);
         lastSequence=request.sequence; // Consume before calling the adapter, even on failure.
         const intent={sessionId,frameId:request.frameId,sequence:lastSequence,
-          action:request.action,point:request.point,
-          ...(request.action==='swipe'?{end:request.end,durationMs:request.durationMs}:{}),
-          ...(request.action==='scroll'?{delta:request.delta}:{}),
+          action:'tap',point:request.point,
           window:{hwnd:expectedWindow.hwnd,pid:expectedWindow.pid,
             processStartId:expectedWindow.processStartId,generation:expectedWindow.generation,
             frameId:expectedWindow.frameId,width:observedWindow.width,height:observedWindow.height},
