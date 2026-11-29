@@ -61,6 +61,7 @@ export default defineConfig({
       'tests/core-vnext-checkpoint-store.test.mjs',
       'tests/core-4457-manager-pg-lock.test.mjs',
       'apps/tigeriq-core/github-intake.test.mjs',
+      'apps/tigeriq-core/owner-cli-quota-routing.test.mjs',
       'tests/nv07-native-session-broker.test.mjs',
       'tests/pc-operator-mcp.test.mjs',
       'tests/pc01-authorization-server.test.mjs',
