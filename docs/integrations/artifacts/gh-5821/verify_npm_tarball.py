@@ -65,12 +65,12 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
     raw = _read_archive(path)
     digests = _verify_integrity(raw, expected_sri, expected_shasum)
     try:
-        archive = tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz")
+        archive = tarfile.open(fileobj=io.BytesIO(raw), mode="r|gz")
     except (tarfile.TarError, OSError, EOFError) as exc:
         raise Reject(f"invalid gzip/tar archive: {exc}") from exc
     with archive:
         names, total, member_count = set(), 0, 0
-        package_info = None
+        package_json = None
         for member in archive:
             member_count += 1
             if member_count > MAX_MEMBERS:
@@ -93,18 +93,17 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
                     raise Reject("package/package.json must be a regular file")
                 if member.size > 2 * 1024 * 1024:
                     raise Reject("package.json size limit exceeded")
-                package_info = member
+                handle = archive.extractfile(member)
+                if handle is None:
+                    raise Reject("cannot read package/package.json")
+                try:
+                    package_json = json.loads(handle.read().decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    raise Reject(f"invalid package.json: {exc}") from exc
         if member_count == 0:
             raise Reject("empty tar archive")
-        if package_info is None:
+        if package_json is None:
             raise Reject("package/package.json missing")
-        handle = archive.extractfile(package_info)
-        if handle is None:
-            raise Reject("cannot read package/package.json")
-        try:
-            package_json = json.loads(handle.read().decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise Reject(f"invalid package.json: {exc}") from exc
     if not isinstance(package_json, dict):
         raise Reject("package.json root must be an object")
     if package_json.get("name") != expected_name:
