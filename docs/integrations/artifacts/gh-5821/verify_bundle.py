@@ -123,7 +123,7 @@ def verify(path, require_ffprobe=False):
     except UnicodeDecodeError as e: raise Reject(f"HTML is not UTF-8: {e}") from e
     audit=HTMLAudit(); audit.feed(html); audit.close()
     if audit.errors: raise Reject("HTML external/active references: "+"; ".join(audit.errors))
-    if audit.refs!={"scene-01.svg"} or "scene-0\${n}.svg" not in html: raise Reject("HTML scene references mismatch")
+    if audit.refs!={"scene-01.svg"} or "scene-0${n}.svg" not in html: raise Reject("HTML scene references mismatch")
     script_blocks=re.findall(r"(?is)<script\b[^>]*>(.*?)</script\s*>",html)
     network_api=re.compile(r"(?i)\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b|navigator\s*\.\s*serviceWorker|new\s+(?:Worker|SharedWorker)\b|\bimport\s*\(")
     if any(network_api.search(block) for block in script_blocks): raise Reject("HTML inline script contains network/worker API")
@@ -200,9 +200,9 @@ def self_test():
             ("duplicate",mutated("duplicate",lambda z:z.writestr("README.md",b"x"),change=lambda x:x.pop("verification.json"),refresh=True),"duplicate ZIP member"),
             ("symlink",mutated("symlink",lambda z:(lambda i:(setattr(i,"create_system",3),setattr(i,"external_attr",(stat.S_IFLNK|0o777)<<16),z.writestr(i,b"../outside")))(zipfile.ZipInfo("link")),change=lambda x:x.pop("verification.json"),refresh=True),"symlink member"),
             ("hash",mutated("hash",change=lambda x:x.update({"README.md":b"tampered"})),"SHA-256 mismatch"),
-            ("remote",mutated("remote",change=lambda x:x.update({"pilot-video.html":b'<img src="https://example.invalid/x"><img src="scene-01.svg"><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"HTML external/active"),
-            ("inline_network",mutated("inline_network",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>fetch("https://example.invalid")</script><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"inline script contains network"),
-            ("srcset",mutated("srcset",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg" srcset="scene-01.svg 1x, //example.invalid/x 2x"><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"HTML external/active"),
+            ("remote",mutated("remote",change=lambda x:x.update({"pilot-video.html":b'<img src="https://example.invalid/x"><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"HTML external/active"),
+            ("inline_network",mutated("inline_network",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>fetch("https://example.invalid")</script><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"inline script contains network"),
+            ("srcset",mutated("srcset",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg" srcset="scene-01.svg 1x, //example.invalid/x 2x"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"HTML external/active"),
             ("too_many_entries",mutated("too_many_entries",lambda z:z.writestr("extra.bin",b"x")),"entry-count"),
             ("unsupported_compression",unsupported,"cannot read ZIP member"),
             ("encrypted_member",encrypted,"cannot read ZIP member"),
@@ -215,7 +215,6 @@ def self_test():
                 if needle not in str(e): raise AssertionError(f"{name}: wrong rejection: {e}")
             else: raise AssertionError(f"{name}: malicious fixture unexpectedly accepted")
             results[name]="REJECTED_AS_EXPECTED"
-        return {"result":"PASS","cases":results,"synthetic_fixture":"PASS","scope":"verifier_only_not_adm_zip_or_hyperframes"}
         oversized=d+"/oversized.zip"
         with open(oversized,"wb") as stream: stream.truncate(MAX_ARCHIVE_BYTES+1)
         try: verify(oversized)
@@ -223,6 +222,7 @@ def self_test():
             if "compressed archive size limit" not in str(e): raise AssertionError(f"oversized: wrong rejection: {e}")
         else: raise AssertionError("oversized archive unexpectedly accepted")
         results["oversized_archive"]="REJECTED_AS_EXPECTED"
+        return {"result":"PASS","cases":results,"synthetic_fixture":"PASS","scope":"verifier_only_not_adm_zip_or_hyperframes"}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument("bundle",nargs="?"); p.add_argument("--require-ffprobe",action="store_true"); p.add_argument("--self-test",action="store_true"); a=p.parse_args()
