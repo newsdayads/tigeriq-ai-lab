@@ -58,16 +58,49 @@ export async function captureWindow(){
  if(frame.length<1000||frame[0]!==255||frame[1]!==216||frame.at(-2)!==255||frame.at(-1)!==217)throw Error('INVALID_FRAME');
  return frame;
 }
-const html='<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TigerIQ BoxPhone</title><style>*{box-sizing:border-box}body{margin:0;background:#0b101a;color:#e7edf5;font:15px system-ui}header{padding:14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155}main{padding:8px}img{width:100%;height:auto;display:block;background:#131c29}p{color:#94a3b8;font-size:13px}button{padding:9px 13px;background:#1d4ed8;color:white;border:0;border-radius:8px}#status{font-size:12px;color:#a9c4ff}</style><header><strong>TigerIQ BoxPhone</strong><span id="status">Đang kết nối</span></header><main><img id="view" alt="Cửa sổ ControlPhone"><p>Chế độ xem riêng tư · Không điều khiển · Làm mới khoảng 2 giây sau mỗi khung.</p><button id="pause">Tạm dừng</button></main><script src="/viewer.js"></script></html>';
-const js='const v=document.getElementById("view"),s=document.getElementById("status"),b=document.getElementById("pause");let paused=false,url=null;function clear(){v.removeAttribute("src");if(url)URL.revokeObjectURL(url);url=null}b.onclick=()=>{paused=!paused;b.textContent=paused?"Tiếp tục":"Tạm dừng";if(paused){clear();s.textContent="Tạm dừng"}};async function tick(){try{if(!paused&&!document.hidden){const r=await fetch("/frame",{cache:"no-store",signal:AbortSignal.timeout(13000)});if(!r.ok)throw Error();const blob=await r.blob();if(paused||document.hidden)return;const next=URL.createObjectURL(blob);if(url)URL.revokeObjectURL(url);url=next;v.src=url;s.textContent="Đã cập nhật "+new Date().toLocaleTimeString("vi-VN")}else if(document.hidden)clear()}catch{clear();s.textContent="Không có khung mới"}finally{setTimeout(tick,2000)}}document.addEventListener("visibilitychange",()=>{if(document.hidden)clear()});tick();';
-export function makeServer({passwordHash,expires,admin=null,capture=captureWindow}){
+
+const UIA=String.raw`$ErrorActionPreference='Stop'
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+$p=@(Get-Process ControlPhone -ErrorAction SilentlyContinue)
+if($p.Count -ne 1){throw 'WINDOW_NOT_UNIQUE'}
+$p=$p[0]
+if($p.Path -ne 'D:\TigerIQ\Tools\ControlPhone\v2.2.5\app\ControlPhone-v2.2.5-win64\ControlPhone.exe' -or $p.SessionId -ne (Get-Process -Id $PID).SessionId -or !$p.MainWindowHandle -or !$p.Responding){throw 'WINDOW_NOT_AVAILABLE'}
+$root=[Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+$map=@{fit='BtnFit';sidebar='BtnSidebar';hideOffline='BtnHideOff';theme='BtnTheme';sync='BtnSync'}
+$id=$map[$env:BOXPHONE_UI_ACTION]
+if(!$id){throw 'ACTION_DENIED'}
+$cond=New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::AutomationIdProperty,$id)
+$items=$root.FindAll([Windows.Automation.TreeScope]::Descendants,$cond)
+if($items.Count -ne 1){throw 'TARGET_NOT_UNIQUE'}
+$el=$items[0];$c=$el.Current
+if($c.ProcessId -ne $p.Id -or $c.IsOffscreen -or !$c.IsEnabled -or $c.ControlType -ne [Windows.Automation.ControlType]::Button){throw 'TARGET_DENIED'}
+$rect=$c.BoundingRectangle;$win=$root.Current.BoundingRectangle
+if($rect.Width -le 0 -or $rect.Height -le 0 -or !$win.Contains($rect)){throw 'OUT_OF_WINDOW'}
+$p.Refresh()
+if($p.MainWindowHandle.ToInt64() -ne $root.Current.NativeWindowHandle -or $p.HasExited){throw 'WINDOW_CHANGED'}
+$pat=$el.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern)
+$pat.Invoke()
+'OK'
+`;
+const UI_ACTIONS=new Set(['fit','sidebar','hideOffline','theme','sync']);
+export async function invokeControl(action){
+ if(!UI_ACTIONS.has(action))throw Error('ACTION_DENIED');
+ const cmd=Buffer.from(UIA,'utf16le').toString('base64');
+ const {stdout}=await run('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',cmd],{env:{...process.env,BOXPHONE_UI_ACTION:action},timeout:8000,maxBuffer:16384,windowsHide:true});
+ if(stdout.trim()!=='OK')throw Error('ACTION_FAILED');
+}
+
+const html='<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TigerIQ BoxPhone</title><style>*{box-sizing:border-box}body{margin:0;background:#0b101a;color:#e7edf5;font:15px system-ui}header{padding:14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155}main{padding:8px}img{width:100%;height:auto;display:block;background:#131c29}p{color:#94a3b8;font-size:13px}button{padding:9px 13px;background:#1d4ed8;color:white;border:0;border-radius:8px}#status{font-size:12px;color:#a9c4ff}</style><header><strong>TigerIQ BoxPhone</strong><span id="status">Đang kết nối</span></header><main><img id="view" alt="Cửa sổ ControlPhone"><p>Điều khiển App giới hạn · Chưa hỗ trợ chạm/vuốt điện thoại.</p><div id="controls"><button data-act="fit">Vừa màn hình</button> <button data-act="sidebar">Thanh bên</button> <button data-act="hideOffline">Ẩn máy offline</button> <button data-act="sync">Đồng bộ</button> <button data-act="theme">Sáng/tối</button></div><p id="actionStatus" role="status"></p><button id="pause">Tạm dừng</button></main><script src="/viewer.js"></script></html>';
+const js='const v=document.getElementById("view"),s=document.getElementById("status"),b=document.getElementById("pause");let paused=false,url=null;function clear(){v.removeAttribute("src");if(url)URL.revokeObjectURL(url);url=null}b.onclick=()=>{paused=!paused;b.textContent=paused?"Tiếp tục":"Tạm dừng";if(paused){clear();s.textContent="Tạm dừng"}};async function tick(){try{if(!paused&&!document.hidden){const r=await fetch("/frame",{cache:"no-store",signal:AbortSignal.timeout(13000)});if(!r.ok)throw Error();const blob=await r.blob();if(paused||document.hidden)return;const next=URL.createObjectURL(blob);if(url)URL.revokeObjectURL(url);url=next;v.src=url;s.textContent="Đã cập nhật "+new Date().toLocaleTimeString("vi-VN")}else if(document.hidden)clear()}catch{clear();s.textContent="Không có khung mới"}finally{setTimeout(tick,2000)}}document.addEventListener("visibilitychange",()=>{if(document.hidden)clear()});tick();document.querySelectorAll("[data-act]").forEach(btn=>btn.onclick=async()=>{const out=document.getElementById("actionStatus");btn.disabled=true;try{const t=await fetch("/control-token",{cache:"no-store"});if(!t.ok)throw Error();const {token}=await t.json();const r=await fetch("/control",{method:"POST",headers:{"Content-Type":"application/json","X-BoxPhone-Token":token},body:JSON.stringify({action:btn.dataset.act})});out.textContent=r.ok?"Đã gửi thao tác App":"Thao tác bị từ chối hoặc App không sẵn sàng"}catch{out.textContent="Không kết nối được"}finally{btn.disabled=false}});';
+export function makeServer({passwordHash,expires,admin=null,capture=captureWindow,invoke=invokeControl}){
  if(!/^[a-f0-9]{64}$/.test(passwordHash)||!Number.isSafeInteger(expires))throw Error('AUTH_CONFIG');
  const expected=Buffer.from(passwordHash,'hex');
  if(admin!==null&&(!/^[a-f0-9]{32}$/.test(admin.salt)||!/^[a-f0-9]{64}$/.test(admin.hash)))throw Error('ADMIN_AUTH_CONFIG');
  let active=null,last=0,globalFails=0,globalWindow=0;
  const failures=new Map(),verified=new Map();
  const min=60000;
- const sessions=new Map(),challenges=new Map();
+ const sessions=new Map(),challenges=new Map(),controlTokens=new Map();
+ let controller=null,controllerUntil=0,controlBusy=false,lastControl=0;
  const SESSION='__Host-boxphone-session',CHALLENGE='__Host-boxphone-login';
  const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
  const key=()=>crypto.randomBytes(32).toString('base64url');
@@ -142,6 +175,22 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
     res.setHeader('Set-Cookie',[SESSION+'='+id+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age='+Math.floor((end-Date.now())/1000),CHALLENGE+'=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0']);
     res.writeHead(303,{Location:'/'});return res.end();
   }
+  // Only fixed WPF controls are available. No coordinates, global keyboard, shell or ADB input.
+  const sid=cookie(req,SESSION);
+  if(req.method==='POST'&&pathname==='/control'){
+    if(!sessions.has(sid))return send(401,'Login required');
+    if(req.headers.origin!=='https://'+HOST||req.headers['sec-fetch-site']==='cross-site')return send(403,'Origin denied');
+    if(!String(req.headers['content-type']||'').startsWith('application/json'))return send(415,'Unsupported');
+    const t=controlTokens.get(sid);controlTokens.delete(sid);
+    if(!t||t.expires<Date.now()||req.headers['x-boxphone-token']!==t.token)return send(403,'Control token denied');
+    let body='';try{for await(const chunk of req){body+=chunk.toString('utf8');if(Buffer.byteLength(body)>256)return send(413,'Too large')}}catch{return send(400,'Invalid request')}
+    let value;try{value=JSON.parse(body)}catch{return send(400,'Invalid request')}
+    if(!value||Object.keys(value).length!==1||!UI_ACTIONS.has(value.action))return send(400,'Action denied');
+    if(!sessions.has(sid)||sessions.get(sid)<=Date.now())return send(401,'Login required');
+    if(controlBusy||Date.now()-lastControl<1000||(controller&&controller!==sid&&controllerUntil>Date.now()))return send(429,'Controller busy');
+    controller=sid;controllerUntil=Date.now()+30000;lastControl=Date.now();controlBusy=true;
+    try{await invoke(value.action);return send(200,'OK')}catch{return send(503,'ControlPhone unavailable')}finally{controlBusy=false}
+  }
   if(req.method!=='GET')return send(405,'Read only');
   if(pathname==='/login'||(pathname==='/'&&req.headers['sec-fetch-site']==='cross-site'))return issueLogin(res,send);
   if(req.headers['sec-fetch-site']==='cross-site')return send(403,'Origin denied');
@@ -150,6 +199,10 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
     return send(401,'Owner authentication required');
   }
   if(pathname==='/')return send(200,html,'text/html; charset=utf-8');
+  if(pathname==='/control-token'){
+    for(const [k,v] of controlTokens)if(v.expires<Date.now()||!sessions.has(k))controlTokens.delete(k);
+    const token=key();controlTokens.set(sid,{token,expires:Date.now()+15000});return send(200,JSON.stringify({token}),'application/json');
+  }
   if(pathname==='/viewer.js')return send(200,js,'text/javascript; charset=utf-8');
   if(pathname!=='/frame')return send(404,'Not found');
   if(active||Date.now()-last<1000)return send(429,'Busy');
