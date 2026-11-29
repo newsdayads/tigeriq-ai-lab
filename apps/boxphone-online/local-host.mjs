@@ -1,15 +1,18 @@
 import {createBoxPhoneServer} from './server.mjs';
 import {createNativePipeAdapter} from './native-pipe.mjs';
 import crypto from 'node:crypto';
+import {pathToFileURL} from 'node:url';
 
 // Private startup stream from a trusted local parent. No command-line secrets,
 // config file scanning, public binding or implicit default device.
 export async function runLocalHost({input=process.stdin,output=process.stdout,createServer=createBoxPhoneServer,createAdapter=createNativePipeAdapter}={}){
   let bytes=Buffer.alloc(0),started=false,stopped=false,service=null,adapter=null;
   let serial=Promise.resolve();
+  const startup=setTimeout(()=>{fail();},5000);
   const shutdown=async()=>{
     if(stopped)return;stopped=true;
-    adapter?.close();
+    clearTimeout(startup);bytes.fill(0);bytes=Buffer.alloc(0);
+    input.destroy?.();adapter?.close();
     if(service)await service.close();
   };
   function stop(){void shutdown().catch(()=>{});}
@@ -37,7 +40,7 @@ export async function runLocalHost({input=process.stdin,output=process.stdout,cr
       const address=await service.listen(cfg.port);
       if(stopped){await service.close();return;}
       if(address?.address!=='127.0.0.1'||!Number.isSafeInteger(address.port))throw Error('LISTEN_DENIED');
-      output.write('READY '+address.port+'\n');
+      clearTimeout(startup);output.write('READY '+address.port+'\n');
     }catch{fail();}
   };
   input.on('data',chunk=>{
@@ -55,7 +58,7 @@ export async function runLocalHost({input=process.stdin,output=process.stdout,cr
   input.on('end',stop);input.on('close',stop);input.on('error',stop);
   return {close:async()=>{await shutdown();await serial;}};
 }
-if(process.argv[1]&&import.meta.url===new URL('file:///'+process.argv[1].replace(/\\/g,'/').replace(/^\/+/,'')).href){
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   // Parent must keep stdin open for the lifetime of the child.
   const host=await runLocalHost();
   process.once('SIGINT',()=>void host.close());
