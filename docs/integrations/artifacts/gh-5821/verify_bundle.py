@@ -1,14 +1,60 @@
 #!/usr/bin/env python3
 """Offline GH-5821 bundle verifier. Standard library only; never extracts ZIP members."""
-import argparse, hashlib, json, re, shutil, stat, subprocess, sys, tempfile, zipfile
+import argparse, hashlib, json, os, re, shutil, stat, struct, subprocess, sys, tempfile, zipfile, zlib
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from pathlib import PurePosixPath
 
 FILES = {"README.md", "architecture.svg", "architecture.png", "incident-5820-evidence.md", "pilot-video.html", "pilot-video.mp4", "scene-01.svg", "scene-02.svg", "scene-03.svg", "video-contact-sheet.png", "verification.json", "SHA256SUMS"}
 SCENES = {"scene-01.svg", "scene-02.svg", "scene-03.svg"}
+MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
+MAX_CENTRAL_DIRECTORY_BYTES = 256 * 1024
+MAX_ARCHIVE_ENTRIES = len(FILES)
 
 class Reject(ValueError): pass
+
+def preflight_archive(path):
+    """Bound ZIP size and central-directory metadata before ZipFile parses entries."""
+    try:
+        size = os.path.getsize(path)
+    except OSError as e:
+        raise Reject(f"cannot stat archive: {e}") from e
+    if size > MAX_ARCHIVE_BYTES:
+        raise Reject("compressed archive size limit exceeded")
+    if size < 22:
+        raise Reject("invalid ZIP: end-of-central-directory missing")
+    try:
+        with open(path, "rb") as stream:
+            stream.seek(max(0, size - 65557))
+            tail = stream.read()
+    except OSError as e:
+        raise Reject(f"cannot read archive: {e}") from e
+    signature = b"PK\x05\x06"
+    pos = tail.rfind(signature)
+    eocd = None
+    while pos >= 0:
+        if len(tail) - pos >= 22:
+            disk, cd_disk, disk_entries, total_entries, cd_size, cd_offset, comment_len = struct.unpack_from("<HHHHIIH", tail, pos + 4)
+            if pos + 22 + comment_len == len(tail):
+                eocd = (pos, disk, cd_disk, disk_entries, total_entries, cd_size, cd_offset)
+                break
+        pos = tail.rfind(signature, 0, pos)
+    if eocd is None:
+        raise Reject("invalid ZIP: end-of-central-directory missing or malformed")
+    pos, disk, cd_disk, disk_entries, total_entries, cd_size, cd_offset = eocd
+    if disk != 0 or cd_disk != 0 or disk_entries != total_entries:
+        raise Reject("multi-disk ZIP archives are forbidden")
+    if total_entries == 0xFFFF or cd_size == 0xFFFFFFFF or cd_offset == 0xFFFFFFFF:
+        raise Reject("ZIP64 archives are not accepted by this bounded verifier")
+    if total_entries > MAX_ARCHIVE_ENTRIES:
+        raise Reject("archive entry-count limit exceeded")
+    if total_entries != len(FILES):
+        raise Reject(f"archive entry-count mismatch: expected {len(FILES)}, got {total_entries}")
+    if cd_size > MAX_CENTRAL_DIRECTORY_BYTES:
+        raise Reject("central-directory size limit exceeded")
+    absolute_eocd = size - len(tail) + pos
+    if cd_offset + cd_size > absolute_eocd:
+        raise Reject("invalid ZIP: central directory overlaps end record")
 
 def safe_member(info):
     name = info.filename
@@ -20,16 +66,25 @@ def safe_member(info):
         raise Reject(f"symlink member forbidden: {name!r}")
 
 class HTMLAudit(HTMLParser):
+    URL_ATTRIBUTES = {"src", "href", "poster", "action", "formaction", "srcset", "xlink:href"}
+    REMOTE_URL = re.compile(r"(?i)^(?:https?:)?//|^(?:data|javascript):")
     def __init__(self): super().__init__(); self.errors=[]; self.refs=set()
     def handle_starttag(self, tag, attrs):
         for key, value in attrs:
-            if key in ("src", "href", "poster", "action") and value:
-                if re.match(r"(?i)^(https?:)?//|^(data|javascript):", value.strip()): self.errors.append(f"{tag}[{key}]={value}")
-                if key == "src" and re.fullmatch(r"scene-0[1-3]\.svg", value): self.refs.add(value)
+            if not value: continue
+            if key in self.URL_ATTRIBUTES:
+                candidates = value.split(",") if key == "srcset" else [value]
+                for candidate in candidates:
+                    url = candidate.strip().split()[0] if candidate.strip() else ""
+                    if self.REMOTE_URL.match(url): self.errors.append(f"{tag}[{key}]={value}")
+            if key == "style" and re.search(r"""(?i)@import\s|url\(\s*['"]?(?:(?:https?:)?//|data:|javascript:)""", value):
+                self.errors.append(f"{tag}[style]=remote CSS URL")
+            if key == "src" and re.fullmatch(r"scene-0[1-3]\.svg", value): self.refs.add(value)
 
 def verify(path, require_ffprobe=False):
+    preflight_archive(path)
     try: z = zipfile.ZipFile(path)
-    except (OSError, zipfile.BadZipFile) as e: raise Reject(f"invalid ZIP: {e}")
+    except (OSError, zipfile.BadZipFile, EOFError) as e: raise Reject(f"invalid ZIP: {e}") from e
     with z:
         infos=z.infolist(); listed=[i.filename for i in infos]
         if len(listed)!=len(set(listed)): raise Reject("duplicate ZIP member names")
@@ -38,7 +93,10 @@ def verify(path, require_ffprobe=False):
         names=set(listed)
         if names!=FILES: raise Reject(f"file set mismatch; missing={sorted(FILES-names)}, extra={sorted(names-FILES)}")
         # Read validated members into memory; intentionally do not extract.
-        data={n:z.read(n) for n in names}
+        try:
+            data={n:z.read(n) for n in names}
+        except (RuntimeError, NotImplementedError, EOFError, zipfile.BadZipFile, OSError, ValueError, zlib.error) as e:
+            raise Reject(f"cannot read ZIP member: {type(e).__name__}: {e}") from e
     try: manifest=data["SHA256SUMS"].decode("utf-8")
     except UnicodeDecodeError: raise Reject("SHA256SUMS is not UTF-8")
     hashes={}
@@ -61,11 +119,15 @@ def verify(path, require_ffprobe=False):
                 if (key=="href" or key.endswith("}href")) and re.match(r"(?i)^(https?:)?//|^(data|javascript):",value.strip()): raise Reject(f"remote SVG href: {n}")
                 if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?https?://",value): raise Reject(f"remote SVG style: {n}")
         if re.search(r"(?i)@import\s|url\(\s*['\"]?https?://|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
-    html=data["pilot-video.html"].decode("utf-8")
+    try: html=data["pilot-video.html"].decode("utf-8")
+    except UnicodeDecodeError as e: raise Reject(f"HTML is not UTF-8: {e}") from e
     audit=HTMLAudit(); audit.feed(html); audit.close()
     if audit.errors: raise Reject("HTML external/active references: "+"; ".join(audit.errors))
-    if audit.refs!={"scene-01.svg"} or "scene-0${n}.svg" not in html: raise Reject("HTML scene references mismatch")
-    if re.search(r"(?i)@import\s|url\(\s*['\"]?https?://|fonts\.googleapis\.com|fonts\.gstatic\.com|<script\b[^>]*\bsrc\s*=",html): raise Reject("HTML remote CSS/font/script reference")
+    if audit.refs!={"scene-01.svg"} or "scene-0\${n}.svg" not in html: raise Reject("HTML scene references mismatch")
+    script_blocks=re.findall(r"(?is)<script\b[^>]*>(.*?)</script\s*>",html)
+    network_api=re.compile(r"(?i)\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b|navigator\s*\.\s*serviceWorker|new\s+(?:Worker|SharedWorker)\b|\bimport\s*\(")
+    if any(network_api.search(block) for block in script_blocks): raise Reject("HTML inline script contains network/worker API")
+    if re.search(r"""(?i)@import\s|url\(\s*['"]?(?:(?:https?:)?//|data:|javascript:)|fonts\.googleapis\.com|fonts\.gstatic\.com|<script\b[^>]*\bsrc\s*=""",html): raise Reject("HTML remote CSS/font/script reference")
     mp4=data["pilot-video.mp4"]
     if b"ftyp" not in mp4[:32]: raise Reject("MP4 ISO-BMFF ftyp header missing")
     probe=shutil.which("ffprobe")
@@ -113,12 +175,38 @@ def self_test():
                 for n,v in items.items(): out.writestr(n,v)
                 if extra: extra(out)
             return path
+        def patch_central(path, member, field_offset, fmt, value):
+            raw=bytearray(open(path,"rb").read()); pos=0; found=False
+            while True:
+                pos=raw.find(b"PK\x01\x02",pos)
+                if pos<0: break
+                name_len,extra_len,comment_len=struct.unpack_from("<HHH",raw,pos+28)
+                name=raw[pos+46:pos+46+name_len].decode("utf-8")
+                if name==member:
+                    struct.pack_into(fmt,raw,pos+field_offset,value); found=True; break
+                pos += 46+name_len+extra_len+comment_len
+            if not found: raise AssertionError(f"central entry not found: {member}")
+            open(path,"wb").write(raw)
+        unsupported=mutated("unsupported")
+        patch_central(unsupported,"README.md",10,"<H",99)
+        encrypted=mutated("encrypted")
+        patch_central(encrypted,"README.md",8,"<H",1)
+        crc=mutated("crc")
+        with zipfile.ZipFile(crc) as zf:
+            target=next(i for i in zf.infolist() if i.filename=="README.md")
+            patch_central(crc,"README.md",16,"<I",(target.CRC ^ 1) & 0xffffffff)
         cases=[
             ("traversal",mutated("traversal",lambda z:z.writestr("../escape",b"x")),"unsafe archive path"),
             ("duplicate",mutated("duplicate",lambda z:z.writestr("README.md",b"x")),"duplicate ZIP member"),
             ("symlink",mutated("symlink",lambda z:(lambda i:(setattr(i,"create_system",3),setattr(i,"external_attr",(stat.S_IFLNK|0o777)<<16),z.writestr(i,b"../outside")))(zipfile.ZipInfo("link"))),"symlink member"),
             ("hash",mutated("hash",change=lambda x:x.update({"README.md":b"tampered"})),"SHA-256 mismatch"),
-            ("remote",mutated("remote",change=lambda x:x.update({"pilot-video.html":b'<img src="https://example.invalid/x"><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"HTML external/active")
+            ("remote",mutated("remote",change=lambda x:x.update({"pilot-video.html":b'<img src="https://example.invalid/x"><img src="scene-01.svg"><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"HTML external/active"),
+            ("inline_network",mutated("inline_network",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>fetch("https://example.invalid")</script><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"inline script contains network"),
+            ("srcset",mutated("srcset",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg" srcset="scene-01.svg 1x, //example.invalid/x 2x"><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"HTML external/active"),
+            ("too_many_entries",mutated("too_many_entries",lambda z:z.writestr("extra.bin",b"x")),"entry-count"),
+            ("unsupported_compression",unsupported,"cannot read ZIP member"),
+            ("encrypted_member",encrypted,"cannot read ZIP member"),
+            ("bad_crc",crc,"cannot read ZIP member")
         ]
         results={}
         for name,path,needle in cases:
@@ -128,11 +216,20 @@ def self_test():
             else: raise AssertionError(f"{name}: malicious fixture unexpectedly accepted")
             results[name]="REJECTED_AS_EXPECTED"
         return {"result":"PASS","cases":results,"synthetic_fixture":"PASS","scope":"verifier_only_not_adm_zip_or_hyperframes"}
+        oversized=d+"/oversized.zip"
+        with open(oversized,"wb") as stream: stream.truncate(MAX_ARCHIVE_BYTES+1)
+        try: verify(oversized)
+        except Reject as e:
+            if "compressed archive size limit" not in str(e): raise AssertionError(f"oversized: wrong rejection: {e}")
+        else: raise AssertionError("oversized archive unexpectedly accepted")
+        results["oversized_archive"]="REJECTED_AS_EXPECTED"
 
 def main():
     p=argparse.ArgumentParser(description=__doc__); p.add_argument("bundle",nargs="?"); p.add_argument("--require-ffprobe",action="store_true"); p.add_argument("--self-test",action="store_true"); a=p.parse_args()
     try: result=self_test() if a.self_test else verify(a.bundle,a.require_ffprobe) if a.bundle else p.error("bundle path required")
     except Reject as e: print(json.dumps({"result":"FAIL","error":str(e)},indent=2),file=sys.stderr); return 1
+    except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, zlib.error) as e:
+        print(json.dumps({"result":"FAIL","error":f"{type(e).__name__}: {e}"},indent=2),file=sys.stderr); return 1
     print(json.dumps(result,indent=2)); return 0
 
 if __name__=="__main__": raise SystemExit(main())
