@@ -52,7 +52,7 @@ export function patchDeviceManager(bytes){
             var hwId = ResolveId(`);
   // Remove the entire automatic privilege persistence, LAN, autoboot, keyboard
   // and power-setting block from this candidate, even if config changes.
-  removeRange('            if (type == "wifi" && Store.Settings.LanAuto)','            ChooseTransport(d);');
+
   replace('    bool TryHealViaXwdb(string addr)\n    {','    bool TryHealViaXwdb(string addr)\n    {\n        if (boxPhoneUsbAddr != null) return false;');
   replace('        infoTimer.Start(); wifiTimer.Start();','        infoTimer.Start(); // no WiFi reconnect or LAN discovery timer');
   replace('        if (Store.Settings.LanAuto) _ = Task.Delay(4000).ContinueWith(_ => ui.BeginInvoke(() => _ = LanDiscoverAsync()), TaskScheduler.Default);','        // no automatic LAN discovery');
