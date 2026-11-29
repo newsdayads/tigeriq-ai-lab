@@ -6,6 +6,19 @@ import {pathToFileURL} from 'node:url';
 // Never modify the installed application or relax ADB authorization.
 const expected='f31d8c05c42af0a3d70e334d71f75a487abcb3f0';
 const hash=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+export function removeAdbPermissionMutationBlock(input){
+  if(typeof input!=='string')throw Error('PATCH_SOURCE_INVALID');
+  const start='            if (type == "wifi" && Store.Settings.LanAuto)';
+  const end='            ChooseTransport(d);';
+  const a=input.indexOf(start),b=input.indexOf(end,a);
+  if(a<0||b<a||input.indexOf(start,a+1)>=0)throw Error('PATCH_RANGE_MISMATCH');
+  const removed=input.slice(a,b);
+  const marker='adb_allowed_connection_time';
+  if(!removed.toLowerCase().includes(marker))throw Error('ADB_MUTATION_NOT_IN_REMOVED_BLOCK');
+  const output=input.slice(0,a)+input.slice(b);
+  if(output.toLowerCase().includes(marker))throw Error('ADB_MUTATION_REMAINS');
+  return output;
+}
 export function patchDeviceManager(bytes){
   if(!Buffer.isBuffer(bytes)||hash(bytes)!==expected)throw Error('UPSTREAM_BLOB_MISMATCH');
   let source=bytes.toString('utf8');
@@ -13,11 +26,7 @@ export function patchDeviceManager(bytes){
     if(source.split(from).length!==2)throw Error('PATCH_ANCHOR_MISMATCH');
     source=source.replace(from,()=>to);
   };
-  const removeRange=(start,end)=>{
-    const a=source.indexOf(start),b=source.indexOf(end,a);
-    if(a<0||b<a||source.indexOf(start,a+1)>=0)throw Error('PATCH_RANGE_MISMATCH');
-    source=source.slice(0,a)+source.slice(b);
-  };
+  source=removeAdbPermissionMutationBlock(source);
   replace('    readonly Dispatcher ui;',`    readonly Dispatcher ui;
     readonly string? boxPhoneUsbAddr = SingleAddr;
     bool BoxPhoneUsbTarget(string addr) =>
@@ -47,7 +56,7 @@ export function patchDeviceManager(bytes){
   replace('    bool TryHealViaXwdb(string addr)\n    {','    bool TryHealViaXwdb(string addr)\n    {\n        if (boxPhoneUsbAddr != null) return false;');
   replace('        infoTimer.Start(); wifiTimer.Start();','        infoTimer.Start(); // no WiFi reconnect or LAN discovery timer');
   replace('        if (Store.Settings.LanAuto) _ = Task.Delay(4000).ContinueWith(_ => ui.BeginInvoke(() => _ = LanDiscoverAsync()), TaskScheduler.Default);','        // no automatic LAN discovery');
-  source=source.replaceAll('PowerOn = s.PowerOnConnect','PowerOn = false');
+  replace('PowerOn = s.PowerOnConnect','PowerOn = false');
   replace('if (Store.Settings.ScreenOffOnConnect) { await Task.Delay(600); sess.Send(ControlMessages.DisplayPower(false)); }','// no automatic display power change');
   return source;
 }
