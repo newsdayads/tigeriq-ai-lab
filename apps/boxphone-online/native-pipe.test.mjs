@@ -50,3 +50,13 @@ test('closed adapter cannot reconnect',async t=>{
   const {adapter}=await setup(t);adapter.close();await assert.rejects(capture(adapter),/PIPE_UNAVAILABLE/);
 });
 test('reject arbitrary pipe path',()=>assert.throws(()=>createNativePipeAdapter({name:'other',capability:key,approvedDeviceId:'s7'}),/PIPE_CONFIG/));
+
+test('typed actions reject unsafe payloads before opening the pipe',async()=>{
+  const adapter=createNativePipeAdapter({name:'TigerIQ.BoxPhone.'+'a'.repeat(32),capability:key,approvedDeviceId:'s7'});
+  try{
+    await assert.rejects(adapter.swipe({action:'swipe',deviceIds:['s7'],durationMs:900}),/GESTURE_DENIED/);
+    await assert.rejects(adapter.scroll({action:'scroll',deviceIds:['s7'],deltaX:2,deltaY:0}),/SCROLL_DENIED/);
+    await assert.rejects(adapter.text({action:'text',deviceIds:['s7'],text:'xin chào'}),/TEXT_DENIED/);
+    await assert.rejects(adapter.text({action:'text',deviceIds:['other'],text:'ABC'}),/DEVICE_SCOPE_DENIED/);
+  }finally{adapter.close();}
+});
