@@ -12,6 +12,10 @@ public partial class MainWindow
     {
         if(!Dispatcher.CheckAccess()||single!=plan.DeviceId||BtnSettings.Parent is not DockPanel bar)
             throw new InvalidOperationException("LOCAL_WINDOW_SCOPE_DENIED");
+        // Mode changes, settings and other ADB recovery are outside this
+        // candidate's single-device activation lane.
+        foreach(var control in new Control[]{BtnSingleMode,BtnPickPhone,BtnAllMode,LangSel,
+            BtnSettings,BtnOtherAdb,BtnConnect,BtnConnHist,ConnAddr})control.IsEnabled=false;
         var button=new Button{Content="BoxPhone: bật cục bộ",Margin=new Thickness(4,0,4,0),
             ToolTip="Chỉ bật cầu nối sau khi mở đúng S7 đã được phê duyệt.",Tag="no-i18n"};
         DockPanel.SetDock(button,Dock.Right);
