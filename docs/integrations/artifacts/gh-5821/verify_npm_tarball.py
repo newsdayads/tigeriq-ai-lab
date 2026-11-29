@@ -3,16 +3,18 @@
 
 Verifies caller-supplied npm SHA-512 SRI (and optional SHA-1 shasum), validates
 bounded gzip/tar metadata, rejects unsafe member types/paths/duplicates, and
-reports package.json lifecycle/dependency metadata. It never extracts or runs code.
+reports package.json lifecycle/dependency metadata. It never writes extracted
+files to disk or runs package code.
 """
 from __future__ import annotations
-import argparse, base64, hashlib, io, json, os, re, sys, tarfile
+import argparse, base64, gzip, hashlib, io, json, os, re, sys, tarfile
 from pathlib import PurePosixPath
 
 MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
 MAX_MEMBERS = 10_000
 MAX_MEMBER_BYTES = 64 * 1024 * 1024
 MAX_TOTAL_BYTES = 256 * 1024 * 1024
+MAX_UNCOMPRESSED_TAR_BYTES = 320 * 1024 * 1024
 LIFECYCLE = ("preinstall", "install", "postinstall", "prepare")
 
 class Reject(ValueError):
@@ -60,14 +62,30 @@ def _safe_name(name: str, is_dir: bool) -> str:
         raise Reject(f"tar member outside package/: {name!r}")
     return name
 
+def _decompress_tar(raw: bytes, limit: int = MAX_UNCOMPRESSED_TAR_BYTES) -> bytes:
+    output = bytearray()
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(raw), mode="rb") as stream:
+            while True:
+                chunk = stream.read(1024 * 1024)
+                if not chunk:
+                    break
+                output.extend(chunk)
+                if len(output) > limit:
+                    raise Reject("uncompressed tar stream size limit exceeded")
+    except (OSError, EOFError) as exc:
+        raise Reject(f"invalid gzip stream: {exc}") from exc
+    return bytes(output)
+
 def audit(path: str, expected_sri: str, expected_name: str, expected_version: str,
           expected_shasum: str | None = None) -> dict:
     raw = _read_archive(path)
     digests = _verify_integrity(raw, expected_sri, expected_shasum)
+    unpacked_tar = _decompress_tar(raw)
     try:
-        archive = tarfile.open(fileobj=io.BytesIO(raw), mode="r|gz")
+        archive = tarfile.open(fileobj=io.BytesIO(unpacked_tar), mode="r|")
     except (tarfile.TarError, OSError, EOFError) as exc:
-        raise Reject(f"invalid gzip/tar archive: {exc}") from exc
+        raise Reject(f"invalid tar archive: {exc}") from exc
     with archive:
         names, total, member_count = set(), 0, 0
         package_json = None
@@ -124,7 +142,7 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
         "dependencies": package_json.get("dependencies", {}),
         "optional_dependencies": package_json.get("optionalDependencies", {}),
         "archive": {"bytes": len(raw), "member_count": member_count,
-                    "unpacked_bytes": total, "extraction_performed": False},
+                    "unpacked_bytes": total, "filesystem_extraction_performed": False},
         "digests": digests,
         "scope": "tarball-integrity-and-package-manifest-only; not-provenance-or-transitive-audit"
     }
@@ -169,6 +187,11 @@ def self_test() -> dict:
         reject("wrong_name", [("package/package.json",pkg,"file")], expected_name="other")
         reject("bad_integrity", [("package/package.json",pkg,"file")], expected_sri="sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")
         reject("bad_shasum", [("package/package.json",pkg,"file")], expected_shasum="0" * 40)
+        bomb_path = os.path.join(tmp, "gzip-bomb.tgz")
+        bomb = build(bomb_path, [("package/large.bin", b"A" * (2 * 1024 * 1024), "file"), ("package/package.json", pkg, "file")])
+        try: _decompress_tar(bomb, limit=1024 * 1024)
+        except Reject as exc: cases["gzip_expansion_limit"] = str(exc)
+        else: raise AssertionError("gzip_expansion_limit: oversized decompressed stream accepted")
         oversized_count = os.path.join(tmp, "too-many.tgz")
         many = [("package/package.json", pkg, "file")] + [(f"package/f{i}", b"x", "file") for i in range(MAX_MEMBERS)]
         build(oversized_count, many)
@@ -181,7 +204,7 @@ def self_test() -> dict:
             cases["too_many_members"] = str(exc)
         else: raise AssertionError("too_many_members: oversized tar unexpectedly accepted")
         return {"result":"PASS","valid_fixture":"PASS","rejected_cases":cases,
-                "case_count":len(cases),"scope":"synthetic-tarballs-only; no package installation or extraction"}
+                "case_count":len(cases),"scope":"synthetic-tarballs-only; no package installation or filesystem extraction"}
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
