@@ -153,6 +153,122 @@ public partial class MainWindow
         catch { boxPhoneFault = true; return "OUTCOME_UNKNOWN"; }
     }
 
+    private bool BoxPhoneTakeInputFrame(string ownerSession,string frameId,long expiresAt,
+        out BoxPhonePending frame,out FrameworkElement root,out ScrcpySession control)
+    {
+        frame=boxPhonePending!;
+        boxPhonePending=null; // Every input attempt consumes its frame, including rejection.
+        root=null!;control=null!;
+        if(frame==null||frame.OwnerSession!=ownerSession||frame.Id!=frameId||
+           Stopwatch.GetElapsedTime(frame.CapturedAt).TotalMilliseconds>=750||
+           DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()>=expiresAt||
+           !BoxPhoneTarget(frame.DeviceId,out var device,out var session)||
+           !ReferenceEquals(device,frame.Device)||!ReferenceEquals(session,frame.Control)||
+           Content is not FrameworkElement currentRoot||vBmp==null||
+           vBmp.PixelWidth!=frame.ImageWidth||vBmp.PixelHeight!=frame.ImageHeight||
+           new WindowInteropHelper(this).Handle!=frame.Hwnd||
+           BoxPhoneRect(currentRoot)!=frame.Client||BoxPhoneRect(VScreen)!=frame.Screen||
+           !BoxPhoneUnobscured(frame.Hwnd,frame.Client)) return false;
+        root=currentRoot;control=session;return true;
+    }
+
+    private bool BoxPhoneMapPoint(BoxPhonePending frame,FrameworkElement root,int x,int y,
+        out double nx,out double ny)
+    {
+        nx=0;ny=0;
+        if(x<0||y<0||x>=frame.Width||y>=frame.Height)return false;
+        var screenPoint=new Point(frame.Client.X+x,frame.Client.Y+y);
+        if(!frame.Screen.Contains(screenPoint)||
+           BoxPhoneWin.WindowFromPoint(new BoxPhoneWin.Pt{X=(int)screenPoint.X,Y=(int)screenPoint.Y})!=frame.Hwnd||
+           !ReferenceEquals(root.InputHitTest(root.PointFromScreen(screenPoint)),VImg))return false;
+        var normalized=VNorm(VScreen.PointFromScreen(screenPoint),clamp:false);
+        if(!double.IsFinite(normalized.X)||!double.IsFinite(normalized.Y)||
+           normalized.X<0||normalized.X>=1||normalized.Y<0||normalized.Y>=1)return false;
+        nx=normalized.X;ny=normalized.Y;return true;
+    }
+
+    internal string ApplyBoxPhoneScroll(string ownerSession,string frameId,int x,int y,
+        float deltaX,float deltaY,long expiresAt)
+    {
+        if(!Dispatcher.CheckAccess()||
+           !BoxPhoneTakeInputFrame(ownerSession,frameId,expiresAt,out var frame,out var root,out var session)||
+           !BoxPhoneMapPoint(frame,root,x,y,out var nx,out var ny))return "REJECTED";
+        try
+        {
+            if(Stopwatch.GetElapsedTime(frame.CapturedAt).TotalMilliseconds>=750||
+               DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()>=expiresAt||
+               !BoxPhoneTarget(frame.DeviceId,out var device,out var current)||
+               !ReferenceEquals(device,frame.Device)||!ReferenceEquals(current,session))return "REJECTED";
+            if(!session.Scroll(nx,ny,deltaX,deltaY)){boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
+            return "QUEUED";
+        }
+        catch{boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
+    }
+
+    internal string ApplyBoxPhoneText(string ownerSession,string frameId,string value,long expiresAt)
+    {
+        if(!Dispatcher.CheckAccess()||string.IsNullOrEmpty(value)||value.Length>300||
+           value.Any(c=>c<' '||c>'~')||
+           !BoxPhoneTakeInputFrame(ownerSession,frameId,expiresAt,out var frame,out _,out var session))
+            return "REJECTED";
+        try
+        {
+            if(Stopwatch.GetElapsedTime(frame.CapturedAt).TotalMilliseconds>=750||
+               DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()>=expiresAt||
+               !BoxPhoneTarget(frame.DeviceId,out var device,out var current)||
+               !ReferenceEquals(device,frame.Device)||!ReferenceEquals(current,session))return "REJECTED";
+            // Direct scrcpy InjectText only. Never call TypeText's non-ASCII clipboard fallback.
+            if(!session.Send(ControlMessages.Text(value))){boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
+            return "QUEUED";
+        }
+        catch{boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
+    }
+
+    internal async Task<string> ApplyBoxPhoneSwipeAsync(string ownerSession,string frameId,
+        int startX,int startY,int endX,int endY,int durationMs,long expiresAt,CancellationToken ct)
+    {
+        if(!Dispatcher.CheckAccess()||durationMs<80||durationMs>500||
+           !BoxPhoneTakeInputFrame(ownerSession,frameId,expiresAt,out var frame,out var root,out var session)||
+           !BoxPhoneMapPoint(frame,root,startX,startY,out var sx,out var sy)||
+           !BoxPhoneMapPoint(frame,root,endX,endY,out var ex,out var ey))return "REJECTED";
+        bool down=false,up=false;
+        try
+        {
+            if(!session.Touch(ControlMessages.ActionDown,sx,sy)){boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
+            down=true;
+            int steps=Math.Clamp((int)Math.Ceiling(durationMs/40d),2,13);
+            int delay=Math.Max(1,durationMs/steps);
+            for(int i=1;i<=steps;i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                if(Stopwatch.GetElapsedTime(frame.CapturedAt).TotalMilliseconds>=750||
+                   DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()>=expiresAt||
+                   !BoxPhoneTarget(frame.DeviceId,out var device,out var current)||
+                   !ReferenceEquals(device,frame.Device)||!ReferenceEquals(current,session)||
+                   new WindowInteropHelper(this).Handle!=frame.Hwnd||
+                   BoxPhoneRect(root)!=frame.Client||BoxPhoneRect(VScreen)!=frame.Screen||
+                   !BoxPhoneUnobscured(frame.Hwnd,frame.Client))
+                {boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
+                await Task.Delay(delay,ct);
+                double t=(double)i/steps;
+                if(!session.Touch(ControlMessages.ActionMove,sx+(ex-sx)*t,sy+(ey-sy)*t))
+                {boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
+            }
+            if(!session.Touch(ControlMessages.ActionUp,ex,ey)){boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
+            up=true;return "QUEUED";
+        }
+        catch{boxPhoneFault=true;return "OUTCOME_UNKNOWN";}
+        finally
+        {
+            if(down&&!up)
+            {
+                // Always attempt to release the pointer after any partial gesture.
+                if(!session.Touch(ControlMessages.ActionUp,ex,ey))boxPhoneFault=true;
+                else boxPhoneFault=true; // Partial gesture outcome is uncertain; latch fail-closed.
+            }
+        }
+    }
+
     private static class BoxPhoneWin
     {
         [StructLayout(LayoutKind.Sequential)] internal struct R { public int Left,Top,Right,Bottom; }
