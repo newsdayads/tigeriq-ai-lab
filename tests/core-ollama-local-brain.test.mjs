@@ -9,7 +9,8 @@ import { githubAutoworkEmployeeAllowlist, githubAutoworkZeroCostResource } from 
 const source=readFileSync(new URL('../apps/tigeriq-core/core.mjs',import.meta.url),'utf8');
 const manager=source.slice(source.indexOf('async function callManagerDecision('),source.indexOf('async function reconcileAutonomousHandoff('));
 const claimJob=source.slice(source.indexOf('async function claimJob('),source.indexOf('async function callManagerDecision('));
-const queueProjection=source.slice(source.indexOf('const employeeAllowlist=taskKind==='),source.indexOf('const reviewerResourceIds=capability===',source.indexOf('const employeeAllowlist=taskKind===')));
+const queueStart=source.indexOf("const profile=taskKind==='github_api_autowork'");
+const queueProjection=source.slice(queueStart,source.indexOf('const reviewerResourceIds=capability===',queueStart));
 
 test('Core Manager reserves dedicated NV08 Ollama without visiting cloud NV API',()=>{
   assert.ok(manager.startsWith('async function callManagerDecision('));
