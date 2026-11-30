@@ -1,17 +1,23 @@
-# LIVE STATE OVERRIDE — 2026-11-30 — TIGERIQ SHOWCASE SOURCE MERGED / LIVE ACCEPTANCE PENDING
+# LIVE STATE OVERRIDE — 2026-11-30 — TIGERIQ SHOWCASE LIVE / TECHNICAL ACCEPTANCE COMPLETE
 
-Authority: Work Order #5662, PR #5869, exact main merge commit `329612010803899ffcedbb60eb350d977026106f`.
+Authority: Work Order #5662, source PR #5869, merge commit `329612010803899ffcedbb60eb350d977026106f`, PC01 release receipt #7277654012.
 
-- PR #5869 — `[P1][TIGERIQ WEBSITE] Sửa logo và icon theo ảnh gốc đã duyệt — đồng bộ main mới nhất` is CLOSED/MERGED. Candidate HEAD: `7d891d38b33afa998d80eb5f40129ee3eacdcf0a`; squash merge: `329612010803899ffcedbb60eb350d977026106f`.
-- Exact-head Node suite receipt from PC01/NV02: 7/7 PASS, 0 fail/skip; exact archive verification: 15/15 blobs. These receipts are retained from PR conversation; GitHub Actions remain RETIRED and no Actions run/status is expected.
-- Main readback confirms approved site files: `index.html` blob `57583698b2b3043b06471e82699cebfecf05964a`; `server.mjs` blob `da30949cd566bbc4bc5e2bac9b6218ef19d8818f`; approved icon/logo blobs `3cb11110dbe579237d0ffbfc0a06d44bf32a7ae7` / `59a26a6000e80e6d609ccfc40a731beb635cb387`.
-- Prior PC01 read-only RCA found live origin still on older source and both approved SVG assets absent; loopback and HTTPS returned 404 for those two assets. Do not infer that merge auto-deployed: README defines controlled PC01 origin `127.0.0.1:8878` behind Cloudflare Tunnel `tigeriq.io.vn`.
-- Current verification session has GitHub connector only; no PC01 OAuth MCP/RDC/device executor is exposed. No live sync, restart, fresh production backup, HTTPS retest or Chromium run has been performed after merge. No DNS/Tunnel/credential changes, Vercel deployment, or host mutation.
-- Required outcome remains: authorized PC01 operator fast-forwards exact main SHA with fresh backup/rollback; confirms process/listener and file hashes; checks `/`, `/healthz`, `/main.js`, `/style.css`, both approved SVGs over loopback and HTTPS; runs exact Node suite and Chromium 1440/390/320; stores receipts. Mark LIVE only after all pass.
+- **Production deployment is complete.** PC01 exact-main release verified the merged MAIN commit as an ancestor and the deployed showcase tree `5e2b29f9ea6295d6a79dec39301a3217db52cc24` matched the tested archive.
+- **Backup and rollback:** fresh pre-release backup contains 7 original files; SHA-256 `dcdb6b8705a051175f58bad9b4fbf19c41a6f8558135af53703592179676b65b`. Runtime release changed only the intended website files; 9/9 runtime files match target.
+- **Process:** existing scheduled task restarted PID `9664 → 181264`.
+- **Loopback:** 6/6 routes PASS.
+- **Public HTTPS:** 6/6 routes HTTP 200, exact content verified for all 5 static routes; versioned SVG URLs 2/2 exact HTTP 200.
+- **Live Chromium:** 1440/390/320 viewport checks 3/3 PASS; no horizontal overflow or page JS exceptions. Header/About/footer images loaded with approved asset URLs and dimensions 300×107 / 150×150 / 300×107; hero and favicon references verified.
+- **Approved asset bytes:** icon SHA-256 `98c0f7ca47ffdbf578258c6273164691f2714a281723f29b3c580503e4d63645`; logo SHA-256 `b84097ea7cdb1a5e8d84ef660e6dfc0f9095d95c53fe05e403b1223620a515f5`.
+- **Node/archive receipts retained:** exact-head Node 7/7 PASS; archive 15/15 exact blobs. GitHub Actions remain RETIRED; no Actions were run.
+- No DNS/Tunnel/Vercel/credential/Actions changes. Existing CSP was not weakened to allow a Cloudflare-injected analytics beacon.
+- **Acceptance qualification:** technical/live checks are complete. The release receipt does not claim a separate manual aesthetic sign-off by the Owner; exact approved asset bytes and actual browser rendering were verified. Do not conflate this qualification with a production outage or payment gate.
 
-RESULT=SOURCE_MERGED|NODE_7_OF_7_PRIOR_RECEIPT|ARCHIVE_15_OF_15_PRIOR_RECEIPT|PC01_SYNC_PENDING|HTTPS_CHROMIUM_PENDING|DONE=false
+Evidence: PR #5869 comment #7277654012 (PC01 backup, hashes, process, loopback, HTTPS, Chromium, screenshots/report); prior test receipt #7277401795.
 
----
+RESULT=SOURCE_MERGED|PC01_RELEASE_COMMITTED|BACKUP_VERIFIED|LOOPBACK_6_OF_6_PASS|HTTPS_6_OF_6_PASS|CHROMIUM_3_OF_3_PASS|APPROVED_ASSETS_VERIFIED|TECHNICAL_LIVE_ACCEPTANCE_COMPLETE|OWNER_MANUAL_VISUAL_SIGNOFF_NOT_CLAIMED|PAYMENT_GATE=false
+
+------
 
 # LIVE STATE OVERRIDE — 2026-11-15 — ULTRACAR HCM V1.2.23 (BUILD 369) GOLDEN STABLE & ACCEPTED
 Authority: Direct Owner Acceptance ("Ok. Được rồi nha. Lưu bản chuẩn này lại. Lưu trạng thái mới nhất lên hệ thống luôn.") + Issue #5129.
