@@ -11,7 +11,7 @@ export const OAUTH_SCOPES = Object.freeze([
 ]);
 
 const readTools = [
-  'file_read', 'file_list', 'file_stat', 'file_search',
+  'file_read', 'authenticode_signer_inventory', 'file_list', 'file_stat', 'file_search',
   'process_list', 'task_list', 'service_status', 'docker_status',
   'wsl_status', 'ui_window_list', 'core_status', 'ollama_status',
   'log_read', 'rdc_pool_status', 'work_order_status',
