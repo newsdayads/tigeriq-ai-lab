@@ -26,8 +26,15 @@ public partial class MainWindow
            !BoxPhoneTarget(locallyApprovedDeviceId,out _,out _))
             throw new InvalidOperationException("BRIDGE_SCOPE_DENIED");
         boxPhoneBridge=new BoxPhonePipe(pipeName,capability,async (request,ct)=>
-            await Dispatcher.InvokeAsync(()=>HandleBoxPhoneRequest(request,ct,locallyApprovedDeviceId),
-                DispatcherPriority.Normal,ct).Task);
+        {
+            // DispatcherOperation<Task<object?>> must be awaited twice: first marshal
+            // onto WPF, then await the async handler's actual result.
+            var operation=Dispatcher.InvokeAsync(
+                ()=>HandleBoxPhoneRequest(request,ct,locallyApprovedDeviceId),
+                DispatcherPriority.Normal,ct);
+            var handlerTask=await operation.Task;
+            return await handlerTask;
+        });
         Closed+=async (_,_)=>await StopBoxPhoneBridgeAsync();
     }
 
@@ -47,7 +54,7 @@ public partial class MainWindow
 
     private bool BoxPhoneObserved(BoxPhonePending f,string session,string id,string approved)
     {
-        if(f.OwnerSession!=session||f.Id!=id||f.DeviceId!=approved||
+        if(f.OwnerSession!=session||f.Id!=id||
            Stopwatch.GetElapsedTime(f.CapturedAt).TotalMilliseconds>=750||
            !BoxPhoneTarget(approved,out var d,out var control)||
            !ReferenceEquals(d,f.Device)||!ReferenceEquals(control,f.Control)||
@@ -57,7 +64,7 @@ public partial class MainWindow
                BoxPhoneRect(VScreen)==f.Screen&&BoxPhoneUnobscured(f.Hwnd,f.Client);
     }
 
-    private object? HandleBoxPhoneRequest(JsonElement request,CancellationToken ct,string approved)
+    private async Task<object?> HandleBoxPhoneRequest(JsonElement request,CancellationToken ct,string approved)
     {
         ct.ThrowIfCancellationRequested();
         if(request.ValueKind!=JsonValueKind.Object)return null;
@@ -68,6 +75,9 @@ public partial class MainWindow
                 "capture"=>new[]{"op","sessionId","deviceId","expiresAt"},
                 "observe"=>new[]{"op","sessionId","deviceId","frameId"},
                 "tap"=>new[]{"op","sessionId","deviceId","frameId","sequence","point","expiresAt"},
+                "swipe"=>new[]{"op","sessionId","deviceId","frameId","sequence","start","end","durationMs","expiresAt"},
+                "scroll"=>new[]{"op","sessionId","deviceId","frameId","sequence","point","deltaX","deltaY","expiresAt"},
+                "text"=>new[]{"op","sessionId","deviceId","frameId","sequence","text","expiresAt"},
                 _=>Array.Empty<string>()};
             if(fields.Length==0||request.EnumerateObject().Count()!=fields.Length||
                request.EnumerateObject().Select(p=>p.Name).Distinct(StringComparer.Ordinal).Count()!=fields.Length||
@@ -96,19 +106,66 @@ public partial class MainWindow
             }
             long seq=request.GetProperty("sequence").GetInt64();
             long deadline=request.GetProperty("expiresAt").GetInt64();
-            var pt=request.GetProperty("point");
-            if(seq<1||seq>9007199254740991L||pt.ValueKind!=JsonValueKind.Object||
-               pt.EnumerateObject().Count()!=2||!pt.TryGetProperty("x",out var xx)||!pt.TryGetProperty("y",out var yy)||
-               !xx.TryGetInt32(out int x)||!yy.TryGetInt32(out int y))return null;
-            if(boxPhonePending is not { } f||!BoxPhoneObserved(f,session,id,approved)||
+            if(seq<1||seq>9007199254740991L||boxPhonePending is not { } f||
+               !BoxPhoneObserved(f,session,id,approved)||
                deadline>f.CapturedAtUnixMs+750||DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()>=deadline)
             {boxPhonePending=null;return new {frameId=id,sequence=seq,outcome="rejected"};}
             ct.ThrowIfCancellationRequested();
-            var outcome=ApplyBoxPhoneTap(session,id,x,y,deadline) switch {
-                "QUEUED"=>"queued","REJECTED"=>"rejected",_=>"unknown"};
+            string outcome;
+            switch(op)
+            {
+                case "tap":
+                {
+                    var pt=request.GetProperty("point");
+                    if(!TryPoint(pt,out int x,out int y))return new {frameId=id,sequence=seq,outcome="rejected"};
+                    outcome=ApplyBoxPhoneTap(session,id,x,y,deadline) switch {
+                        "QUEUED"=>"queued","REJECTED"=>"rejected",_=>"unknown"};
+                    break;
+                }
+                case "swipe":
+                {
+                    if(!TryPoint(request.GetProperty("start"),out int sx,out int sy)||
+                       !TryPoint(request.GetProperty("end"),out int ex,out int ey)||
+                       !request.GetProperty("durationMs").TryGetInt32(out int duration)||
+                       duration<80||duration>500)return new {frameId=id,sequence=seq,outcome="rejected"};
+                    var swipeResult=await ApplyBoxPhoneSwipeAsync(session,id,sx,sy,ex,ey,duration,deadline,ct);
+                    outcome=swipeResult switch {"QUEUED"=>"queued","REJECTED"=>"rejected",_=>"unknown"};
+                    break;
+                }
+                case "scroll":
+                {
+                    if(!TryPoint(request.GetProperty("point"),out int x,out int y)||
+                       !request.GetProperty("deltaX").TryGetSingle(out float dx)||
+                       !request.GetProperty("deltaY").TryGetSingle(out float dy)||
+                       !float.IsFinite(dx)||!float.IsFinite(dy)||Math.Abs(dx)>1||Math.Abs(dy)>1||
+                       (dx==0&&dy==0))return new {frameId=id,sequence=seq,outcome="rejected"};
+                    outcome=ApplyBoxPhoneScroll(session,id,x,y,dx,dy,deadline) switch {
+                        "QUEUED"=>"queued","REJECTED"=>"rejected",_=>"unknown"};
+                    break;
+                }
+                case "text":
+                {
+                    string? value=request.GetProperty("text").GetString();
+                    if(!PrintableAscii(value))return new {frameId=id,sequence=seq,outcome="rejected"};
+                    outcome=ApplyBoxPhoneText(session,id,value!,deadline) switch {
+                        "QUEUED"=>"queued","REJECTED"=>"rejected",_=>"unknown"};
+                    break;
+                }
+                default:return null;
+            }
             return new {frameId=id,sequence=seq,outcome};
         }
         catch(OperationCanceledException){throw;}
         catch{boxPhonePending=null;return null;}
     }
+
+    private static bool TryPoint(JsonElement value,out int x,out int y)
+    {
+        x=0;y=0;
+        return value.ValueKind==JsonValueKind.Object&&value.EnumerateObject().Count()==2&&
+            value.TryGetProperty("x",out var xx)&&value.TryGetProperty("y",out var yy)&&
+            xx.TryGetInt32(out x)&&yy.TryGetInt32(out y)&&x>=0&&y>=0;
+    }
+    private static bool PrintableAscii(string? value)=>
+        !string.IsNullOrEmpty(value)&&value.Length<=300&&value.All(c=>c>=' '&&c<='~');
 }

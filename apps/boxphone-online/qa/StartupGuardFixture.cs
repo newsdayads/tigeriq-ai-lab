@@ -50,6 +50,22 @@ internal static class StartupGuardFixture
         Track(new AdbDevice(id,"device","1"),new AdbDevice(id,"device","2"));
         Check(dm.Devices.Count==0,"duplicate exact transport ignored before probe");
         Check(!(bool)Method("TryHealViaXwdb").Invoke(dm,new object[]{id})!,"automatic ADB healing disabled");
+        var allowlist=typeof(ControlPhone.MainWindow).GetMethod("BoxPhoneIsApprovedS7",BindingFlags.NonPublic|BindingFlags.Static)
+            ??throw new Exception("MISSING BoxPhoneIsApprovedS7");
+        bool Approved(string? model,int sdk)=>(bool)allowlist.Invoke(null,new object?[]{model,sdk})!;
+        Check(Approved("SM-G930S",26)&&Approved("SM-G935F",26),"exact approved S7 models accepted at API 26");
+        Check(!Approved("SM-G930F",26)&&!Approved("SM-G935S",26)&&!Approved("SM-G930",26)&&!Approved("SM-G935",26),
+            "non-approved S7 model variants rejected");
+        Check(!Approved("SM-G930S",27)&&!Approved("SM-G935F",27)&&!Approved("SM-G930S",30),
+            "non-API-26 targets rejected");
+        var scrollGuard=typeof(ControlPhone.MainWindow).GetMethod("BoxPhoneValidScroll",BindingFlags.NonPublic|BindingFlags.Static)
+            ??throw new Exception("MISSING BoxPhoneValidScroll");
+        bool ValidScroll(float dx,float dy)=>(bool)scrollGuard.Invoke(null,new object[]{dx,dy})!;
+        Check(ValidScroll(0,1)&&ValidScroll(-1,0)&&ValidScroll(0.25f,-0.5f),
+            "normalized non-zero scroll deltas accepted");
+        Check(!ValidScroll(0,0)&&!ValidScroll(1.01f,0)&&!ValidScroll(0,float.NaN)&&
+            !ValidScroll(float.PositiveInfinity,0)&&!ValidScroll(0,-1.01f),
+            "zero, out-of-range and non-finite scroll deltas rejected");
         var probe=(Task)Method("ProbeAsync").Invoke(dm,new object[]{"OTHER0001"})!;
         Check(probe.IsCompletedSuccessfully&&dm.Devices.Count==0,"unapproved direct probe rejected synchronously");
         Console.WriteLine("PASS_TOTAL="+passed);

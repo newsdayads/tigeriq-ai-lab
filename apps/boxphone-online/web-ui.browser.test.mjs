@@ -36,6 +36,7 @@ test('actual Chromium UI: frame decode, trusted tap, no automatic replay', {time
  ws.addEventListener('message',e=>{const m=JSON.parse(e.data);const p=pending.get(m.id);if(p){pending.delete(m.id);if(m.error)p.reject(Error('CDP_ERROR'));else p.resolve(m.result);}});
  const cdp=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});ws.send(JSON.stringify({id,method,params}));});
  const evalJS=async expression=>(await cdp('Runtime.evaluate',{expression,returnByValue:true})).result.value;
+ await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
  await cdp('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});
  await wait(()=>evalJS("document.getElementById('refresh')?.disabled===false"));
  await evalJS("document.getElementById('refresh').click()");
