@@ -699,7 +699,7 @@ describe('OpenClaw PC01 guarded local operator', () => {
     expect(bridge).toContain('New-ScheduledTaskPrincipal -UserId $ExpectedUser -LogonType Interactive -RunLevel Highest');
     expect(bridge).toContain("Unregister-ScheduledTask -TaskName $TaskName");
     expect(bridge).toContain("taskDeleted=$true");
-    expect(bridge).not.toMatch(/-Password\\b|\\/RP\\b|LogonType\\s+Password/i);
+    expect(bridge).not.toMatch(/-Password\b|\/RP\b|LogonType\s+Password/i);
   });
 
   it('keeps current CI artifact signing metadata-pinned and fixed-purpose', async () => {
@@ -744,7 +744,7 @@ describe('OpenClaw PC01 guarded local operator', () => {
     expect(runner).not.toMatch(/ConvertFrom-SecureString|SecureStringToBSTR|PtrToString|Clipboard|Set-Clipboard/i);
     expect(bridge).toContain('New-ScheduledTaskPrincipal -UserId $ExpectedUser -LogonType Interactive -RunLevel Highest');
     expect(bridge).toContain('taskDeleted=$true');
-    expect(bridge).not.toMatch(/-Password\\b|\\/RP\\b|LogonType\\s+Password/i);
+    expect(bridge).not.toMatch(/-Password\b|\/RP\b|LogonType\s+Password/i);
   });
   it('publishes the v0.20 Core release manifest only from the pinned signed APK', async () => {
     const source = await readFile(new URL('../apps/openclaw-tigeriq-runtime/operator.mjs', import.meta.url), 'utf8');
@@ -817,7 +817,7 @@ describe('OpenClaw PC01 guarded local operator', () => {
     expect(bridge).toContain("taskDeleted=$true");
     expect(runner).toContain("taskRunLevel='Highest'");
     expect(source).toContain("taskRunLevel: 'Highest'");
-    expect(bridge).not.toMatch(/-Password\\b|\\/RP\\b|LogonType\\s+Password/i);
+    expect(bridge).not.toMatch(/-Password\b|\/RP\b|LogonType\s+Password/i);
   });
 
   it('keeps v0.20 signer ACL bootstrap fixed to read-only access on exactly three canonical files', async () => {
