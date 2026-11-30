@@ -15,8 +15,16 @@ function validateCanaryConfig(config) {
   const expect = (actual, expected, path) => {
     if (actual !== expected) errors.push(path + ' must equal ' + JSON.stringify(expected));
   };
+  const expectObject = (value, path) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) errors.push(path + ' must be an object');
+  };
 
-  // 15 grouped invariants for the isolated loopback canary only.
+  expectObject(settings.agentDownloads, 'settings.agentDownloads');
+  expectObject(settings.plugins, 'settings.plugins');
+  expectObject(domain.passwordRequirements, 'domains[\"\"].passwordRequirements');
+  expectObject(domain.deviceMeshRouterLinks, 'domains[\"\"].deviceMeshRouterLinks');
+
+  // Explicit fail-closed invariants for the isolated loopback canary only.
   expect(settings.WANonly, true, 'settings.WANonly');
   expect(settings.portBind, '127.0.0.1', 'settings.portBind');
   expect(settings.port, 18943, 'settings.port');
