@@ -114,3 +114,23 @@ describe('#2806 functional routing readiness',()=>{
     expect(core).toContain('functionalRoutingReadiness(freshResource,{requireEvidence:true})');
   });
 });
+
+
+describe('Demand reprobes respect actual job eligibility',()=>{
+  it('probes only the eligible local Doctor; never NV07, paid or review-excluded resources',()=>{
+    const evidence={lastSuccessAt:stale,lastFailureAt:null,failureStreak:0};
+    const wrong=base({resource_id:'nv07',employee_id:'NV07',provider:'antigravity',cost_tier:'LOCAL',rank:1,capabilities:['general'],functionalEvidence:evidence});
+    const doctor=base({resource_id:'nv10',employee_id:'NV10',provider:'ollama',cost_tier:'LOCAL',rank:90,capabilities:['api_doctor'],functionalEvidence:evidence});
+    const paid=base({resource_id:'paid',provider:'ollama',cost_tier:'PAID',rank:0,capabilities:['api_doctor'],functionalEvidence:evidence});
+    const external=base({resource_id:'external',provider:'groq',rank:0,capabilities:['api_doctor'],functionalEvidence:evidence});
+    const plan=functionalReprobeCandidates([wrong,paid,external,doctor],{nowMs:now,routingOptions:{profile:'LOCAL',capability:'api_doctor',taskKind:'api_doctor'}});
+    expect(plan.map(x=>x.resourceId)).toEqual(['nv10']);
+    expect(rankCandidates([doctor],{nowMs:now,capability:'api_doctor',requireFunctionalEvidence:true}).chosen).toBeNull();
+    expect(functionalReprobeCandidates([doctor],{nowMs:now,routingOptions:{profile:'REVIEW',capability:'review',reviewerResourceIds:['nv10']}})).toEqual([]);
+  });
+  it('keeps optional Doctor work from re-entering its own inference slot',()=>{
+    const core=readFileSync(new URL('../apps/tigeriq-core/core.mjs',import.meta.url),'utf8');
+    expect(core).toContain('if(!decision.chosen&&!options.localInferenceSlotHeld)');
+    expect(core).toContain("taskKind:'api_doctor',localInferenceSlotHeld:true");
+  });
+});
