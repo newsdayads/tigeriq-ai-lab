@@ -195,51 +195,53 @@ async function runShell({ command, cwd, shell = 'powershell', timeoutSec = 60 })
 
 const AUTHENTICODE_CODE_SIGNING_EKU = '1.3.6.1.5.5.7.3.3';
 const AUTHENTICODE_INVENTORY_SCHEMA = 'TIGERIQ_AUTHENTICODE_SIGNER_INVENTORY_V1';
-const AUTHENTICODE_INVENTORY_SCRIPT = String.raw\`$ErrorActionPreference = 'Stop'
-$now = [DateTime]::UtcNow
-$storePaths = @('Cert:\\CurrentUser\\My', 'Cert:\\LocalMachine\\My')
-$storeResults = foreach ($storePath in $storePaths) {
-  try {
-    $allCertificates = @(Get-ChildItem -LiteralPath $storePath -ErrorAction Stop)
-    $signers = @($allCertificates | Where-Object {
-      $ekuOids = @($_.EnhancedKeyUsageList | ForEach-Object { [string]$_.ObjectId.Value })
-      $ekuOids -contains '1.3.6.1.5.5.7.3.3'
-    })
-    $metadata = @($signers | Select-Object -First 100 | ForEach-Object {
-      [pscustomobject]@{
-        thumbprint = [string]$_.Thumbprint
-        subject = [string]$_.Subject
-        issuer = [string]$_.Issuer
-        notBefore = $_.NotBefore.ToUniversalTime().ToString('o')
-        notAfter = $_.NotAfter.ToUniversalTime().ToString('o')
-        currentlyValid = ($_.NotBefore.ToUniversalTime() -le $now -and $_.NotAfter.ToUniversalTime() -ge $now)
-        hasPrivateKey = [bool]$_.HasPrivateKey
-      }
-    })
-    [pscustomobject]@{
-      path = $storePath
-      accessible = $true
-      certificateCount = $signers.Count
-      currentlyValidCount = @($signers | Where-Object { $_.NotBefore.ToUniversalTime() -le $now -and $_.NotAfter.ToUniversalTime() -ge $now }).Count
-      truncated = ($signers.Count -gt 100)
-      certificates = $metadata
-    }
-  } catch {
-    [pscustomobject]@{
-      path = $storePath
-      accessible = $false
-      certificateCount = 0
-      currentlyValidCount = 0
-      truncated = $false
-      certificates = @()
-    }
-  }
-}
-[pscustomobject]@{
-  schema = 'TIGERIQ_AUTHENTICODE_SIGNER_INVENTORY_V1'
-  executionIdentity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-  stores = @($storeResults)
-} | ConvertTo-Json -Depth 6 -Compress\`;
+const AUTHENTICODE_INVENTORY_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  "$now = [DateTime]::UtcNow",
+  "$storePaths = @('Cert:\\CurrentUser\\My', 'Cert:\\LocalMachine\\My')",
+  "$storeResults = foreach ($storePath in $storePaths) {",
+  "  try {",
+  "    $allCertificates = @(Get-ChildItem -LiteralPath $storePath -ErrorAction Stop)",
+  "    $signers = @($allCertificates | Where-Object {",
+  "      $ekuOids = @($_.EnhancedKeyUsageList | ForEach-Object { [string]$_.ObjectId.Value })",
+  "      $ekuOids -contains '1.3.6.1.5.5.7.3.3'",
+  "    })",
+  "    $metadata = @($signers | Select-Object -First 100 | ForEach-Object {",
+  "      [pscustomobject]@{",
+  "        thumbprint = [string]$_.Thumbprint",
+  "        subject = [string]$_.Subject",
+  "        issuer = [string]$_.Issuer",
+  "        notBefore = $_.NotBefore.ToUniversalTime().ToString('o')",
+  "        notAfter = $_.NotAfter.ToUniversalTime().ToString('o')",
+  "        currentlyValid = ($_.NotBefore.ToUniversalTime() -le $now -and $_.NotAfter.ToUniversalTime() -ge $now)",
+  "        hasPrivateKey = [bool]$_.HasPrivateKey",
+  "      }",
+  "    })",
+  "    [pscustomobject]@{",
+  "      path = $storePath",
+  "      accessible = $true",
+  "      certificateCount = $signers.Count",
+  "      currentlyValidCount = @($signers | Where-Object { $_.NotBefore.ToUniversalTime() -le $now -and $_.NotAfter.ToUniversalTime() -ge $now }).Count",
+  "      truncated = ($signers.Count -gt 100)",
+  "      certificates = $metadata",
+  "    }",
+  "  } catch {",
+  "    [pscustomobject]@{",
+  "      path = $storePath",
+  "      accessible = $false",
+  "      certificateCount = 0",
+  "      currentlyValidCount = 0",
+  "      truncated = $false",
+  "      certificates = @()",
+  "    }",
+  "  }",
+  "}",
+  "[pscustomobject]@{",
+  "  schema = 'TIGERIQ_AUTHENTICODE_SIGNER_INVENTORY_V1'",
+  "  executionIdentity = [Security.Principal.WindowsIdentity]::GetCurrent().Name",
+  "  stores = @($storeResults)",
+  "} | ConvertTo-Json -Depth 6 -Compress",
+].join('\n');
 
 export function authenticodeSignerInventorySpec() {
   return Object.freeze({
@@ -271,7 +273,7 @@ export function evaluateAuthenticodeSignerInventory({ exitCode, timedOut = false
     || !Array.isArray(payload.stores) || payload.stores.length !== 2) {
     throw new Error('AUTHENTICODE_INVENTORY_SCHEMA_INVALID');
   }
-  const expectedPaths = ['Cert:\\\\CurrentUser\\\\My', 'Cert:\\\\LocalMachine\\\\My'];
+  const expectedPaths = ['Cert:\\CurrentUser\\My', 'Cert:\\LocalMachine\\My'];
   const stores = payload.stores.map((store, index) => {
     if (!exactObjectKeys(store, ['path', 'accessible', 'certificateCount', 'currentlyValidCount', 'truncated', 'certificates'])
       || store.path !== expectedPaths[index]
