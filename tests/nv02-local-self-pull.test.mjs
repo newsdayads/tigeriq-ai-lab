@@ -69,6 +69,8 @@ describe('NV02 local GitHub self-pull contract', () => {
       ['WORKSTREAM_ID=TIG_GAME_PRODUCTION_CREDENTIAL_V1','WORKSTREAM_ID'],
       ['WORKSTREAM_ID=production deployment','WORKSTREAM_ID'],
       ['WORKSTREAM_ID=PRODUCTIONRELEASE','WORKSTREAM_ID'],
+      ['WORKSTREAM_ID=PRODUCTION','WORKSTREAM_ID'],
+      ['WORKSTREAM_ID=PRODUCTION_RELEASE','WORKSTREAM_ID'],
     ]) {
       expect(nv02EligibleWorkOrder({...work,body:work.body+'\n'+extra})).toMatchObject({eligible:false,reason:'HARD_GATE_UNSAFE',gateFields:[field]});
     }

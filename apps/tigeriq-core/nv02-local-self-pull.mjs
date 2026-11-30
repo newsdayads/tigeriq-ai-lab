@@ -169,9 +169,9 @@ function hardGateFields(meta) {
     .filter(([key, raw]) => {
       const value = String(raw);
       // WORKSTREAM_ID is an opaque identifier, not a release action. Exempt
-      // only the standalone PRODUCTION token in a canonical identifier.
+      // only the PRODUCTION segment in a versioned workstream identifier.
       // Other risk markers, free text, scopes and action fields remain gated.
-      const checked = key === 'WORKSTREAM_ID' && /^[A-Z0-9]+(?:_[A-Z0-9]+)*$/.test(value)
+      const checked = key === 'WORKSTREAM_ID' && /^[A-Z0-9]+(?:_[A-Z0-9]+)*_PRODUCTION_V[0-9]+$/.test(value)
         ? value.split('_').filter(token => token !== 'PRODUCTION').join('_')
         : value;
       return HARD_GATE_MARKERS.test(checked);

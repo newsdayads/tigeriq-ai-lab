@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { classifyWorkOrder, roleCanPull } from '../apps/tigeriq-core/work-routing-policy.mjs';
 
 describe('NV02 idle self-pull continuity', () => {
   it('durably idles without local continue/model-loop dispatch', () => {
@@ -14,7 +15,9 @@ describe('NV02 idle self-pull continuity', () => {
     const server = readFileSync('apps/chrome-controller/src/server.ts', 'utf8');
     expect(server).toContain("action==='idle'");
     expect(server).not.toContain('github/issues');
-    expect(readFileSync('apps/tigeriq-core/work-routing-policy.mjs', 'utf8')).toContain('Core không assign/route NV02');
+    const classification = classifyWorkOrder('PRIORITY=P1\nASSIGNED_EXECUTOR=NV02\nCAPABILITY=general');
+    expect(classification).toMatchObject({route:'UI',workerId:'NV02',autonomous:false});
+    expect(roleCanPull('NV02',classification)).toBe(false);
   });
   it('claims resource ownership before any dependency reconcile write', () => {
     const runner = readFileSync('scripts/nv02-local-self-pull.mjs', 'utf8');
