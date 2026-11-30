@@ -1,0 +1,37 @@
+{
+  "settings": {
+    "cert": "localhost.localdomain",
+    "WANonly": true,
+    "port": 18943,
+    "portBind": "127.0.0.1",
+    "redirPort": 0,
+    "mpsPort": 0,
+    "relayPort": 0,
+    "swarmPort": 0,
+    "exactPorts": true,
+    "webRTC": false,
+    "selfUpdate": false,
+    "agentDownloads": {
+      "enabled": false
+    },
+    "noAgentUpdate": 1,
+    "lockAgentDownload": true,
+    "agentAllowedIP": "127.0.0.1",
+    "agentAllowedIPNewAgents": "127.0.0.1",
+    "amtManager": false
+  },
+  "domains": {
+    "": {
+      "title": "TigerIQ Remote - Local Test",
+      "newAccounts": false,
+      "guestDeviceSharing": false,
+      "agentInviteCodes": false,
+      "lockAgentDownload": true,
+      "userAllowedIP": "127.0.0.1",
+      "passwordRequirements": {
+        "force2factor": true,
+        "loginTokens": false
+      }
+    }
+  }
+}
