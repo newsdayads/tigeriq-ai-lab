@@ -9,7 +9,7 @@ const { validateCanaryConfig } = require('../canary-config-policy.cjs');
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'canary-config.json'), 'utf8'));
 const clone = () => structuredClone(config);
 
-test('baseline canary config passes all 15 grouped security invariants', () => {
+test('baseline canary config passes every required security invariant', () => {
   assert.deepEqual(validateCanaryConfig(config), []);
 });
 
@@ -41,3 +41,18 @@ test('rejects a missing domain instead of accepting defaults', () => {
 test('rejects an absent settings object', () => {
   assert.notDeepEqual(validateCanaryConfig({ domains: config.domains }), []);
 });
+
+const malformedNestedFixtures = [
+  ['agentDownloads is not an object', c => { c.settings.agentDownloads = false; }],
+  ['plugins is not an object', c => { c.settings.plugins = false; }],
+  ['passwordRequirements is not an object', c => { c.domains[''].passwordRequirements = false; }],
+  ['deviceMeshRouterLinks is not an object', c => { c.domains[''].deviceMeshRouterLinks = false; }]
+];
+
+for (const [name, mutate] of malformedNestedFixtures) {
+  test('rejects malformed nested object: ' + name, () => {
+    const candidate = clone();
+    mutate(candidate);
+    assert.notDeepEqual(validateCanaryConfig(candidate), []);
+  });
+}
