@@ -1,0 +1,1 @@
+{"name":"tigeriq-remote-audit","private":true,"version":"0.0.1","dependencies":{"meshcentral":"1.3.2"},"overrides":{"node-forge":"1.4.4","express":"4.22.3","qs":"6.17.1","express-handlebars":"8.0.7","glob":"14.0.7","minimatch":"11.0.9"}}
