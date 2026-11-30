@@ -32,3 +32,14 @@ PR: #5848
 No package installation, lifecycle execution, browser download, telemetry, external publish, payment, credential/security mutation, GitHub Actions, merge or runtime activation occurred.
 
 `R05=OPEN | HYPERFRAMES=DEFAULT_DENY | TIGERIQ_EXECUTABLE=false | DONE=false`
+
+
+## Exit-status correctness fix — 2026-11-30
+
+- Found a test-contract defect in `verify_unzip_extractor.py`: the probe correctly reported `CONDITIONAL_SAME_UID_SYMLINK_FOLLOWED` but returned process exit code 0, allowing a security finding to be consumed as a successful test step.
+- Corrected the CLI exit contract: only `PASS` and `BLOCKED` return 0; `CONDITIONAL_SAME_UID_SYMLINK_FOLLOWED` now returns 1. Updated exact branch blob: `c049237316504094e7ff4aea1d3ad344005b1eb3`; commit `26e37f7cc28a1d1b46a5fc11b2342db6e099bbf0`.
+- Local regression reproduction on Info-ZIP 6.00 confirmed the same four outcomes: traversal contained; archive-created symlink-chain write blocked; foreign UID write denied by mode-0700 staging; pre-existing same-UID symlink writes outside. With the corrected exit contract, the finding now exits 1 (rather than false-success 0). Python compile passed. The local reproduction was not a byte-for-byte execution of the complete GitHub script; exact branch readback verifies the one-line exit-contract change.
+- This correction does NOT fix Info-ZIP's same-UID behavior. Do not weaken/remove the finding or relabel it PASS. A real mitigation requires a trusted extraction boundary that prevents untrusted same-UID processes from writing the staging tree, or avoiding this CLI extraction path. Windows native extraction still requires authenticated PC01.
+
+`EXIT_CONTRACT=FIXED|LOCAL_REPRODUCTION_EXIT=1|EXACT_SCRIPT_RERUN=NOT_VERIFIED`
+`R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
