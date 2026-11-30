@@ -290,7 +290,7 @@ export function evaluateAuthenticodeSignerInventory({ exitCode, timedOut = false
       || typeof store.truncated !== 'boolean'
       || !Array.isArray(store.certificates) || store.certificates.length > 20
       || (!store.truncated && store.certificates.length !== store.certificateCount)
-      || (store.truncated && store.certificates.length !== 20)
+      || (store.truncated && (store.certificateCount <= 20 || store.certificates.length !== 20))
       || (!store.accessible && (store.certificateCount !== 0 || store.currentlyValidCount !== 0 || store.certificates.length !== 0 || store.truncated))) {
       throw new Error('AUTHENTICODE_INVENTORY_STORE_INVALID');
     }
@@ -315,6 +315,11 @@ export function evaluateAuthenticodeSignerInventory({ exitCode, timedOut = false
         hasPrivateKey: certificate.hasPrivateKey,
       };
     });
+    const visibleValidCount = certificates.filter(c => c.currentlyValid).length;
+    const hiddenCount = store.certificateCount - certificates.length;
+    if (store.currentlyValidCount < visibleValidCount || store.currentlyValidCount > visibleValidCount + hiddenCount) {
+      throw new Error('AUTHENTICODE_INVENTORY_STORE_INVALID');
+    }
     return {
       path: store.path,
       accessible: store.accessible,

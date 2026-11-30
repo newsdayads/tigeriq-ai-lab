@@ -65,6 +65,7 @@ export default defineConfig({
       'apps/tigeriq-core/owner-cli-quota-routing.test.mjs',
       'tests/nv07-native-session-broker.test.mjs',
       'tests/pc-operator-mcp.test.mjs',
+      'tests/openclaw-pc-operator.test.mjs',
       'tests/pc01-authorization-server.test.mjs',
       'tests/pc01-authorization-gateway.test.mjs',
       'tests/r12-ci-self-heal-canary.test.mjs',
