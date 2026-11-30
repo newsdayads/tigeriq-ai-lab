@@ -123,7 +123,8 @@ def run_self_test(unzip: str | None = None) -> dict:
                                               "stderr": run.stderr.strip()[:400]}
 
     preexisting_write = results["preexisting_symlink"]["outside_write"]
-    return {"result": "CONDITIONAL_SAME_UID_SYMLINK_FOLLOWED" if preexisting_write else "PASS",
+    return {"result": "FAIL" if preexisting_write else "PASS",
+            "finding": "CONDITIONAL_SAME_UID_SYMLINK_FOLLOWED" if preexisting_write else None,
             "extractor": version_line, "command": [binary, "-q", "-o", "<archive>", "-d", "<stage>"],
             "cases": results,
             "scope": "POSIX Info-ZIP only; mode-0700 staging blocks tested foreign UID planting but not a same-UID actor; not Windows native extraction or package-level acceptance"}
