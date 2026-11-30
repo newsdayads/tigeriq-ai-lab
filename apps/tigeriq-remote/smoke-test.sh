@@ -36,7 +36,7 @@ echo LOOPBACK_ONLY_OK
 node - "$data" "$port" <<'NODE'
 const fs=require('fs'), WebSocket=require('ws'), assert=require('node:assert/strict');
 const [data,port]=process.argv.slice(2);
-const ws=new WebSocket('wss://localhost.localdomain:'+port+'/control.ashx',{ca:fs.readFileSync(data+'/root-cert-public.crt'),servername:'localhost.localdomain',lookup:(h,o,cb)=>cb(null,'127.0.0.1',4),handshakeTimeout:5000});
+const ws=new WebSocket('wss://127.0.0.1:'+port+'/control.ashx',{ca:fs.readFileSync(data+'/root-cert-public.crt'),servername:'localhost.localdomain',headers:{Host:'localhost.localdomain:'+port},handshakeTimeout:5000});
 const timer=setTimeout(()=>{console.error('UNAUTH_RESULT_UNKNOWN');ws.terminate();process.exitCode=1},6000);
 let done=false;
 function finish(ok, msg) {if(done)return;done=true;clearTimeout(timer);console.log(msg);if(!ok)process.exitCode=1;ws.terminate()}
