@@ -40,6 +40,13 @@ public partial class MainWindow
         (string.Equals(model, "SM-G930S", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(model, "SM-G935F", StringComparison.OrdinalIgnoreCase));
 
+    // Repeat the normalized scroll contract at the native WPF boundary.
+    // The Node adapter and pipe bridge validate it too; never rely on either caller alone.
+    internal static bool BoxPhoneValidScroll(float deltaX, float deltaY) =>
+        float.IsFinite(deltaX) && float.IsFinite(deltaY) &&
+        Math.Abs(deltaX) <= 1f && Math.Abs(deltaY) <= 1f &&
+        (deltaX != 0f || deltaY != 0f);
+
     private bool BoxPhoneTarget(string approvedId, out PhoneDevice device, out ScrcpySession control)
     {
         device = null!; control = null!;
@@ -196,7 +203,7 @@ public partial class MainWindow
     internal string ApplyBoxPhoneScroll(string ownerSession,string frameId,int x,int y,
         float deltaX,float deltaY,long expiresAt)
     {
-        if(!Dispatcher.CheckAccess()||
+        if(!Dispatcher.CheckAccess()||!BoxPhoneValidScroll(deltaX,deltaY)||
            !BoxPhoneTakeInputFrame(ownerSession,frameId,expiresAt,out var frame,out var root,out var session)||
            !BoxPhoneMapPoint(frame,root,x,y,out var nx,out var ny))return "REJECTED";
         try
