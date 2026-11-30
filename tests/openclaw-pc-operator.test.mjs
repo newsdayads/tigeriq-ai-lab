@@ -1183,10 +1183,10 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
   };
   const payload = (overrides = {}) => ({
     schema: 'TIGERIQ_AUTHENTICODE_SIGNER_INVENTORY_V1',
-    executionIdentity: 'PC01\\\\wdragons12x',
+    executionIdentity: 'PC01\\wdragons12x',
     stores: [
-      { path: String.raw\`Cert:\\CurrentUser\\My\`, accessible: true, certificateCount: 1, currentlyValidCount: 1, truncated: false, certificates: [cert] },
-      { path: String.raw\`Cert:\\LocalMachine\\My\`, accessible: true, certificateCount: 0, currentlyValidCount: 0, truncated: false, certificates: [] },
+      { path: 'Cert:\\CurrentUser\\My', accessible: true, certificateCount: 1, currentlyValidCount: 1, truncated: false, certificates: [cert] },
+      { path: 'Cert:\\LocalMachine\\My', accessible: true, certificateCount: 0, currentlyValidCount: 0, truncated: false, certificates: [] },
     ],
     ...overrides,
   });
@@ -1199,8 +1199,8 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
     expect(spec.readsPrivateKeyMaterial).toBe(false);
     expect(spec.args.slice(0, 4)).toEqual(['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned']);
     expect(spec.args[4]).toBe('-Command');
-    expect(spec.args[5]).toContain(String.raw\`Cert:\\CurrentUser\\My\`);
-    expect(spec.args[5]).toContain(String.raw\`Cert:\\LocalMachine\\My\`);
+    expect(spec.args[5]).toContain('Cert:\\CurrentUser\\My');
+    expect(spec.args[5]).toContain('Cert:\\LocalMachine\\My');
     expect(spec.args[5]).toContain('1.3.6.1.5.5.7.3.3');
     expect(spec.args[5]).not.toMatch(/Export-PfxCertificate|Export-Certificate|Export-Clixml|Get-Content.*password/i);
   });
@@ -1210,7 +1210,7 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
       exitCode: 0, stdout: JSON.stringify(payload()),
     });
     expect(result).toMatchObject({
-      status: 'COMPLETE', complete: true, executionIdentity: 'PC01\\\\wdragons12x',
+      status: 'COMPLETE', complete: true, executionIdentity: 'PC01\\wdragons12x',
       ekuOid: '1.3.6.1.5.5.7.3.3',
       stores: [{ certificateCount: 1, currentlyValidCount: 1, certificates: [{ thumbprint: 'A'.repeat(40), hasPrivateKey: true }] }],
     });
@@ -1223,7 +1223,7 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
   it('returns PARTIAL when either certificate store cannot be read', () => {
     const value = payload();
     value.stores[1] = {
-      path: String.raw\`Cert:\\LocalMachine\\My\`, accessible: false,
+      path: 'Cert:\\LocalMachine\\My', accessible: false,
       certificateCount: 0, currentlyValidCount: 0, truncated: false, certificates: [],
     };
     expect(evaluateAuthenticodeSignerInventory({
@@ -1250,7 +1250,7 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
     const result = await readAuthenticodeSignerInventory({ platform: 'win32', spawnImpl });
     expect(result.status).toBe('COMPLETE');
     expect(spawnImpl).toHaveBeenCalledWith('powershell.exe', expect.any(Array), expect.objectContaining({
-      cwd: String.raw\`D:\\TigerIQ\`, timeoutSec: 20,
+      cwd: 'D:\\TigerIQ', timeoutSec: 20,
     }));
   });
 });
