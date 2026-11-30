@@ -19,7 +19,7 @@ async function unload(fetchImpl,apiKey){
 }
 // This runs ONLY inside the pre-existing PC01 shared local inference slot.
 // No external API, arbitrary endpoint, new employee, hidden retry or write authority.
-// Keep disabled until the loopback service and guarded production release are accepted.
+// Engine transport remains explicit; the calling lane applies its bounded preference policy.
 export async function invokeNv09PreferredLocal(prompt,{enabled=false,fetchImpl=fetch,fallback,maxTokens=2600,timeoutMs=120000,freeBytes=freemem,apiKey='',onEvidence=()=>{}}={}){
   if(typeof fallback!=='function')throw fail('NV09_FALLBACK_REQUIRED');
   const useFallback=reason=>{onEvidence({engine:'ollama',reason});return fallback();};
@@ -72,4 +72,15 @@ export async function runNv09PolystrataEditCanary({fetchImpl=fetch,freeBytes=fre
   const edits=parsed?.edits;
   if(evidence?.engine!=='polystrata'||evidence.model!==NV09_POLYSTRATA_MODEL||!Array.isArray(edits)||edits.length!==1||edits[0]?.path!=='sample.js'||edits[0]?.old!=='return 2+3;'||edits[0]?.new!=='return 5;')throw fail('POLYSTRATA_CANARY_EDIT_MISMATCH');
   return {ok:true,engine:evidence.engine,model:evidence.model,latencyMs:evidence.latencyMs,structuredEdit:true,unloaded:true};
+}
+
+// Owner #5814: after locked live canary PASS 2026-11-30, prefer PolyStrata
+// for bounded structured coding edits, with a local opt-out and unchanged fallback.
+export function nv09PolystrataMode(value){
+  if(value===undefined||value===null||value==='')return 'compact';
+  return ['compact','enabled'].includes(value)?value:'disabled';
+}
+export function nv09PolystrataEnabled(prompt,value){
+  const mode=nv09PolystrataMode(value);
+  return mode==='enabled'||(mode==='compact'&&String(prompt||'').includes('"edits":[{"path"'));
 }
