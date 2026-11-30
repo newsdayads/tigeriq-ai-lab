@@ -1933,3 +1933,23 @@ Repair the exact regression.
     expect(codingWorkOrderFailureBudget(prior,'OUTPUT_CONTRACT_EXHAUSTED','')).toBe(0);
   });
 });
+
+
+describe('Explicit native UI route takes precedence over owner auto resume',()=>{
+  const native=`OWNER_DIRECT=true
+PRIORITY=P1
+OWNER_POLICY=AUTO
+AUTO_EXECUTION=P1_SCOPED_AUTO
+TIGERIQ_EXECUTABLE=true
+AUTO_QUEUE=INCLUDED
+RESOURCE_SCOPE=TIG_MASTER_CHARACTER_ASSETS_CARD_CD
+WORK_ORDER_LIFECYCLE=V2`;
+  for(const flag of ['AUTO_DISPATCH=false','AUTONOMOUS_CODE=false','EXECUTION_SURFACE=UI']){
+    it('rejects '+flag+' even with owner scoped auto',()=>{
+      expect(parseCodingIssue(issue(native+'\n'+flag))).toBeNull();
+    });
+  }
+  it('retains explicitly authorized coding and ignores historical denials',()=>{
+    expect(parseCodingIssue(issue(SAFE+'\nWORK_ORDER_LIFECYCLE=V2\nEXECUTION_SURFACE=CODING\n## HISTORICAL\nAUTO_DISPATCH=false\nAUTONOMOUS_CODE=false\nEXECUTION_SURFACE=UI'))?.number).toBe(777);
+  });
+});
