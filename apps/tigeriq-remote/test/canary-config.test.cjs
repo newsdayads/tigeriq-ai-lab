@@ -67,7 +67,20 @@ const newlyFoundNegativeFixtures = [
   ['domain user allowlist widened', c => { c.domains[''].userAllowedIP = '0.0.0.0/0'; }],
   ['certificate changed', c => { c.settings.cert = 'attacker.invalid'; }],
   ['plugins Enabled alias introduced', c => { c.settings.plugins.Enabled = true; }],
-  ['unknown top-level field introduced', c => { c.unexpected = true; }]
+  ['unknown top-level field introduced', c => { c.unexpected = true; }],
+  ['Agent downloads enabled', c => { c.settings.agentDownloads.enabled = true; }],
+  ['automatic Agent update enabled', c => { c.settings.noAgentUpdate = 0; }],
+  ['server Agent download lock disabled', c => { c.settings.lockAgentDownload = false; }],
+  ['new-Agent admission widened', c => { c.settings.agentAllowedIPNewAgents = '0.0.0.0/0'; }],
+  ['MPS listener enabled', c => { c.settings.mpsPort = 4433; }],
+  ['relay listener enabled', c => { c.settings.relayPort = 4434; }],
+  ['swarm listener enabled', c => { c.settings.swarmPort = 4435; }],
+  ['WebRTC enabled', c => { c.settings.webRTC = true; }],
+  ['AMT manager enabled', c => { c.settings.amtManager = true; }],
+  ['AMT scanner enabled', c => { c.settings.amtScanner = true; }],
+  ['Mesh scanner enabled', c => { c.settings.meshScanner = true; }],
+  ['plugin enabled', c => { c.settings.plugins.enabled = true; }],
+  ['TLS offload enabled', c => { c.settings.tlsOffload = true; }]
 ];
 
 for (const [name, mutate] of newlyFoundNegativeFixtures) {
