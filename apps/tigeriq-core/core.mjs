@@ -41,6 +41,7 @@ import { detectIdleWithBacklog, routingFault } from './github-backlog-policy.mjs
 import { staleLeaseRecoveryPlan } from './job-recovery-policy.mjs';
 import { withCoreRcaPgLease } from './core-rca-pg-lease.mjs';
 import { withCoreManagerPgLock } from './manager-singleton-pg-lock.mjs';
+import { runNv09PolystrataEditCanary, NV09_POLYSTRATA_MODEL } from '../tigeriq-coding-lane/nv09-polystrata.mjs';
 import { withPc01LocalInferenceSlot,localInferenceBusy } from './pc01-local-inference-slot.mjs';
 import { MANAGER_STALL_CYCLE_LIMIT, managerAcceptancePausePlan, managerCycleGuard, managerIdleStepStopPlan, managerTerminalProgressPlan } from './manager-cycle-policy.mjs';
 import { evaluateCoreVNextShadowCycle } from './core-vnext-shadow.mjs';
@@ -1245,7 +1246,33 @@ function buildNv09CanaryPrompt(inputPrompt='',marker='NV09_CORE_CANARY_OK'){
     : 'Diagnostic context: basic NV09 response-path health check.\n';
   return `${context}CANARY OUTPUT CONTRACT: return exactly ${marker} and nothing else.`;
 }
+// Explicit bounded diagnostic through the existing NV09 authority and lease.
+// Do not register a PolyStrata result as success for the separate Ollama model.
+async function runLockedNv09PolystrataCanary(){
+  const r=nv09Resource,id='NV09-POLYSTRATA-CANARY-'+randomUUID();
+  const lease=await acquireSharedResourceLease(pool,{
+    employeeId:r.id,resourceId:r.resourceId,workId:id,role:'canary',lane:'core_canary',
+    ttlMs:5*60*1000,metadata:{provider:'polystrata',model:NV09_POLYSTRATA_MODEL}
+  });
+  if(!lease)return {ok:false,jobId:id,error:'NV09_RESOURCE_BUSY'};
+  const started=Date.now();
+  let receipt;
+  try{
+    receipt=await withPc01LocalInferenceSlot(pool,()=>runNv09PolystrataEditCanary({
+      apiKey:process.env.TIGERIQ_POLYSTRATA_API_KEY||''
+    }),{waitMs:3000});
+  }catch(error){
+    receipt={ok:false,model:NV09_POLYSTRATA_MODEL,error:String(error?.code||'POLYSTRATA_CANARY_FAILED').slice(0,100)};
+  }finally{
+    const released=await releaseSharedResourceLease(pool,{resourceId:lease.resource_id,leaseToken:lease.lease_token});
+    if(!released)receipt={ok:false,model:NV09_POLYSTRATA_MODEL,error:'NV09_CANARY_LEASE_RELEASE_UNVERIFIED'};
+  }
+  const result={...receipt,jobId:id,employeeId:r.id,contract:'polystrata_edit',elapsedMs:Date.now()-started};
+  await event(result.ok?'NV09_POLYSTRATA_CANARY_PASS':'NV09_POLYSTRATA_CANARY_FAIL',result);
+  return result;
+}
 async function runNv09Canary(inputPrompt='',requestedContract='marker',options={}){
+  if(String(requestedContract||'').toLowerCase()==='polystrata_edit')return runLockedNv09PolystrataCanary();
   const r=nv09Resource;
   // One Owner-authorized, durable, zero-cost PC01 diagnostic; never duplicate an objective.
   const once4595=options?.oneShot4595===true;
