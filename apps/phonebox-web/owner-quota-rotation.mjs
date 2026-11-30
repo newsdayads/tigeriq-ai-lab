@@ -15,9 +15,10 @@ export function applyOwnerQuotaRotation(source) {
     w = w.replace(a, () => b);
   }
   const labelLine = w.split('\n').filter(x => x.includes('label.textContent') && x.includes('quotaText(l.label)'));
-  const resetLine = w.split('\n').filter(x => x.includes('sub.textContent = l.resetsAt ?'));
+  const resetLine = w.split('\n').filter(x => (x.includes('sub.textContent = l.resetsAt ?') || x.includes('sub.textContent = fmtReset(l.resetsAt);')));
   if (labelLine.length !== 1 || resetLine.length !== 1) return null;
   w = w.replace(labelLine[0], () => "      if (rotate) label.textContent = (prov === 'codex' ? 'Codex' : 'Antigravity') + '\\n' + quotaText(l.label); else " + labelLine[0].trim());
-  w = w.replace(resetLine[0], () => "      if (rotate) sub.textContent = l.resetsAt ? 'Reset ' + fmtDur(Math.max(0, l.resetsAt - Date.now())) : ''; else " + resetLine[0].trim());
+  // Upstream 0.10.x formats the reset clock and countdown together; retain that formatter.
+  if (!resetLine[0].includes('fmtReset(l.resetsAt)')) w = w.replace(resetLine[0], () => "      if (rotate) sub.textContent = l.resetsAt ? 'Reset ' + fmtDur(Math.max(0, l.resetsAt - Date.now())) : ''; else " + resetLine[0].trim());
   return source.slice(0,start) + '/* TigerIQ owner rotation: 5000ms */\n' + w + source.slice(end);
 }

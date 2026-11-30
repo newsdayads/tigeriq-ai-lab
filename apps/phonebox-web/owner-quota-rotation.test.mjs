@@ -30,7 +30,7 @@ function run(source,provider,limits,page='home',limit='0') {
   const providers=[{id:provider,name:provider,limits}];
   vm.runInNewContext(source,{W,Date:{now:()=>now},quotaProviders:()=>providers,
     dialEl:()=>({set:(_,v)=>{rendered=v;},style:{setProperty(){}}}),h:()=>({}),
-    quotaText:x=>x,fmtDur:x=>String(x)});
+    quotaText:x=>x,fmtDur:x=>String(x),fmtReset:x=>x==null?'':`Clock ${x}` });
   const inst=W.quotaring.create({style:{setProperty(){}},classList:{add(){rotated=true;}},append(d,l,s){label=l;sub=s;}},{o:{provider,limit},page:{id:page}});
   return {at(ms,kind='tick'){now=100000+ms;inst.update(kind);return [rendered,label.textContent,sub.textContent];},rotated};
 }
@@ -49,4 +49,12 @@ test('non-home widgets stay fixed; changed upstream falls back safely',()=>{
   const w=run(applyOwnerQuotaRotation(fixture),'codex',[{label:'5-hour',percent:10},{label:'Weekly',percent:98}],'status','1');
   assert.equal(w.rotated,false); assert.equal(w.at(0,'quotas')[0],98); assert.equal(w.at(5000)[0],98); assert.equal(w.at(30000)[0],98);
   assert.equal(applyOwnerQuotaRotation(fixture.replace('const l = p?.limits?.[idx];','const l = null;')),null);
+});
+
+test('upstream 0.10.x reset clock formatter stays intact while quotas rotate',()=>{
+  const current=fixture.replace("sub.textContent = l.resetsAt ? 'resets in ' + fmtDur(l.resetsAt - Date.now()) : '';",'sub.textContent = fmtReset(l.resetsAt); // clock and countdown');
+  const patched=applyOwnerQuotaRotation(current); assert.ok(patched);
+  const w=run(patched,'antigravity',[{label:'5-hour (Gemini)',percent:10,resetsAt:200000},{label:'Weekly (Gemini)',percent:67,resetsAt:300000}]);
+  assert.deepEqual(w.at(0,'quotas'),[10,'Antigravity\n5-hour (Gemini)','Clock 200000']);
+  assert.deepEqual(w.at(5000),[67,'Antigravity\nWeekly (Gemini)','Clock 300000']);
 });
