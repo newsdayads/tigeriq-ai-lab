@@ -60,3 +60,16 @@ export async function invokeNv09PreferredLocal(prompt,{enabled=false,fetchImpl=f
   onEvidence({engine:'polystrata',model:NV09_POLYSTRATA_MODEL,latencyMs:Date.now()-started});
   return text;
 }
+
+// Fixed, non-mutating coding exercise; no caller-provided source or fallback.
+export async function runNv09PolystrataEditCanary({fetchImpl=fetch,freeBytes=freemem,apiKey=''}={}){
+  const prompt='Return only JSON for a compact edit of sample.js: replace exactly "return 2+3;" with "return 5;". Schema: {"edits":[{"path":"sample.js","old":"return 2+3;","new":"return 5;"}]}. No Markdown.';
+  let evidence=null;
+  const output=await invokeNv09PreferredLocal(prompt,{enabled:true,fetchImpl,freeBytes,apiKey,maxTokens:128,timeoutMs:90000,
+    fallback:async()=>{throw fail('POLYSTRATA_CANARY_FALLBACK_FORBIDDEN');},onEvidence:e=>{evidence=e;}});
+  let parsed;
+  try{parsed=JSON.parse(output.trim());}catch{throw fail('POLYSTRATA_CANARY_JSON_INVALID');}
+  const edits=parsed?.edits;
+  if(evidence?.engine!=='polystrata'||evidence.model!==NV09_POLYSTRATA_MODEL||!Array.isArray(edits)||edits.length!==1||edits[0]?.path!=='sample.js'||edits[0]?.old!=='return 2+3;'||edits[0]?.new!=='return 5;')throw fail('POLYSTRATA_CANARY_EDIT_MISMATCH');
+  return {ok:true,engine:evidence.engine,model:evidence.model,latencyMs:evidence.latencyMs,structuredEdit:true,unloaded:true};
+}
