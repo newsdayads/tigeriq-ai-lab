@@ -18,7 +18,15 @@
     "lockAgentDownload": true,
     "agentAllowedIP": "127.0.0.1",
     "agentAllowedIPNewAgents": "127.0.0.1",
-    "amtManager": false
+    "amtManager": false,
+    "ignoreAgentHashCheck": false,
+    "no2FactorAuth": false,
+    "tlsOffload": false,
+    "amtScanner": false,
+    "meshScanner": false,
+    "plugins": {
+      "enabled": false
+    }
   },
   "domains": {
     "": {
@@ -31,6 +39,13 @@
       "passwordRequirements": {
         "force2factor": true,
         "loginTokens": false
+      },
+      "mstsc": false,
+      "ssh": false,
+      "deviceMeshRouterLinks": {
+        "rdp": false,
+        "ssh": false,
+        "scp": false
       }
     }
   }
