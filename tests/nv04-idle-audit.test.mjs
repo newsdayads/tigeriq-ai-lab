@@ -78,3 +78,15 @@ test('missing source proof must fail closed',async()=>{
   await assert.rejects(()=>nv04IdleSourcePacket({fetchImpl:async url=>response(url.endsWith('/commits/main')?{sha}:{encoding:'unknown',content:''})}),/NV04_IDLE_SOURCE_CONTENT_UNVERIFIED/);
   await assert.rejects(()=>nv04IdleSourcePacket({fetchImpl:fixtureFetch(),paths:['.env']}),/NV04_IDLE_SOURCE_ALLOWLIST_EMPTY/);
 });
+
+
+test('NV04 response contract explicitly includes the exact current slot and marker',async()=>{
+  const packet=await nv04IdleSourcePacket({fetchImpl:fixtureFetch(),slot:'20261015T06'});
+  const prompt=buildNv04IdleAuditPrompt(packet);
+  const marker='NV04_IDLE_AUDIT_RESULT_V1\nSOURCE_SHA='+packet.sha+'\nAUDIT_SLOT='+packet.slot+'\nFINDINGS_JSON=';
+  assert.ok(prompt.includes(marker));
+  const envelope=marker+'[]';
+  assert.equal(parseNv04IdleAuditResult(envelope,packet).accepted,true);
+  assert.equal(parseNv04IdleAuditResult(envelope.replace('AUDIT_SLOT='+packet.slot,'AUDIT_SLOT=20261015T00'),packet).reason,'AUDIT_SLOT_MISMATCH');
+  assert.equal(parseNv04IdleAuditResult(envelope.replace('AUDIT_SLOT='+packet.slot+'\n',''),packet).reason,'AUDIT_SLOT_MISMATCH');
+});
