@@ -110,7 +110,7 @@ describe('#2806 functional routing readiness',()=>{
     expect(core).toContain('functionalReprobeCandidates(rows');
     expect(core).toContain('selfAuditFunctionalEvidence=await routingFunctionalEvidence');
     expect(core).toContain('requireFunctionalEvidence:true');
-    expect(core).toContain('routingFunctionalEvidence(client,[r.resource_id])');
+    expect(core).toContain('routingFunctionalEvidence(client,[row.resource_id])');
     expect(core).toContain('functionalRoutingReadiness(freshResource,{requireEvidence:true})');
   });
 });
