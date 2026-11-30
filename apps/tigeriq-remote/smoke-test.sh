@@ -37,12 +37,12 @@ node - "$data" "$port" <<'NODE'
 const fs=require('fs'), WebSocket=require('ws'), assert=require('node:assert/strict');
 const [data,port]=process.argv.slice(2);
 const ws=new WebSocket('wss://127.0.0.1:'+port+'/control.ashx',{ca:fs.readFileSync(data+'/root-cert-public.crt'),servername:'localhost.localdomain',headers:{Host:'localhost.localdomain:'+port},origin:'https://localhost.localdomain:'+port,handshakeTimeout:5000});
-const timer=setTimeout(()=>{console.error('UNAUTH_RESULT_UNKNOWN');ws.terminate();process.exitCode=1},6000);
-let done=false, rejected=false;
+let done=false;
+const timer=setTimeout(()=>finish(false,'UNAUTH_RESULT_UNKNOWN'),6000);
 function finish(ok, msg) {if(done)return;done=true;clearTimeout(timer);console.log(msg);if(!ok)process.exitCode=1;ws.terminate()}
-ws.on('unexpected-response',(_,r)=>{r.resume();finish([401,403,404,302].includes(r.statusCode),'UNAUTH_HTTP_'+r.statusCode)});
-ws.on('message',data=>{try {const m=JSON.parse(data.toString());if(m.action==='close'&&m.cause==='noauth'&&m.msg==='noauth'){rejected=true;return}}catch{}finish(false,'UNEXPECTED_UNAUTH_MESSAGE')});
-ws.on('close',()=>finish(rejected,rejected?'UNAUTH_NOAUTH_CONFIRMED':'UNAUTH_CLOSED_WITHOUT_EXPECTED_REJECTION'));
+ws.on('unexpected-response',(_,r)=>{r.resume();finish(false,'UNEXPECTED_HTTP_'+r.statusCode)});
+ws.on('message',data=>{try {const m=JSON.parse(data.toString());if(m.action==='close'&&m.cause==='noauth'&&m.msg==='noauth'){finish(true,'UNAUTH_NOAUTH_CONFIRMED_CLIENT_TERMINATED');return}}catch{}finish(false,'UNEXPECTED_UNAUTH_MESSAGE')});
+ws.on('close',()=>finish(false,'UNAUTH_CLOSED_WITHOUT_EXPECTED_REJECTION'));
 ws.on('error',e=>finish(false,'UNAUTH_TRANSPORT_ERROR_'+e.code));
 NODE
 cleanup
