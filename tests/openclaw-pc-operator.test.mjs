@@ -1211,7 +1211,7 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
     });
     expect(result).toMatchObject({
       status: 'COMPLETE', complete: true, executionIdentity: 'PC01\\wdragons12x',
-      ekuOid: '1.3.6.1.5.5.7.3.3',
+      ekuOid: '1.3.6.1.5.5.7.3.3', trustAssessment: 'NOT_PERFORMED',
       stores: [{ certificateCount: 1, currentlyValidCount: 1, certificates: [{ thumbprint: 'A'.repeat(40), hasPrivateKey: true }] }],
     });
     expect(Object.keys(result.stores[0].certificates[0]).sort()).toEqual([
@@ -1229,6 +1229,17 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
     expect(evaluateAuthenticodeSignerInventory({
       exitCode: 0, stdout: JSON.stringify(value),
     })).toMatchObject({ status: 'PARTIAL', complete: false, stores: [{ accessible: true }, { accessible: false }] });
+  });
+
+  it('marks bounded inventories PARTIAL instead of silently claiming completeness', () => {
+    const value = payload();
+    const many = Array.from({ length: 20 }, (_, index) => ({ ...cert, thumbprint: String(index).padStart(40, '0') }));
+    value.stores[0] = {
+      path: 'Cert:\\CurrentUser\\My', accessible: true,
+      certificateCount: 21, currentlyValidCount: 21, truncated: true, certificates: many,
+    };
+    expect(evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(value) }))
+      .toMatchObject({ status: 'PARTIAL', complete: false, stores: [{ certificateCount: 21, truncated: true }] });
   });
 
   it('fails closed for wrong store order, malformed certificates, extra secret fields and invalid JSON', () => {
