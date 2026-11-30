@@ -21,3 +21,7 @@ const cases=[
  ['shell',{action:'shell'},{},false],['clipboard',{action:'clipboard'},{},false],['text unverified',{action:'text'},{},false]
 ];
 for (const [name,r,c,want] of cases) test(name,()=>assert.equal(preflight({...req,...r},{...ctx,...c},now).ok,want));
+
+test('negative swipe end x rejected before native dispatch',()=>assert.equal(preflight({...req,action:'swipe',start:{x:1,y:2},end:{x:-1,y:9},durationMs:180},ctx,now).reason,'INVALID_GESTURE'));
+test('negative swipe end y rejected before native dispatch',()=>assert.equal(preflight({...req,action:'swipe',start:{x:1,y:2},end:{x:9,y:-1},durationMs:180},ctx,now).reason,'INVALID_GESTURE'));
+test('negative swipe start rejected before native dispatch',()=>assert.equal(preflight({...req,action:'swipe',start:{x:-1,y:2},end:{x:9,y:9},durationMs:180},ctx,now).reason,'INVALID_GESTURE'));
