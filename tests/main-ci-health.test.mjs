@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {assessMainCiGate,REQUIRED_MAIN_CI_WORKFLOWS} from '../apps/tigeriq-core/main-ci-health.mjs';
+import {assessMainCiGate,REQUIRED_MAIN_CI_WORKFLOWS,observeRetiredActionsMainCi} from '../apps/tigeriq-core/main-ci-health.mjs';
 import {evaluateSelfAudit} from '../apps/tigeriq-core/self-audit.mjs';
 import {classifyAutonomousRca,buildImprovementWorkOrder} from '../apps/tigeriq-core/autonomous-rca.mjs';
 import {readFileSync} from 'node:fs';
@@ -57,5 +57,21 @@ describe('GH-5144 main CI -> existing self-audit -> RCA coding lane',()=>{
   expect(core).toContain('snapshot.mainCi=await probeMainCiGate()');
   expect(core).toContain("await materializeAutonomousRca({store})");
   expect(core).toContain('runPendingContinuousVerify()');
+ });
+});
+
+
+describe('Owner retired Actions: main CI observation is not a release gate',()=>{
+ it('does not manufacture PASS or stalled work without an authenticated local receipt',()=>{
+  const ci=observeRetiredActionsMainCi({mainSha:sha});
+  expect(ci).toMatchObject({state:'UNKNOWN',mainSha:sha,reason:'MAIN_LOCAL_CI_RECEIPT_REQUIRED',affected:[]});
+  expect(evaluateSelfAudit({mainCi:ci}).anomalies.find(a=>a.contractId==='MAIN_CI_GATE_HEALTH')).toBeUndefined();
+  expect(observeRetiredActionsMainCi({mainSha:'bad'}).reason).toBe('MAIN_SHA_UNVERIFIED');
+ });
+ it('Core observer does not request retired workflow runs',()=>{
+  const core=readFileSync(new URL('../apps/tigeriq-core/core.mjs',import.meta.url),'utf8');
+  const probe=core.split('async function probeMainCiGate(){')[1].split('export async function runSelfAuditScan')[0];
+  expect(probe).toContain('observeRetiredActionsMainCi({mainSha:sha})');
+  expect(probe).not.toContain('/actions/runs');
  });
 });
