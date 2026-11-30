@@ -33,6 +33,12 @@ test('fails closed on unsigned agents and forbids trust-store or AV bypasses', (
   assert.match(spec, /agentDownloads\.enabled:false/);
 });
 
+test('distinguishes Android APK signers from Windows Authenticode signing', () => {
+  assert.match(spec, /Android APK\/JKS signing/);
+  assert.match(spec, /not Windows PE Authenticode signers/);
+  assert.match(spec, /no `signtool` workflow/);
+});
+
 test('records first-account administrator and MFA recovery hazards', () => {
   assert.match(spec, /first user account created becomes server administrator/);
   assert.match(spec, /password recovery disables 2FA/);
