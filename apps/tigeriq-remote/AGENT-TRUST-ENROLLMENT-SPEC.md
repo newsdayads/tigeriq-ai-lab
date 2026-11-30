@@ -59,6 +59,12 @@ The following are explicitly not approved workarounds:
 
 An existing Owner-approved signing identity and protected signing path may be evaluated only after Owner supplies/authorizes that exact path. The upstream external-signing feature is a technical integration option, not current authorization.
 
+### Existing repository signer audit
+
+The existing repository signer scripts and documents under `scripts/pc-worker/sign-*`, `docs/work-orders/WO-037-ANDROID-WORKER-STABLE-SIGNING.md`, and UltraCar V1/V2 local signer documentation describe **Android APK/JKS signing** with a Windows user-scoped DPAPI path. They are not Windows PE Authenticode signers and are not interchangeable. Do not reuse, repurpose or expose those Android signing keys for MeshAgent.
+
+The archived Phone Farm supply-chain audit records the TigerIQ-authored Windows package as unsigned; the signed Node.js/OpenJS and WebView2/Microsoft dependencies do not establish a TigerIQ Windows publisher identity. The current GitHub source audit found no `signtool` workflow or approved PE Authenticode signing path. This repository finding does not prove whether a certificate exists on PC01; that requires an authenticated, authorized PC01 inspection. Until then, the signer gate remains blocked.
+
 ## 3. MeshCentral identity and data protection
 
 The upstream architecture distinguishes server identity from agent identity:
