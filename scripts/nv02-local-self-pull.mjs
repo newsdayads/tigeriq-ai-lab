@@ -236,8 +236,18 @@ function terminal(issue, comments) {
   if (/STATE=BLOCKED/i.test(text)) return 'BLOCKED';
   return null;
 }
-function hasTerminalEvidence(issue) {
-  return nv02HasTerminalEvidence(issue, issueComments(issue.number));
+function scanNv02Eligibility(summaries, candidates, options, phase) {
+  const terminalIssueNumbers = new Set(candidates.filter(issue =>
+    nv02HasTerminalEvidence(issue, issueComments(issue.number))).map(issue => Number(issue.number)));
+  const records = [];
+  const selected = selectNv02WorkOrder([
+    ...summaries.filter(summary => nv02PrioritySummary(summary) === 'P0'),
+    ...candidates,
+  ], { ...options, terminalIssueNumbers, onEligibility: record => records.push(record) });
+  console.log(JSON.stringify({ event: 'NV02_ELIGIBILITY_SCAN', phase, scanned: records.length,
+    eligible: records.filter(record => record.eligible).length, selected: selected?.issue.number ?? null,
+    decisions: records }));
+  return selected;
 }
 
 async function setIdle() {
@@ -247,7 +257,8 @@ async function setIdle() {
 }
 
 console.log(JSON.stringify({ event: 'NV02_COMMAND_02', mode: 'SELF_PULL', policy: NV02_LOCAL_GITHUB_SELF_PULL }));
-const candidateIssues = summaries()
+const candidateSummaries = summaries();
+const candidateIssues = candidateSummaries
   .filter((summary) => nv02PrioritySummary(summary) !== 'P0')
   .map((summary) => details(summary));
 const candidateDependencies = new Map();
@@ -259,12 +270,11 @@ const candidateTakeovers = new Map(candidateIssues.map((candidate) => [
   Number(candidate.number),
   nv02TakeoverStatus(candidate, issueComments(candidate.number)),
 ]));
-const selected = selectNv02WorkOrder(candidateIssues
-  .filter((issue) => !hasTerminalEvidence(issue)), {
+const selected = scanNv02Eligibility(candidateSummaries, candidateIssues, {
     dependencies: candidateDependencies,
     heldScopes: candidateHeldScopes,
     takeoverStatuses: candidateTakeovers,
-  });
+  }, 'INITIAL');
 if (!selected) { await setIdle(); console.log(JSON.stringify({ event: 'NV02_READY_NO_ELIGIBLE_WORK', ...noEligibleNv02Work(), idle: 'DURABLE' })); process.exit(0); }
 const issue = selected.issue;
 const takeover = selected.result.takeover;
@@ -359,8 +369,9 @@ try {
 }
 
 console.log(JSON.stringify({ event: 'TIGERIQ_NV02_LEASE_RELEASED', issue: issue.number, resourceScope: lease.resourceScope, leaseId: lease.leaseId, state: result }));
-const nextIssues = summaries()
-  .filter((summary) => nv02PrioritySummary(summary) !== 'P0' && Number(summary.number) !== Number(issue.number))
+const nextSummaries = summaries().filter(summary => Number(summary.number) !== Number(issue.number));
+const nextIssues = nextSummaries
+  .filter((summary) => nv02PrioritySummary(summary) !== 'P0')
   .map((summary) => details(summary));
 const nextDependencies = new Map();
 for (const candidate of nextIssues) for (const [id, ready] of dependencyMap(candidate)) nextDependencies.set(id, ready);
@@ -371,11 +382,11 @@ const nextTakeovers = new Map(nextIssues.map((candidate) => [
   Number(candidate.number),
   nv02TakeoverStatus(candidate, issueComments(candidate.number)),
 ]));
-const next = selectNv02WorkOrder(nextIssues.filter((candidate) => !hasTerminalEvidence(candidate)), {
+const next = scanNv02Eligibility(nextSummaries, nextIssues, {
   dependencies: nextDependencies,
   heldScopes: nextHeldScopes,
   takeoverStatuses: nextTakeovers,
-});
+}, 'NEXT');
 console.log(JSON.stringify(next
   ? { event: 'NV02_NEXT_WORK_ORDER_READY', issue: next.issue.number, priority: next.result.priority, resourceScope: next.result.resourceScope }
   : { event: 'NV02_READY_NO_ELIGIBLE_WORK', ...noEligibleNv02Work(), idle: 'DURABLE' }));
