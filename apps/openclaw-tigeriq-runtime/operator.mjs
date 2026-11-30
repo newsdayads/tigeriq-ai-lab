@@ -206,7 +206,7 @@ const AUTHENTICODE_INVENTORY_SCRIPT = [
   "      $ekuOids = @($_.EnhancedKeyUsageList | ForEach-Object { [string]$_.ObjectId.Value })",
   "      $ekuOids -contains '1.3.6.1.5.5.7.3.3'",
   "    })",
-  "    $metadata = @($signers | Select-Object -First 100 | ForEach-Object {",
+  "    $metadata = @($signers | Select-Object -First 20 | ForEach-Object {",
   "      [pscustomobject]@{",
   "        thumbprint = [string]$_.Thumbprint",
   "        subject = [string]$_.Subject",
@@ -222,7 +222,7 @@ const AUTHENTICODE_INVENTORY_SCRIPT = [
   "      accessible = $true",
   "      certificateCount = $signers.Count",
   "      currentlyValidCount = @($signers | Where-Object { $_.NotBefore.ToUniversalTime() -le $now -and $_.NotAfter.ToUniversalTime() -ge $now }).Count",
-  "      truncated = ($signers.Count -gt 100)",
+  "      truncated = ($signers.Count -gt 20)",
   "      certificates = $metadata",
   "    }",
   "  } catch {",
@@ -282,9 +282,9 @@ export function evaluateAuthenticodeSignerInventory({ exitCode, timedOut = false
       || !Number.isSafeInteger(store.currentlyValidCount) || store.currentlyValidCount < 0
       || store.currentlyValidCount > store.certificateCount
       || typeof store.truncated !== 'boolean'
-      || !Array.isArray(store.certificates) || store.certificates.length > 100
+      || !Array.isArray(store.certificates) || store.certificates.length > 20
       || (!store.truncated && store.certificates.length !== store.certificateCount)
-      || (store.truncated && store.certificates.length !== 100)
+      || (store.truncated && store.certificates.length !== 20)
       || (!store.accessible && (store.certificateCount !== 0 || store.currentlyValidCount !== 0 || store.certificates.length !== 0 || store.truncated))) {
       throw new Error('AUTHENTICODE_INVENTORY_STORE_INVALID');
     }
