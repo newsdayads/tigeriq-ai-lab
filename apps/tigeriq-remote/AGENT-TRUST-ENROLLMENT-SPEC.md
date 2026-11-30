@@ -23,6 +23,29 @@
 
 The current TigerIQ lockfile also carries explicit dependency overrides. Those are TigerIQ-pinned values, not the upstream package's exact dependency set; do not silently remove or refresh them. Any dependency change requires a separate exact-lock audit and local regression run.
 
+## 1.1 Upstream security and platform audit — 2026-11-30
+
+The upstream release history makes the version floor security-relevant, not merely a compatibility choice:
+
+- The MeshCentral 1.3.1 release notes explicitly label that release an urgent security update and warn of active exploitation targeting MeshCentral servers and remote clients. Do not use a pre-1.3.1 server baseline.
+- MeshCentral 1.3.2 was published on 2026-11-25. Its release notes include hardening for 2FA, SAML/OIDC, device rights, file-download sharing, delegated permissions and domain boundaries. This supports keeping 1.3.2 pinned; it does not prove that every deployment-specific risk is eliminated.
+- The same 1.3.2 release upgrades `compression` to 1.8.2 for CVE-2026-87776. That advisory describes unauthenticated remote denial of service through leaked zlib streams when clients abort compressed responses; versions before 1.8.2 are affected. The current TigerIQ `package-lock.json` pins `node_modules/compression` to **1.8.2**. Keep that exact lockfile evidence and add a regression assertion; do not downgrade below 1.8.2.
+- The 1.3.2 release history raises the Node engine floor to 22.21.1. The canary's exact Node v24.20.0 satisfies that requirement. The runtime version must still be verified on PC01 before a native run.
+- Upstream Windows installation guidance covers Windows 10, but its installer automatically configures Windows Defender Firewall and default inbound ports (TCP 80/443/4433 and UDP 16990). TigerIQ must not use that installer or inherit its firewall behavior for this loopback-only canary. PC01 Windows 10 compatibility is a documented platform match, not proof of installation or runtime acceptance.
+- The upstream published security-advisory page includes a high-severity cross-site WebSocket hijacking advisory (GHSA-cp68-qrhr-g9h8). The pinned release and current config are not a substitute for checking current upstream advisories before any network exposure.
+
+**Browser/proxy boundary:** the upstream sources reviewed here do not establish iPhone Safari input/reconnect acceptance or TigerIQ's reverse-proxy/WebSocket behavior. Those remain real-client tests; do not infer support from a generic browser UI or claim Safari PASS.
+
+### Upstream evidence
+
+- [MeshCentral 1.3.2 release history](https://github.com/Ylianst/MeshCentral/releases) — 1.3.2 security hardening, Node 22.21.1 floor, and compression 1.8.2 update.
+- [MeshCentral 1.3.1 release history](https://github.com/Ylianst/MeshCentral/releases) — urgent active-exploitation warning.
+- [CVE-2026-87776 advisory](https://github.com/advisories/GHSA-vc2v-76pw-4v95) — affected compression versions and patched 1.8.2.
+- [MeshCentral Windows installation guide](https://docs.meshcentral.com/install/windows/) — supported Windows versions and installer firewall behavior.
+- [MeshCentral published security advisories](https://github.com/Ylianst/MeshCentral/security/advisories?state=published) — CSWSH advisory.
+
+This audit remains **static research only**. It does not complete dependency vulnerability scanning on PC01, prove browser compatibility, authorize Windows installation, or clear the Agent signer / enrollment / native-canary gates.
+
 ## 2. Agent artifact integrity is not publisher trust
 
 The MeshCentral 1.3.2 upstream manifest pins the Windows x64 legacy agent as:
