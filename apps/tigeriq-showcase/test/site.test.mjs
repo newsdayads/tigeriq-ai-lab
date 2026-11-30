@@ -12,8 +12,13 @@ const server = readFileSync(resolve(root, "server.mjs"), "utf8");
 const config = JSON.parse(readFileSync(resolve(root, "vercel.json"), "utf8"));
 
 test("TIG, TigerIQ, UltraCarHCM, seven service profiles", () => {
-  assert.ok(html.includes('class="brand-lockup" src="/approved-tig-logo.svg?v=tig-approved-20261106"'));
+  const approvedLogo = 'class="brand-lockup" src="/approved-tig-logo.svg?v=tig-approved-20261106"';
+  assert.equal((html.match(/class="brand-lockup" src="\/approved-tig-logo\.svg\?v=tig-approved-20261106"/g) || []).length, 2,
+    "header and footer must both use the approved original TigerIQ logo");
+  assert.ok(html.includes(approvedLogo));
   assert.match(html, /aria-label="TigerIQ, trở về trang chủ"/);
+  assert.match(html, /aria-label="TigerIQ, về đầu trang"/);
+  assert.doesNotMatch(html, /class="brand-mark"|class="brand-wordmark"/);
   assert.match(html, /UltraCarHCM/);
   assert.match(html, /0392960003/);
   assert.equal((html.match(/class="service-card reveal"/g) || []).length, 7);
