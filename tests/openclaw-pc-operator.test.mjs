@@ -1274,6 +1274,14 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
     }
   });
 
+  it('rejects a reversed certificate validity interval even when reported currently valid', () => {
+    const value = payload();
+    const certificate = value.stores[0].certificates[0];
+    [certificate.notBefore, certificate.notAfter] = [certificate.notAfter, certificate.notBefore];
+    expect(() => evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(value) }))
+      .toThrow('AUTHENTICODE_INVENTORY_CERTIFICATE_INVALID');
+  });
+
   it('fails closed for wrong store order, malformed certificates, extra secret fields and invalid JSON', () => {
     const wrongStore = payload();
     wrongStore.stores.reverse();

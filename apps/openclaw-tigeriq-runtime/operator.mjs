@@ -301,6 +301,7 @@ export function evaluateAuthenticodeSignerInventory({ exitCode, timedOut = false
         || typeof certificate.issuer !== 'string' || certificate.issuer.length > 512
         || typeof certificate.notBefore !== 'string' || !Number.isFinite(Date.parse(certificate.notBefore))
         || typeof certificate.notAfter !== 'string' || !Number.isFinite(Date.parse(certificate.notAfter))
+        || Date.parse(certificate.notAfter) < Date.parse(certificate.notBefore)
         || typeof certificate.currentlyValid !== 'boolean'
         || typeof certificate.hasPrivateKey !== 'boolean') {
         throw new Error('AUTHENTICODE_INVENTORY_CERTIFICATE_INVALID');
