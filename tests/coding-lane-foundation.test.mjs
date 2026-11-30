@@ -1567,3 +1567,18 @@ test('snapshot fails closed if the canonical dispatch read is unavailable',async
   }};
   await assert.rejects(()=>codingSnapshotObjectives(db),/canonical query failed/);
 });
+
+
+test('scoped manager context filters before the tree cap and preserves exact path boundaries',async()=>{
+ const {managerScopedRepoPaths}=await import('../apps/tigeriq-coding-lane/coding-lane.mjs');
+ const unrelated=Array.from({length:3100},(_,i)=>'projects/other/file'+i+'.md');
+ const scoped=['projects/tigeriq-auto-business/project.yaml','projects/tigeriq-auto-business/README.md','projects/portfolio.yaml'];
+ const tree=[...unrelated,'projects/tigeriq-auto-business-other/README.md','projects/portfolio.yaml.bak',...scoped];
+ assert.deepStrictEqual(managerScopedRepoPaths(tree,['projects/tigeriq-auto-business/','projects/portfolio.yaml']),scoped);
+ assert.strictEqual(managerScopedRepoPaths(tree,[]).length,3000);
+ assert.deepStrictEqual(managerScopedRepoPaths(tree,['projects/portfolio.yaml']),['projects/portfolio.yaml']);
+ assert.throws(()=>managerScopedRepoPaths(tree,['../secrets/']),/CODING_CANONICAL_SCOPE_INVALID/);
+ const src=readFileSync(new URL('../apps/tigeriq-coding-lane/coding-lane.mjs',import.meta.url),'utf8');
+ assert.ok(src.includes('repoTree(targetRepository,canonical)'));
+ assert.ok(src.includes('validateManagerJobPaths(d,canonical,mutationAuth)'));
+});

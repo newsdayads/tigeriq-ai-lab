@@ -1176,7 +1176,14 @@ async function reconcileExistingPrBranch(pr,expectedHeadSha,repository=SOURCE_RE
   }
   const e=new Error('EXISTING_PR_RECONCILE_TIMEOUT');e.code='EXISTING_PR_RECONCILE_TIMEOUT';throw e;
 }
-async function repoTree(repository=SOURCE_REPOSITORY){const sha=await mainSha(repository);const t=await ghRepo(repository,`/git/trees/${sha}?recursive=1`);return (t.tree||[]).filter(x=>x.type==='blob').map(x=>x.path).filter(safeRepoPath).slice(0,3000)}
+// Reduce the local manager's context without dropping its objective or safety contract.
+// Filter BEFORE the global tree cap, using exactly the existing canonical path semantics.
+export function managerScopedRepoPaths(paths=[],canonicalPaths=[]){
+  const rules=(canonicalPaths||[]).map(x=>String(x||'').trim()).filter(Boolean);
+  validateSourceScope([],rules);
+  return [...new Set((paths||[]).filter(safeRepoPath))].filter(path=>!rules.length||rules.some(rule=>rule.endsWith('/')?path.startsWith(rule.replace(/\/+$/,'')+'/'):path===rule)).slice(0,3000);
+}
+async function repoTree(repository=SOURCE_REPOSITORY,canonicalPaths=[]){const sha=await mainSha(repository);const t=await ghRepo(repository,`/git/trees/${sha}?recursive=1`);if(t?.truncated===true&&canonicalPaths.length)throw new Error('CODING_MANAGER_SCOPED_TREE_INCOMPLETE');return managerScopedRepoPaths((t.tree||[]).filter(x=>x.type==='blob').map(x=>x.path),canonicalPaths)}
 async function readRepoFile(path,ref='main',repository=SOURCE_REPOSITORY){const cleanPath=String(path||'').trim().replace(/\/+$/,'');if(!cleanPath)return {path,sha:null,content:''};try{const x=await ghRepo(repository,'/contents/' + cleanPath.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(ref));if(Array.isArray(x))return {path,sha:null,content:''};return {path,sha:x.sha,content:Buffer.from(x.content||'','base64').toString('utf8')};}catch(e){if(e.status===404||e.status===422)return {path,sha:null,content:''};throw e}}
 async function createBranch(name,sha,repository=SOURCE_REPOSITORY){
   try{return await ghRepo(repository,'/git/refs',{method:'POST',body:JSON.stringify({ref:`refs/heads/${name}`,sha})})}
@@ -1377,7 +1384,7 @@ async function managerTick(){
   }
   const liveGithubContextBlock=formatAuthoritativeGithubContext(liveGithubContext);
   const targetRepository=resolveCodingRepository(targetRepositoryFromObjective(o.objective));
-  const tree=await repoTree(targetRepository);
+  const tree=await repoTree(targetRepository,canonical);
   const canary=codingP0CanaryApplies(o.objective);
   const sourceHeadSha=canary?await mainSha(targetRepository):null;
   const scopeText=canonical.length?`\nCANONICAL ALLOWED PATHS (MUST NOT EXPAND):\n${canonical.join('\n')}\n`:'';
