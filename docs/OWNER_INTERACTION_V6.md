@@ -5,6 +5,13 @@ BCCT_LAYOUT_LOCK=docs/OWNER_BCCT_FINAL_V5.md (giữ nguyên)
 SOURCE_CONTRACT=apps/shared/owner-interaction-v6.mjs
 NO_SECOND_CONTROL_PLANE=true | NO_NEW_QUEUE=true
 
+## OWNER 30/11/2026 — KHÓA ĐỊNH DANH PHONEBOX / PHONE FARM
+OWNER_DIRECT=true | NAMING_LOCK=PHONEBOX_DASHBOARD_VS_PHONE_FARM | SCOPE=ALL_TIGERIQ_OWNER_FACING_ROUTING
+- **PhoneBox** = ứng dụng Dashboard giám sát PC01, CPU/GPU/RAM/mạng, Codex, Antigravity và GitHub; lệnh `PhoneBox` hoặc `App PhoneBox` phải định tuyến tới đúng dự án ứng dụng này, không lấy số liệu dàn điện thoại làm câu trả lời thay thế.
+- **Phone Farm** = hệ thống quản lý và điều khiển dàn điện thoại vật lý; các tên cũ Box Phone Farm, BoxPhone Remote và S7 Box thuộc ngữ cảnh Phone Farm (S7 Box là nhóm thiết bị). Khi báo cáo cho Owner dùng tên Phone Farm để phân biệt; không suy diễn rằng dự án đã hủy được khôi phục.
+- Trước khi truy vấn trạng thái, đối chiếu định danh dự án với mã nguồn, hồ sơ công việc và dịch vụ tương ứng. Không trộn bằng chứng hai phạm vi; nếu thiếu nguồn đúng dự án, báo chưa xác minh thay vì chuyển sang dự án kia.
+- Quy ước này chỉ khóa tên gọi và định tuyến, không đổi tên miền, đường dẫn, mã tài nguyên, cấu hình, quyền hay trạng thái dự án; không tự sửa tên kỹ thuật lịch sử. Áp dụng trong phiên đã nạp nguồn; không tuyên bố các phiên khác tự cập nhật.
+
 ## MỤC TIÊU
 Mọi phản hồi Owner-facing và bề mặt TigerIQ sở hữu trình bày ngắn, trực quan, nhấn mạnh KẾT QUẢ → BLOCKER → NEXT. Trả lời 1–3 dòng nếu đơn giản; không ép thẻ cho chào hỏi hoặc câu thông thường. Khi có công việc/hành động: một thẻ gọn, bằng chứng rõ, tối đa 1–3 nút mặc định; chỉ mở chi tiết khi chạm. Đọc tốt trên iPhone, tránh tràn ngang.
 
