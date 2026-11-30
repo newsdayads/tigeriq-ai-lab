@@ -22,11 +22,12 @@ function parseSsePayload(text) {
 
 describe('TigerIQ PC Operator MCP Server', () => {
   it('exposes exactly the 22 comprehensive tools', () => {
-    expect(PC_OPERATOR_MCP_TOOLS.length).toBe(23);
+    expect(PC_OPERATOR_MCP_TOOLS.length).toBe(24);
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_preflight');
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_health');
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_broker_install');
     expect(PC_OPERATOR_MCP_TOOLS).toContain('file_read');
+    expect(PC_OPERATOR_MCP_TOOLS).toContain('authenticode_signer_inventory');
     expect(PC_OPERATOR_MCP_TOOLS).toContain('file_write');
     expect(PC_OPERATOR_MCP_TOOLS).toContain('file_list');
     expect(PC_OPERATOR_MCP_TOOLS).toContain('file_stat');
@@ -68,7 +69,7 @@ describe('TigerIQ PC Operator MCP Server', () => {
       const json = await res.json();
       expect(json.ok).toBe(true);
       expect(json.version).toBe('2.0.0');
-      expect(json.toolsCount).toBe(23);
+      expect(json.toolsCount).toBe(24);
       expect(json.tools).toEqual(PC_OPERATOR_MCP_TOOLS);
     } finally {
       server.close();
@@ -125,6 +126,7 @@ describe('TigerIQ PC Operator MCP Server', () => {
       expect(listText).not.toContain('paperclip_lab_health');
       expect(listText).not.toContain('paperclip_lab_broker_install');
       expect(listText).toContain('file_read');
+      expect(listText).toContain('authenticode_signer_inventory');
       expect(listText).toContain('shell_exec');
       expect(listText).toContain('ui_screenshot');
 
@@ -179,6 +181,7 @@ describe('TigerIQ PC Operator MCP Server', () => {
         { name: 'file_write', arguments: { path: 'D:\\TigerIQ\\State\\write.txt', content: 'NEVER_WRITTEN' } },
         { name: 'writer_create_odt', arguments: { request: { id: 'no-auth', title: 'No auth', paragraphs: ['must not execute'] } } },
         { name: 'shell_exec', arguments: { command: 'echo MUST_NOT_EXECUTE' } },
+        { name: 'authenticode_signer_inventory', arguments: {} },
         { name: 'ui_action', arguments: { action: 'pad_health' } },
       ];
       for (const { name, arguments: toolArgs } of blockedCalls) {
@@ -315,6 +318,33 @@ describe('TigerIQ PC Operator MCP Server', () => {
       { ...request, paragraphs: ['\uD800'] },
       { ...request, paragraphs: ['\u0000'] },
     ]) expect(() => validateCliAnythingWriterRequest(bad)).toThrow();
+  });
+
+  it('runs signer inventory only for an authenticated caller and without a mutation lease', async () => {
+    const secret = 's'.repeat(32);
+    const executePcActionImpl = vi.fn().mockResolvedValue({
+      ok: true, action: 'authenticode_signer_inventory',
+      data: { status: 'COMPLETE', complete: true, stores: [] },
+    });
+    const handler = createPcOperatorMcpHandler({ existingSecret: secret, executePcActionImpl });
+    const server = createServer(async (req, res) => {
+      const url = new URL(req.url, 'http://localhost');
+      if (!(await handler(req, res, url))) res.writeHead(404).end();
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const response = await fetch('http://127.0.0.1:' + server.address().port + '/mcp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + secret },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 101, method: 'tools/call',
+          params: { name: 'authenticode_signer_inventory', arguments: {} } }),
+      });
+      expect(response.status).toBe(200);
+      const outcome = parseSsePayload(await response.text());
+      expect(outcome.ok).toBe(true);
+      expect(outcome.receipt).toMatchObject({ status: 'COMPLETE', complete: true });
+      expect(executePcActionImpl).toHaveBeenCalledWith({ action: 'authenticode_signer_inventory' });
+    } finally { server.close(); }
   });
 
   it('denies authenticated mutations when Core shared lease is unavailable', async () => {
