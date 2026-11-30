@@ -21,7 +21,7 @@ function parseSsePayload(text) {
 }
 
 describe('TigerIQ PC Operator MCP Server', () => {
-  it('exposes exactly the 22 comprehensive tools', () => {
+  it('exposes exactly the 24 comprehensive tools', () => {
     expect(PC_OPERATOR_MCP_TOOLS.length).toBe(24);
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_preflight');
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_health');
