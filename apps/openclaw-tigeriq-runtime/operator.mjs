@@ -325,6 +325,7 @@ export function evaluateAuthenticodeSignerInventory({ exitCode, timedOut = false
     complete,
     executionIdentity: payload.executionIdentity.trim(),
     ekuOid: AUTHENTICODE_CODE_SIGNING_EKU,
+    trustAssessment: 'NOT_PERFORMED',
     stores,
   };
 }
