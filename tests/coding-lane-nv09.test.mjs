@@ -116,3 +116,28 @@ test('explicit NV09 target fails closed when NV09 is unavailable',()=>{
   const nv11={id:'NV11'};
   assert.strictEqual(selectCodingWorker([nv11],'NV09',()=>nv11),null);
 });
+
+
+test('accepted NV09 policy prefers PolyStrata for compact edits, retains explicit opt-out and other transports',async()=>{
+  const {nv09PolystrataMode,nv09PolystrataEnabled}=await import('../apps/tigeriq-coding-lane/nv09-polystrata.mjs');
+  const prompt='Return ONLY JSON {"summary":"short","edits":[{"path":"sample.js","old":"a","new":"b"}]}';
+  assert.strictEqual(nv09PolystrataMode(undefined),'compact');
+  assert.strictEqual(nv09PolystrataEnabled(prompt,undefined),true);
+  assert.strictEqual(nv09PolystrataEnabled('other request',undefined),false);
+  assert.strictEqual(nv09PolystrataEnabled(prompt,'disabled'),false);
+  assert.strictEqual(nv09PolystrataEnabled(prompt,'unexpected'),false);
+  assert.strictEqual(nv09PolystrataEnabled('other request','enabled'),true);
+  const previous=process.env.TIGERIQ_NV09_POLYSTRATA;
+  const calls=[];
+  const fetchImpl=async(url)=>{calls.push(url);if(url.endsWith('/v1/models'))throw Object.assign(new TypeError('connection refused'),{cause:{code:'ECONNREFUSED'}});return {ok:true,status:200,text:async()=>JSON.stringify({message:{content:'fallback'}})};};
+  try{
+    delete process.env.TIGERIQ_NV09_POLYSTRATA;
+    const resource={id:'NV09',provider:'ollama',model:'qwen3.5:9b'};
+    const opts={fetchImpl,workerUrl:'http://127.0.0.1:11435',maxTokens:128};
+    assert.strictEqual(await invokeCodingOllamaResource(resource,prompt,opts),'fallback');
+    assert.deepStrictEqual(calls,['http://127.0.0.1:8081/v1/models','http://127.0.0.1:11435/api/chat']);
+    calls.length=0;process.env.TIGERIQ_NV09_POLYSTRATA='disabled';
+    assert.strictEqual(await invokeCodingOllamaResource(resource,prompt,opts),'fallback');
+    assert.deepStrictEqual(calls,['http://127.0.0.1:11435/api/chat']);
+  }finally{if(previous===undefined)delete process.env.TIGERIQ_NV09_POLYSTRATA;else process.env.TIGERIQ_NV09_POLYSTRATA=previous;}
+});
