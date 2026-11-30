@@ -2,6 +2,17 @@
 set -euo pipefail
 umask 077
 cd /home/tigeriq/tigeriq-remote-canary-5853
+# Fail closed unless the exact config policy and its negative fixtures are present and green.
+test -f canary-config-policy.cjs || { echo CANARY_POLICY_MISSING; exit 1; }
+test -f test/canary-config.test.cjs || { echo CANARY_POLICY_TESTS_MISSING; exit 1; }
+node --test test/canary-config.test.cjs
+node - <<'NODE'
+const fs = require('node:fs');
+const { validateCanaryConfig } = require('./canary-config-policy.cjs');
+const errors = validateCanaryConfig(JSON.parse(fs.readFileSync('canary-config.json', 'utf8')));
+if (errors.length) { console.error('CANARY_CONFIG_REJECTED', errors); process.exit(1); }
+console.log('CANARY_CONFIG_POLICY_PASS');
+NODE
 export PATH=/home/tigeriq/.nvm/versions/node/v24.20.0/bin:$PATH
 export npm_config_offline=true npm_config_ignore_scripts=true
 port=18943
