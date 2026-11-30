@@ -43,6 +43,7 @@ const LOCAL_ONLY_BOUNDARY = 'D:\\TigerIQ\\Apps\\ChromeController\\LocalOnly';
 export const PC_OPERATOR_MCP_TOOLS = Object.freeze([
   // Files & Directories
   'file_read',
+  'authenticode_signer_inventory',
   'file_write',
   'file_list',
   'file_stat',
@@ -74,6 +75,7 @@ export const PC_OPERATOR_MCP_TOOLS = Object.freeze([
 
 const NV06_RESOURCE_ID = 'res:openclaw:operator-local:default:pc01';
 const GENERAL_OPERATOR_SCOPE = 'TIGERIQ_PC_OPERATOR_MCP_AUTHENTICATED_MUTATION';
+const AUTHENTICATED_READ_TOOLS = new Set(['authenticode_signer_inventory']);
 const MUTATING_GENERAL_TOOLS = new Set([
   'file_write', 'shell_exec', 'task_action', 'ui_screenshot',
   'ui_action', 'test_run', 'evidence_record', 'writer_create_odt',
@@ -433,6 +435,9 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
           });
         }
         const isMutating = MUTATING_GENERAL_TOOLS.has(name);
+        if (AUTHENTICATED_READ_TOOLS.has(name) && !allowMutation) return mcpReply({
+          ok: false, action: name, reason: 'MCP_EXISTING_AUTH_REQUIRED',
+        });
         if (isMutating && !allowMutation) return mcpReply({
           ok: false, action: name, reason: 'MCP_EXISTING_AUTH_REQUIRED',
         });
@@ -531,7 +536,22 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 3. file_write
+  // 3. authenticode_signer_inventory
+  wrapTool(
+    authorizedTools,
+    'authenticode_signer_inventory',
+    'Đọc metadata công khai của chứng thư có EKU Code Signing trong CurrentUser\\My và LocalMachine\\My; không xuất private key hoặc bí mật.',
+    {},
+    async () => {
+      const result = await executePcActionImpl({ action: 'authenticode_signer_inventory' });
+      if (result?.ok !== true || result?.action !== 'authenticode_signer_inventory' || !result?.data) {
+        throw new Error('AUTHENTICODE_INVENTORY_ACTION_NOT_ACCEPTED');
+      }
+      return result.data;
+    }
+  );
+
+  // 4. file_write
   wrapTool(
     authorizedTools,
     'file_write',
@@ -563,7 +583,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 4. file_list
+  // 5. file_list
   wrapTool(
     authorizedTools,
     'file_list',
@@ -588,7 +608,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 5. file_stat
+  // 6. file_stat
   wrapTool(
     authorizedTools,
     'file_stat',
@@ -609,7 +629,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 6. file_search
+  // 7. file_search
   wrapTool(
     authorizedTools,
     'file_search',
@@ -652,7 +672,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 7. shell_exec
+  // 8. shell_exec
   wrapTool(
     authorizedTools,
     'shell_exec',
@@ -684,7 +704,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 8. process_list
+  // 9. process_list
   wrapTool(
     authorizedTools,
     'process_list',
@@ -717,7 +737,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 9. task_list
+  // 10. task_list
   wrapTool(
     authorizedTools,
     'task_list',
@@ -744,7 +764,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 10. task_action
+  // 11. task_action
   wrapTool(
     authorizedTools,
     'task_action',
@@ -782,7 +802,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 11. service_status
+  // 12. service_status
   wrapTool(
     authorizedTools,
     'service_status',
@@ -808,7 +828,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 12. docker_status
+  // 13. docker_status
   wrapTool(
     authorizedTools,
     'docker_status',
@@ -858,7 +878,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 13. wsl_status
+  // 14. wsl_status
   wrapTool(
     authorizedTools,
     'wsl_status',
@@ -873,7 +893,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 14. ui_window_list
+  // 15. ui_window_list
   wrapTool(
     authorizedTools,
     'ui_window_list',
@@ -900,7 +920,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
     }
   );
 
-  // 15. ui_screenshot
+  // 16. ui_screenshot
   wrapTool(
     authorizedTools,
     'ui_screenshot',
@@ -939,7 +959,7 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
     }
   );
 
-  // 16. ui_action
+  // 17. ui_action
   wrapTool(
     authorizedTools,
     'ui_action',
@@ -974,7 +994,7 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
     }
   );
 
-  // 17. core_status
+  // 18. core_status
   wrapTool(
     authorizedTools,
     'core_status',
@@ -987,7 +1007,7 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
     }
   );
 
-  // 18. ollama_status
+  // 19. ollama_status
   wrapTool(
     authorizedTools,
     'ollama_status',
@@ -998,7 +1018,7 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
     }
   );
 
-  // 19. log_read
+  // 20. log_read
   wrapTool(
     authorizedTools,
     'log_read',
@@ -1022,7 +1042,7 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
     }
   );
 
-  // 20. test_run
+  // 21. test_run
   wrapTool(
     authorizedTools,
     'test_run',
@@ -1058,7 +1078,7 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
     }
   );
 
-  // 21. evidence_record
+  // 22. evidence_record
   wrapTool(
     authorizedTools,
     'evidence_record',
