@@ -56,3 +56,30 @@ for (const [name, mutate] of malformedNestedFixtures) {
     assert.notDeepEqual(validateCanaryConfig(candidate), []);
   });
 }
+
+const newlyFoundNegativeFixtures = [
+  ['nested MFA skip2factor enabled', c => { c.domains[''].passwordRequirements.skip2factor = true; }],
+  ['additional domain added', c => { c.domains.untrusted = { newAccounts: true }; }],
+  ['Agent invite codes enabled', c => { c.domains[''].agentInviteCodes = true; }],
+  ['self update enabled', c => { c.settings.selfUpdate = true; }],
+  ['portbind alias introduced', c => { c.settings.portbind = '0.0.0.0'; }],
+  ['domain Agent download lock disabled', c => { c.domains[''].lockAgentDownload = false; }],
+  ['domain user allowlist widened', c => { c.domains[''].userAllowedIP = '0.0.0.0/0'; }],
+  ['certificate changed', c => { c.settings.cert = 'attacker.invalid'; }],
+  ['plugins Enabled alias introduced', c => { c.settings.plugins.Enabled = true; }],
+  ['unknown top-level field introduced', c => { c.unexpected = true; }]
+];
+
+for (const [name, mutate] of newlyFoundNegativeFixtures) {
+  test('rejects newly found fail-open fixture: ' + name, () => {
+    const candidate = clone();
+    mutate(candidate);
+    assert.notDeepEqual(validateCanaryConfig(candidate), []);
+  });
+}
+
+test('accepts equivalent JSON object with reordered keys', () => {
+  const reorder = value => Array.isArray(value) ? value.map(reorder) :
+    value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().reverse().map(key => [key, reorder(value[key])])) : value;
+  assert.deepEqual(validateCanaryConfig(reorder(config)), []);
+});
