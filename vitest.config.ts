@@ -34,6 +34,7 @@ export default defineConfig({
       'tests/core-watchdog-snapshot-integration.test.mjs',
       'tests/core-review-validation-diagnostic.test.mjs',
       'tests/nv02-continuity.test.mjs',
+      'tests/nv02-idle-self-pull.test.mjs',
       'tests/remote-desktop-guard.test.mjs',
       'tests/coding-core-health-contract.test.mjs',
       'tests/coding-core-health-response.test.mjs',

@@ -163,13 +163,24 @@ function independentCodingLaneReservation(meta) {
   return ownerProxy === 'NV02' || meta.INDEPENDENT_REPAIR_REQUIRED === 'true';
 }
 
-function hardGate(meta) {
-  const values = Object.entries(meta)
+function hardGateFields(meta) {
+  const fields = Object.entries(meta)
     .filter(([key]) => !['CAPABILITY', 'MUTATION_OWNER', 'TARGET_EMPLOYEE', 'ASSIGNED_EXECUTOR', 'EXECUTOR', 'PRIMARY_EMPLOYEE', 'PREFERRED_REVIEWER'].includes(key))
-    .map(([, value]) => String(value));
-  return values.some((value) => HARD_GATE_MARKERS.test(value))
-    || meta.APP_CHROME_MUTATION === 'true'
-    || meta.APP_CHROME_SELF_MAINTENANCE === 'true';
+    .filter(([key, raw]) => {
+      const value = String(raw);
+      // WORKSTREAM_ID is an opaque identifier, not a release action. Exempt
+      // only the PRODUCTION segment in a versioned workstream identifier.
+      // Other risk markers, free text, scopes and action fields remain gated.
+      const checked = key === 'WORKSTREAM_ID' && /^[A-Z0-9]+(?:_[A-Z0-9]+)*_PRODUCTION_V[0-9]+$/.test(value)
+        ? value.split('_').filter(token => token !== 'PRODUCTION').join('_')
+        : value;
+      return HARD_GATE_MARKERS.test(checked);
+    })
+    .map(([key]) => key);
+  for (const key of ['APP_CHROME_MUTATION', 'APP_CHROME_SELF_MAINTENANCE']) {
+    if (meta[key] === 'true' && !fields.includes(key)) fields.push(key);
+  }
+  return fields;
 }
 
 function dependenciesReady(meta, dependencies = new Map()) {
@@ -442,7 +453,7 @@ export function nv02EligibleWorkOrder(issue, { heldScopes = new Set(), dependenc
   if (/SUPERSEDED|CANCELLED|CANCELED|RETIRED/.test(lifecycleState)) return { eligible: false, reason: 'WORK_ORDER_SUPERSEDED_OR_CANCELLED' };
   if (/^(?:true|yes|1)$/i.test(String(meta.DONE || '')) && !/REARM|READY/.test(lifecycleState)) return { eligible: false, reason: 'WORK_ORDER_TERMINAL' };
   if (meta.TIGERIQ_EXECUTABLE !== 'true') return { eligible: false, reason: 'NOT_EXECUTABLE' };
-  if (meta.AUTO_QUEUE === 'EXCLUDED') return { eligible: false, reason: 'AUTO_QUEUE_EXCLUDED' };
+  if (/^EXCLUDED(?:_|$)/i.test(String(meta.AUTO_QUEUE || ''))) return { eligible: false, reason: 'AUTO_QUEUE_EXCLUDED' };
   if (meta.OWNER_HOLD === 'true') return { eligible: false, reason: 'OWNER_HOLD' };
   if (!dependenciesReady(meta, dependencies)) return { eligible: false, reason: 'DEPENDENCY_NOT_READY' };
   const capability = String(meta.CAPABILITY || 'general').toLowerCase();
@@ -453,7 +464,9 @@ export function nv02EligibleWorkOrder(issue, { heldScopes = new Set(), dependenc
     return { eligible: false, reason: takeover?.reason || 'INDEPENDENT_CODING_LANE_RESERVED' };
   }
   if (target && !/^NV02$/i.test(target) && !takeover?.eligible) return { eligible: false, reason: takeover?.reason || 'TARGET_EMPLOYEE_LOCKED' };
-  if (hardGate(meta) || HARD_GATE_MARKERS.test(capability)) return { eligible: false, reason: 'HARD_GATE_UNSAFE' };
+  const gateFields = hardGateFields(meta);
+  if (HARD_GATE_MARKERS.test(capability)) gateFields.push('CAPABILITY');
+  if (gateFields.length) return { eligible: false, reason: 'HARD_GATE_UNSAFE', gateFields };
   if (selfReviewConflict(meta, capability)) return { eligible: false, reason: 'SELF_REVIEW_FORBIDDEN' };
   if (!capabilityDirectPath(meta, capability)) return { eligible: false, reason: 'NO_NV02_DIRECT_EXECUTION_PATH' };
   if ([...activeOwners].some((owner) => String(owner).toLowerCase() === String(meta.MUTATION_OWNER || '').toLowerCase())) return { eligible: false, reason: 'ACTIVE_OWNER_HELD' };
@@ -472,9 +485,22 @@ export function nv02EligibleWorkOrder(issue, { heldScopes = new Set(), dependenc
 
 export function selectNv02WorkOrder(issues, options = {}) {
   const eligible = (Array.isArray(issues) ? issues : [])
-    // Reject P0 from summary metadata before any detail fetch or claim callback.
-    .filter((issue) => nv02PrioritySummary(issue) !== 'P0')
-    .map((issue) => ({ issue, result: nv02EligibleWorkOrder(issue, options) }))
+    .map((issue) => {
+      // P0 summaries must not trigger detail reads or claim callbacks.
+      const result = nv02PrioritySummary(issue) === 'P0'
+        ? { eligible: false, reason: 'P0_FORBIDDEN' }
+        : options.terminalIssueNumbers?.has(Number(issue.number))
+          ? { eligible: false, reason: 'TERMINAL_EVIDENCE_VERIFIED' }
+          : nv02EligibleWorkOrder(issue, options);
+      // Diagnostic fields only: never log body, comment text or metadata values.
+      options.onEligibility?.({
+        issue: Number(issue.number),
+        eligible: result.eligible,
+        reason: result.eligible ? result.mode : result.reason,
+        ...(result.gateFields ? { gateFields: result.gateFields } : {}),
+      });
+      return { issue, result };
+    })
     .filter(({ result }) => result.eligible);
   const rank = { EXPLICIT_TARGET: 0, STALE_ASSIGNEE_TAKEOVER: 1, PRIMARY_ROLE: 2, SAFE_FALLBACK: 3 };
   return eligible

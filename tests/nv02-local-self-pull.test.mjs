@@ -57,6 +57,48 @@ describe('NV02 local GitHub self-pull contract', () => {
     expect(selectNv02WorkOrder([base(11, 'TARGET_EMPLOYEE=NV02\nASSIGNED_EXECUTOR=NV09')])).toBeNull();
   });
 
+  it('admits the #5805 identifier without permitting actual hard-gated work', () => {
+    const work = issue(5805, '[P1] native art', safe('WORKSTREAM_ID=TIG_GAME_PRODUCTION_V1\nASSIGNED_EXECUTOR=NV02\nRESOURCE_SCOPE=TIG_MASTER_CHARACTER_ASSETS_CARD_CD\nNO_PRODUCTION_RELEASE=true\nAPP_CHROME_MUTATION=FORBIDDEN'));
+    expect(nv02EligibleWorkOrder(work)).toMatchObject({eligible:true,mode:'EXPLICIT_TARGET'});
+    for (const [extra,field] of [
+      ['GOAL=production deployment','GOAL'],
+      ['EXECUTION_SURFACE=PRODUCTION','EXECUTION_SURFACE'],
+      ['CAPABILITY=security','CAPABILITY'],
+      ['RESOURCE_SCOPE=APP_CHROME_SELF_MAINTENANCE','RESOURCE_SCOPE'],
+      ['APP_CHROME_MUTATION=true','APP_CHROME_MUTATION'],
+      ['WORKSTREAM_ID=TIG_GAME_PRODUCTION_CREDENTIAL_V1','WORKSTREAM_ID'],
+      ['WORKSTREAM_ID=production deployment','WORKSTREAM_ID'],
+      ['WORKSTREAM_ID=PRODUCTIONRELEASE','WORKSTREAM_ID'],
+      ['WORKSTREAM_ID=PRODUCTION','WORKSTREAM_ID'],
+      ['WORKSTREAM_ID=PRODUCTION_RELEASE','WORKSTREAM_ID'],
+    ]) {
+      expect(nv02EligibleWorkOrder({...work,body:work.body+'\n'+extra})).toMatchObject({eligible:false,reason:'HARD_GATE_UNSAFE',gateFields:[field]});
+    }
+    expect(nv02EligibleWorkOrder({...work,body:work.body+'\nAUTO_QUEUE=EXCLUDED_NATIVE_CHAT_ART'})).toMatchObject({eligible:false,reason:'AUTO_QUEUE_EXCLUDED'});
+    expect(nv02EligibleWorkOrder(work,{heldScopes:new Set(['TIG_MASTER_CHARACTER_ASSETS_CARD_CD'])})).toMatchObject({eligible:false,reason:'RESOURCE_SCOPE_HELD'});
+  });
+
+  it('logs every selector decision, including P0 and terminal evidence, without body values', () => {
+    const records = [];
+    const work = [
+      issue(1,'[P0] owner',''),
+      issue(2,'[P1] old',safe()),
+      issue(3,'[P1] gated',safe('GOAL=credential change')),
+      issue(4,'[P1] ready',safe()),
+      issue(5,'[P2] held',safe('OWNER_HOLD=true')),
+    ];
+    const result = selectNv02WorkOrder(work,{terminalIssueNumbers:new Set([2]),onEligibility:r=>records.push(r)});
+    expect(result.issue.number).toBe(4);
+    expect(records).toEqual([
+      {issue:1,eligible:false,reason:'P0_FORBIDDEN'},
+      {issue:2,eligible:false,reason:'TERMINAL_EVIDENCE_VERIFIED'},
+      {issue:3,eligible:false,reason:'HARD_GATE_UNSAFE',gateFields:['GOAL']},
+      {issue:4,eligible:true,reason:'PRIMARY_ROLE'},
+      {issue:5,eligible:false,reason:'OWNER_HOLD'},
+    ]);
+    expect(JSON.stringify(records)).not.toContain('credential change');
+  });
+
   it('opens terminal Coding Lane failures to NV02 without racing a fresh rearm', () => {
     const work = issue(15, '[P1] api repair', safe('PRIORITY=P1\nCAPABILITY=coding\nOWNER_PROXY=NV02\nINDEPENDENT_REPAIR_REQUIRED=true\nRESOURCE_SCOPE=API_REPAIR_15'));
     const failed = [
