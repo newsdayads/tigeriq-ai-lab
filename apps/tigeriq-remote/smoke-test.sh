@@ -12,19 +12,19 @@ export npm_config_offline=true npm_config_ignore_scripts=true
 test -f canary-config-policy.cjs || { echo CANARY_POLICY_MISSING; exit 1; }
 test -f test/canary-config.test.cjs || { echo CANARY_POLICY_TESTS_MISSING; exit 1; }
 "$node_bin" --test test/canary-config.test.cjs
-"$node_bin" - <<'NODE'
-const fs = require('node:fs');
-const { validateCanaryConfig } = require('./canary-config-policy.cjs');
-const errors = validateCanaryConfig(JSON.parse(fs.readFileSync('canary-config.json', 'utf8')));
-if (errors.length) { console.error('CANARY_CONFIG_REJECTED', errors); process.exit(1); }
-console.log('CANARY_CONFIG_POLICY_PASS');
-NODE
 port=18943
 if ! listeners=$(ss -H -ltn "sport = :$port"); then echo PORT_CHECK_FAILED; exit 1; fi
 if test -n "$listeners"; then echo PORT_BUSY; exit 1; fi
 test -f node_modules/meshcentral/meshcentral.js || { echo CANARY_RUNTIME_MISSING; exit 1; }
 data=$(mktemp -d "$PWD/smoke-data.XXXXXX")
 cp canary-config.json "$data/config.json"
+"$node_bin" - "$data/config.json" <<'NODE'
+const fs = require('node:fs');
+const { validateCanaryConfig } = require('./canary-config-policy.cjs');
+const errors = validateCanaryConfig(JSON.parse(fs.readFileSync(process.argv[2], 'utf8')));
+if (errors.length) { console.error('CANARY_CONFIG_REJECTED', errors); process.exit(1); }
+console.log('CANARY_CONFIG_POLICY_PASS');
+NODE
 log="$data/startup.log"
 setsid "$node_bin" node_modules/meshcentral/meshcentral.js --datapath "$data" >"$log" 2>&1 &
 pid=$!
