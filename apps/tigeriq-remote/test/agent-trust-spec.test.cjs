@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const spec = fs.readFileSync(path.join(__dirname, '..', 'AGENT-TRUST-ENROLLMENT-SPEC.md'), 'utf8');
+const lock = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package-lock.json'), 'utf8'));
 
 test('records the exact pinned MeshCentral and Node runtime baseline', () => {
   assert.match(spec, /MeshCentral[\s\S]{0,80}1\.3\.2/);
@@ -63,4 +64,26 @@ test('does not claim Safari, runtime, signer, writer or public-release acceptanc
 
 test('contains no embedded private-key material', () => {
   assert.doesNotMatch(spec, /-----BEGIN (?:RSA )?PRIVATE KEY-----/);
+});
+
+
+test('records the urgent 1.3.1 security floor and 1.3.2 security hardening without claiming risk elimination', () => {
+  assert.match(spec, /1\.3\.1 release notes explicitly label that release an urgent security update/);
+  assert.match(spec, /MeshCentral 1\.3\.2 was published on 2026-11-25/);
+  assert.match(spec, /hardening for 2FA, SAML\/OIDC, device rights/);
+  assert.match(spec, /does not prove that every deployment-specific risk is eliminated/);
+});
+
+test('keeps the CVE-2026-87776 compression fix pinned at 1.8.2 in the actual lockfile', () => {
+  assert.match(spec, /CVE-2026-87776/);
+  assert.equal(lock.packages['node_modules/compression'].version, '1.8.2');
+});
+
+test('records the Windows installer firewall side effects and prohibits inheriting them', () => {
+  assert.match(spec, /automatically configures Windows Defender Firewall/);
+  assert.match(spec, /must not use that installer or inherit its firewall behavior/);
+});
+
+test('keeps Safari and reverse-proxy behavior explicitly unaccepted pending real-client tests', () => {
+  assert.match(spec, /do not infer support from a generic browser UI or claim Safari PASS/);
 });
