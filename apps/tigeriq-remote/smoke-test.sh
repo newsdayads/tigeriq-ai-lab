@@ -17,6 +17,32 @@ if ! listeners=$(ss -H -ltn "sport = :$port"); then echo PORT_CHECK_FAILED; exit
 if test -n "$listeners"; then echo PORT_BUSY; exit 1; fi
 test -f node_modules/meshcentral/meshcentral.js || { echo CANARY_RUNTIME_MISSING; exit 1; }
 data=$(mktemp -d "$PWD/smoke-data.XXXXXX")
+pid=
+cleanup() {
+  if test -n "${pid:-}"; then
+    kill -TERM -- "-$pid" 2>/dev/null || true
+    for i in 1 2 3 4 5; do
+      if ! kill -0 -- "-$pid" 2>/dev/null; then break; fi
+      sleep 1
+    done
+    if kill -0 -- "-$pid" 2>/dev/null; then
+      kill -KILL -- "-$pid" 2>/dev/null || true
+    fi
+    wait "$pid" 2>/dev/null || true
+    pid=
+  fi
+  if test -n "${data:-}" && test -d "$data"; then
+    case "$data" in
+      "$PWD"/smoke-data.*) ;;
+      *) echo CANARY_DATA_PATH_UNSAFE; return 1 ;;
+    esac
+    if ! rm -rf -- "$data"; then echo CANARY_DATA_CLEANUP_FAILED; return 1; fi
+    data=
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 cp canary-config.json "$data/config.json"
 "$node_bin" - "$data/config.json" <<'NODE'
 const fs = require('node:fs');
@@ -28,13 +54,6 @@ NODE
 log="$data/startup.log"
 setsid "$node_bin" node_modules/meshcentral/meshcentral.js --datapath "$data" >"$log" 2>&1 &
 pid=$!
-cleanup() {
-  kill -TERM -- "-$pid" 2>/dev/null || true
-  sleep 1
-  kill -KILL -- "-$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
-}
-trap cleanup EXIT
 ready=0
 for i in $(seq 1 45); do
   if ! kill -0 "$pid" 2>/dev/null; then break; fi
@@ -64,6 +83,7 @@ ws.on('error',e=>finish(false,'UNAUTH_TRANSPORT_ERROR_'+e.code));
 NODE
 cleanup
 trap - EXIT
+trap - INT TERM
 if ! listeners=$(ss -H -ltn "sport = :$port"); then echo CLEANUP_PORT_CHECK_FAILED; exit 1; fi
 if test -n "$listeners"; then echo CLEANUP_FAILED; exit 1; fi
 echo CANARY_STOPPED_PORT_FREE
