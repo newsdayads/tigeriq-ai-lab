@@ -138,7 +138,7 @@ def main() -> int:
         print(json.dumps({"result":"FAIL","error":str(exc)}, indent=2), file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2, ensure_ascii=False))
-    return 0 if result["result"] in ("PASS", "BLOCKED", "CONDITIONAL_SAME_UID_SYMLINK_FOLLOWED") else 1
+    return 0 if result["result"] in ("PASS", "BLOCKED") else 1
 
 if __name__ == "__main__":
     raise SystemExit(main())
