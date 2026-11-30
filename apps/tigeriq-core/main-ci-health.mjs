@@ -40,3 +40,11 @@ export function assessMainCiGate({
     reason:failed.length?'MAIN_CI_REQUIRED_CHECK_FAILED':state==='STALLED'?'MAIN_CI_REQUIRED_CHECK_OVERDUE':
       state==='WAITING'?'MAIN_CI_CHECK_PENDING':'MAIN_CI_CHECKS_PASSED'};
 }
+
+// Owner 2026-11-29: Actions is retired; no missing-workflow alarm or fake PASS.
+// This observer is not an acceptance gate and cannot authenticate a local receipt.
+export function observeRetiredActionsMainCi({mainSha=''}={}){
+  const sha=text(mainSha).toLowerCase();
+  return {state:'UNKNOWN',mainSha:SHA.test(sha)?sha:null,
+    reason:SHA.test(sha)?'MAIN_LOCAL_CI_RECEIPT_REQUIRED':'MAIN_SHA_UNVERIFIED',runs:[],affected:[],ageMs:null};
+}

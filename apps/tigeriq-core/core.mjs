@@ -30,7 +30,7 @@ import { buildFailureLearningCandidates, failureLearningEventTypes } from './fai
 import { SELF_AUDIT_CONTRACTS, anomalyMaterializationDecision, anomalyResolutionSignatures, evaluateSelfAudit, resolveRuntimeSourceIdentity, selfAuditFunctionalFailureKeys, syntheticSelfAuditCanary } from './self-audit.mjs';
 import { CONTINUOUS_VERIFY_CADENCE_MS, cadenceContinuousVerifyDue, githubContinuousVerifyTrigger, runtimeContinuousVerifyTrigger, createContinuousVerifyPendingQueue } from './continuous-verify.mjs';
 import { planContinuousVerifyRecovery, CONTINUOUS_VERIFY_RECOVERY_EVENT_LIMIT } from './continuous-verify-recovery.mjs';
-import { assessMainCiGate } from './main-ci-health.mjs';
+import { observeRetiredActionsMainCi } from './main-ci-health.mjs';
 import { autonomousRcaCanonicalAction, autonomousRcaMaterializationDedupe, buildImprovementWorkOrder, buildOwnerException, classifyAutonomousRca, dedupeAutonomousRca, syntheticAutonomousRcaCanary } from './autonomous-rca.mjs';
 import { normalizeCampaignPhases, currentCampaignGoal, campaignPhaseCapability, campaignReviewIndependence, campaignPriorEvidenceContext, explicitJobRefsFromText, referencedJobEvidenceContext, referencedJobReviewExclusions, repairCampaignReviewPrompt, campaignTransition, makePhaseCheckpoint, campaignNeedsEvidence, campaignEvidenceJobId, verifyCampaignPhaseReceipt } from './campaign-runner.mjs';
 import { buildAutonomousCodingHandoffWorkOrder, normalizeTerminalWorkItems, handoffGenerationKey, evaluateChildObjectiveStates, isCodingHandoff } from './work-handoff.mjs';
@@ -4817,16 +4817,12 @@ async function probeMainCiGate(){
   const url='https://api.github.com/repos/'+encodeURIComponent(GITHUB_OWNER)+'/'+encodeURIComponent(GITHUB_REPO);
   const headers={Accept:'application/vnd.github+json',Authorization:'Bearer '+GITHUB_TOKEN,
     'User-Agent':'TigerIQ-Core-Continuous-Verify'};
-  // Observe fresh main SHA and exact push checks. PR checks cannot authorize
-  // an installed PC01 release; there is no new webhook, queue or release path.
+  // Owner 2026-11-29 retired Actions. Observe exact source identity only;
+  // absence of a local receipt is UNKNOWN, never a legacy Actions stall.
   const commit=await fetchJson(url+'/commits/main',{headers},8000);
   const sha=String(commit?.sha||'').trim();
   if(!/^[a-f0-9]{40}$/i.test(sha))return {state:'UNKNOWN',reason:'MAIN_SHA_UNVERIFIED'};
-  const payload=await fetchJson(url+'/actions/runs?head_sha='+encodeURIComponent(sha)+'&per_page=100',{headers},8000);
-  return assessMainCiGate({
-    mainSha:sha,commitAt:commit?.commit?.committer?.date||commit?.commit?.author?.date,
-    workflowRuns:payload?.workflow_runs,nowMs:Date.now()
-  });
+  return observeRetiredActionsMainCi({mainSha:sha});
 }
 
 export async function runSelfAuditScan({store=pool,nowMs=Date.now()}={}){
