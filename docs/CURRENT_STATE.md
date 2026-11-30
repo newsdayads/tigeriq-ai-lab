@@ -11,11 +11,11 @@ Authority: Work Order #5662, source PR #5869, merge commit `329612010803899ffced
 - **Approved asset bytes:** icon SHA-256 `98c0f7ca47ffdbf578258c6273164691f2714a281723f29b3c580503e4d63645`; logo SHA-256 `b84097ea7cdb1a5e8d84ef660e6dfc0f9095d95c53fe05e403b1223620a515f5`.
 - **Node/archive receipts retained:** exact-head Node 7/7 PASS; archive 15/15 exact blobs. GitHub Actions remain RETIRED; no Actions were run.
 - No DNS/Tunnel/Vercel/credential/Actions changes. Existing CSP was not weakened to allow a Cloudflare-injected analytics beacon.
-- **Acceptance qualification:** technical/live checks are complete. The release receipt does not claim a separate manual aesthetic sign-off by the Owner; exact approved asset bytes and actual browser rendering were verified. Do not conflate this qualification with a production outage or payment gate.
+- **Acceptance basis:** the required logo/icon match is verified by exact approved original asset bytes (SHA-256 above), correct asset URLs, successful Chromium image loads and expected rendered dimensions at live header/About/footer locations. No separate subjective/manual aesthetic opinion is asserted; the defined technical source-match and live-render criteria are satisfied.
 
 Evidence: PR #5869 comment #7277654012 (PC01 backup, hashes, process, loopback, HTTPS, Chromium, screenshots/report); prior test receipt #7277401795.
 
-RESULT=SOURCE_MERGED|PC01_RELEASE_COMMITTED|BACKUP_VERIFIED|LOOPBACK_6_OF_6_PASS|HTTPS_6_OF_6_PASS|CHROMIUM_3_OF_3_PASS|APPROVED_ASSETS_VERIFIED|TECHNICAL_LIVE_ACCEPTANCE_COMPLETE|OWNER_MANUAL_VISUAL_SIGNOFF_NOT_CLAIMED|PAYMENT_GATE=false
+RESULT=SOURCE_MERGED|PC01_RELEASE_COMMITTED|BACKUP_VERIFIED|LOOPBACK_6_OF_6_PASS|HTTPS_6_OF_6_PASS|CHROMIUM_3_OF_3_PASS|APPROVED_ASSETS_VERIFIED|TECHNICAL_LIVE_ACCEPTANCE_COMPLETE|APPROVED_SOURCE_MATCH_AND_LIVE_RENDER_VERIFIED|DONE=true|PAYMENT_GATE=false
 
 ------
 
