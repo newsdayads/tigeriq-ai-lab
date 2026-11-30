@@ -141,7 +141,7 @@ export async function invokeControl(geometry,button){
 
 const html='<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TigerIQ BoxPhone</title><style>*{box-sizing:border-box}body{margin:0;background:#0b101a;color:#e7edf5;font:15px system-ui}header{padding:10px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155}main{padding:4px}img{width:100%;height:auto;display:block;cursor:pointer;user-select:none;-webkit-user-drag:none;background:#131c29}#status{font-size:12px;color:#a9c4ff}</style><header><strong>TigerIQ BoxPhone</strong><span id="status" role="status">Đang kết nối</span></header><main><img id="view" alt="Cửa sổ ControlPhone"></main><script src="/viewer.js"></script></html>';
 const js='const v=document.getElementById("view"),s=document.getElementById("status");let url=null,frame=null,busy=false;function clear(){frame=null;v.removeAttribute("src");if(url)URL.revokeObjectURL(url);url=null}async function refresh(){if(busy||document.hidden)return;busy=true;try{const r=await fetch("/frame",{cache:"no-store",signal:AbortSignal.timeout(13000)});if(!r.ok)throw Error();const id=r.headers.get("x-boxphone-frame"),blob=await r.blob();if(document.hidden)return;const next=URL.createObjectURL(blob);await new Promise((resolve,reject)=>{v.onload=resolve;v.onerror=reject;v.src=next});if(url)URL.revokeObjectURL(url);url=next;frame=id;s.textContent="Trực tiếp "+new Date().toLocaleTimeString("vi-VN")}catch{clear();s.textContent="Không có khung mới"}finally{busy=false}}async function tick(){await refresh();setTimeout(tick,2000)}document.addEventListener("visibilitychange",()=>{if(document.hidden)clear()});v.addEventListener("click",async e=>{if(busy||!frame||document.hidden)return;const q=v.getBoundingClientRect(),x=(e.clientX-q.left)/q.width,y=(e.clientY-q.top)/q.height;if(x<0||x>=1||y<0||y>=1)return;busy=true;const id=frame;frame=null;try{const r=await fetch("/control",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({frameId:id,x,y})});s.textContent=r.ok?"Đã bấm":r.status===422?"Nút này chưa hỗ trợ":"Khung thay đổi, thử lại"}catch{s.textContent="Không kết nối được"}finally{busy=false;await refresh()}});tick();';
-export function makeServer({passwordHash,expires,admin=null,capture=captureWindow,invoke=invokeControl}){
+export function makeServer({passwordHash,expires,admin=null,capture=captureWindow,invoke=invokeControl,sessionStore=null}){
  if(!/^[a-f0-9]{64}$/.test(passwordHash)||!Number.isSafeInteger(expires))throw Error('AUTH_CONFIG');
  const expected=Buffer.from(passwordHash,'hex');
  if(admin!==null&&(!/^[a-f0-9]{32}$/.test(admin.salt)||!/^[a-f0-9]{64}$/.test(admin.hash)))throw Error('ADMIN_AUTH_CONFIG');
@@ -149,6 +149,32 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
  const failures=new Map(),verified=new Map();
  const min=60000;
  const sessions=new Map(),challenges=new Map(),frameTokens=new Map();
+ const rememberMs=30*86400000;
+ const sessionHash=id=>crypto.createHash('sha256').update(id).digest('hex');
+ // Persist only high-entropy session token digests; never passwords or raw cookies.
+ function loadSessions(){
+   if(!sessionStore||!fs.existsSync(sessionStore))return;
+   const st=fs.lstatSync(sessionStore);
+   if(!st.isFile()||st.isSymbolicLink()||st.size>65536)throw Error('SESSION_STORE_INVALID');
+   const data=JSON.parse(fs.readFileSync(sessionStore,'utf8'));
+   if(data.version!==1||!Array.isArray(data.entries)||data.entries.length>128)throw Error('SESSION_STORE_INVALID');
+   const now=Date.now();
+   for(const row of data.entries){
+     if(!Array.isArray(row)||row.length!==3||!/^[a-f0-9]{64}$/.test(row[0])||!Number.isSafeInteger(row[1])||!['Admin','owner'].includes(row[2]))throw Error('SESSION_ENTRY_INVALID');
+     if(row[1]>now&&row[1]<=now+rememberMs&&(row[2]==='Admin'?admin!==null:row[1]<=expires))sessions.set(row[0],{end:row[1],user:row[2]});
+   }
+ }
+ function persistSessions(){
+   if(!sessionStore)return;
+   const tmp=sessionStore+'.'+crypto.randomBytes(12).toString('hex')+'.tmp';
+   try{
+     fs.writeFileSync(tmp,JSON.stringify({version:1,entries:[...sessions].map(([k,v])=>[k,v.end,v.user])}),{flag:'wx',mode:0o600});
+     fs.renameSync(tmp,sessionStore);
+   }finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp)}
+ }
+ function pruneSessions(now){for(const [k,v] of sessions)if(v.end<=now)sessions.delete(k)}
+ function sessionId(req){const id=cookie(req,SESSION);return /^[A-Za-z0-9_-]{43}$/.test(id)?sessionHash(id):''}
+ loadSessions();
  let controller=null,controllerUntil=0,controlBusy=false,lastControl=0;
  const SESSION='__Host-boxphone-session',CHALLENGE='__Host-boxphone-login';
  const cookie=(req,name)=>String(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
@@ -200,7 +226,7 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
   const pathname=requestTarget.split('?')[0];
   if(req.method==='GET'&&pathname==='/healthz')return send(200,'ok');
   if(req.headers['x-forwarded-host']!==HOST||req.headers['x-forwarded-proto']!=='https')return send(421,'Wrong host');
-  const now=Date.now();prune(sessions,now);
+  const now=Date.now();pruneSessions(now);
   if(req.method==='POST'&&pathname==='/login'){
     const origin=req.headers.origin,site=req.headers['sec-fetch-site'];
     // WebKit can serialize the form Origin as "null". Do not trust it:
@@ -218,14 +244,15 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
     const auth=authenticate({headers:{...req.headers,authorization:'Basic '+Buffer.from(user+':'+pass).toString('base64')},socket:req.socket});
     if(auth!==200)return issueLogin(res,send,auth,auth===429?'Tạm khóa do thử quá nhiều. Vui lòng thử lại sau.':'Tài khoản hoặc mật khẩu không đúng.');
     if(sessions.size>=128)return send(429,'Try again later');
-    const id=key(),end=Math.min(Date.now()+8*3600000,user==='owner'?expires:Infinity);
+    const id=key(),end=Math.min(Date.now()+rememberMs,user==='owner'?expires:Infinity);
     if(end<=Date.now())return issueLogin(res,send,401,'Tài khoản đã hết hạn.');
-    sessions.set(id,end);
+    const digest=sessionHash(id);sessions.set(digest,{end,user});
+    try{persistSessions()}catch{sessions.delete(digest);return issueLogin(res,send,503,'Không thể lưu phiên. Vui lòng thử lại.');}
     res.setHeader('Set-Cookie',[SESSION+'='+id+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age='+Math.floor((end-Date.now())/1000),CHALLENGE+'=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0']);
     res.writeHead(303,{Location:'/'});return res.end();
   }
   // Frame-bound coordinates resolve only to approved existing WPF buttons.
-  const sid=cookie(req,SESSION);
+  const sid=sessionId(req);
   if(req.method==='POST'&&pathname==='/control'){
     if(!sessions.has(sid))return send(401,'Login required');
     if(req.headers.origin!=='https://'+HOST||req.headers['sec-fetch-site']==='cross-site')return send(403,'Origin denied');
@@ -238,26 +265,28 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
     frameTokens.delete(value.frameId);
     const button=hitButton(t.geometry,value.x,value.y);
     if(!button)return send(422,'Button unavailable');
-    if(!sessions.has(sid)||sessions.get(sid)<=Date.now())return send(401,'Login required');
+    if(!sessions.has(sid)||sessions.get(sid).end<=Date.now())return send(401,'Login required');
     if(controlBusy||Date.now()-lastControl<1000||(controller&&controller!==sid&&controllerUntil>Date.now()))return send(429,'Controller busy');
     controller=sid;controllerUntil=Date.now()+30000;lastControl=Date.now();controlBusy=true;
     try{await invoke(t.geometry,button);return send(200,'OK')}catch{return send(503,'ControlPhone unavailable')}finally{controlBusy=false}
   }
   if(req.method!=='GET')return send(405,'Read only');
-  if(pathname==='/login'||(pathname==='/'&&req.headers['sec-fetch-site']==='cross-site'))return issueLogin(res,send);
-  if(req.headers['sec-fetch-site']==='cross-site')return send(403,'Origin denied');
-  if(!sessions.has(cookie(req,SESSION))){
-    if(pathname==='/')return issueLogin(res,send);
-    return send(401,'Owner authentication required');
+  // Lax cookie is intended for top-level GET from iOS shortcuts and links.
+  // An authenticated navigation receives only the viewer shell; frames and writes stay protected.
+  if(pathname==='/'||pathname==='/login'){
+    if(!sessions.has(sid))return issueLogin(res,send);
+    if(pathname==='/login'){res.writeHead(303,{Location:'/'});return res.end()}
+    return send(200,html,'text/html; charset=utf-8');
   }
-  if(pathname==='/')return send(200,html,'text/html; charset=utf-8');
+  if(req.headers['sec-fetch-site']==='cross-site')return send(403,'Origin denied');
+  if(!sessions.has(sid))return send(401,'Owner authentication required');
   if(pathname==='/viewer.js')return send(200,js,'text/javascript; charset=utf-8');
   if(pathname!=='/frame')return send(404,'Not found');
   if(active||Date.now()-last<1000)return send(429,'Busy');
   last=Date.now();active=Promise.resolve().then(capture);
   try{const f=await active;
     for(const [k,v] of frameTokens)if(v.expires<Date.now()||!sessions.has(v.sid)||v.sid===sid)frameTokens.delete(k);
-    if(!sessions.has(sid)||sessions.get(sid)<=Date.now())return send(401,'Login required');
+    if(!sessions.has(sid)||sessions.get(sid).end<=Date.now())return send(401,'Login required');
     const id=key();frameTokens.set(id,{sid,geometry:f.geometry,expires:Date.now()+15000});
     res.setHeader('X-BoxPhone-Frame',id);send(200,f.image,'image/jpeg')}catch{send(503,'ControlPhone window unavailable')}finally{active=null}
  });
@@ -268,5 +297,5 @@ export function makeServer({passwordHash,expires,admin=null,capture=captureWindo
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  const config=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
  const port=Number(process.argv[3]||8932);
- makeServer(config).listen(port,'127.0.0.1',()=>console.log('BOXPHONE_VIEW_READY'));
+ makeServer({...config,sessionStore:resolve(process.argv[2])+'.sessions.json'}).listen(port,'127.0.0.1',()=>console.log('BOXPHONE_VIEW_READY'));
 }
