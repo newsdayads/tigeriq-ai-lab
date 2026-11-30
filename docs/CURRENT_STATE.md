@@ -1,3 +1,18 @@
+# LIVE STATE OVERRIDE — 2026-11-30 — TIGERIQ SHOWCASE SOURCE MERGED / LIVE ACCEPTANCE PENDING
+
+Authority: Work Order #5662, PR #5869, exact main merge commit `329612010803899ffcedbb60eb350d977026106f`.
+
+- PR #5869 — `[P1][TIGERIQ WEBSITE] Sửa logo và icon theo ảnh gốc đã duyệt — đồng bộ main mới nhất` is CLOSED/MERGED. Candidate HEAD: `7d891d38b33afa998d80eb5f40129ee3eacdcf0a`; squash merge: `329612010803899ffcedbb60eb350d977026106f`.
+- Exact-head Node suite receipt from PC01/NV02: 7/7 PASS, 0 fail/skip; exact archive verification: 15/15 blobs. These receipts are retained from PR conversation; GitHub Actions remain RETIRED and no Actions run/status is expected.
+- Main readback confirms approved site files: `index.html` blob `57583698b2b3043b06471e82699cebfecf05964a`; `server.mjs` blob `da30949cd566bbc4bc5e2bac9b6218ef19d8818f`; approved icon/logo blobs `3cb11110dbe579237d0ffbfc0a06d44bf32a7ae7` / `59a26a6000e80e6d609ccfc40a731beb635cb387`.
+- Prior PC01 read-only RCA found live origin still on older source and both approved SVG assets absent; loopback and HTTPS returned 404 for those two assets. Do not infer that merge auto-deployed: README defines controlled PC01 origin `127.0.0.1:8878` behind Cloudflare Tunnel `tigeriq.io.vn`.
+- Current verification session has GitHub connector only; no PC01 OAuth MCP/RDC/device executor is exposed. No live sync, restart, fresh production backup, HTTPS retest or Chromium run has been performed after merge. No DNS/Tunnel/credential changes, Vercel deployment, or host mutation.
+- Required outcome remains: authorized PC01 operator fast-forwards exact main SHA with fresh backup/rollback; confirms process/listener and file hashes; checks `/`, `/healthz`, `/main.js`, `/style.css`, both approved SVGs over loopback and HTTPS; runs exact Node suite and Chromium 1440/390/320; stores receipts. Mark LIVE only after all pass.
+
+RESULT=SOURCE_MERGED|NODE_7_OF_7_PRIOR_RECEIPT|ARCHIVE_15_OF_15_PRIOR_RECEIPT|PC01_SYNC_PENDING|HTTPS_CHROMIUM_PENDING|DONE=false
+
+---
+
 # LIVE STATE OVERRIDE — 2026-11-15 — ULTRACAR HCM V1.2.23 (BUILD 369) GOLDEN STABLE & ACCEPTED
 Authority: Direct Owner Acceptance ("Ok. Được rồi nha. Lưu bản chuẩn này lại. Lưu trạng thái mới nhất lên hệ thống luôn.") + Issue #5129.
 
