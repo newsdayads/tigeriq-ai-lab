@@ -1203,6 +1203,8 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
     expect(spec.args[5]).toContain('Cert:\\LocalMachine\\My');
     expect(spec.args[5]).toContain('2.5.29.37');
     expect(spec.args[5]).toContain('1.3.6.1.5.5.7.3.3');
+    expect(spec.args[5]).toContain('X509EnhancedKeyUsageExtension');
+    expect(spec.args[5]).toContain('CopyFrom');
     expect(spec.args[5]).toContain('EnhancedKeyUsages');
     expect(spec.args[5]).not.toMatch(/Export-PfxCertificate|Export-Certificate|Export-Clixml|Get-Content.*password/i);
   });
