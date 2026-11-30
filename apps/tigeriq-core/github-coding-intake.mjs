@@ -184,6 +184,10 @@ export function parseCodingIssue(issue){
     ||currentCodingValue(body,'SUPERSEDED_BY')
     ||currentCodingValue(body,'SUPERSEDED'))return null;
   if(currentCodingValue(body,'NO_SECURITY_BOUNDARY_CHANGE').toLowerCase()==='false')return null;
+  // Explicit canonical routing denials always take precedence over FULL AUTO.
+  // Native UI work must never create or rearm a Coding Lane objective.
+  if(exactFlag(body,'AUTO_DISPATCH','false')||exactFlag(body,'AUTONOMOUS_CODE','false')
+    ||currentCodingValue(body,'EXECUTION_SURFACE').toUpperCase()==='UI')return null;
   const ownerAutoResume=exactFlag(body,'OWNER_DIRECT','true')&&(
     /^(?:CONDITIONAL_AUTO_AFTER_VERIFIED_CORE_RECOVERY|AUTO)$/i.test(currentCodingValue(body,'RESUME_POLICY'))
     || exactFlag(body,'OWNER_DIRECT_FULL_AUTO','true')
