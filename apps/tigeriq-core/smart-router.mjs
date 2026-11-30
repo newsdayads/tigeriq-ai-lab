@@ -38,13 +38,15 @@ export function functionalRoutingReadiness(resource,{nowMs=Date.now(),successTtl
   return {ready:true,state:'READY',reason:'functional_success_recent',ageMs,failureStreak,lastSuccessAt,lastFailureAt};
 }
 
-export function functionalReprobeCandidates(resources,{nowMs=Date.now(),maxProbes=FUNCTIONAL_REPROBE_MAX}={}) {
+export function functionalReprobeCandidates(resources,{nowMs=Date.now(),maxProbes=FUNCTIONAL_REPROBE_MAX,routingOptions=null}={}) {
   const limit=Math.max(0,Math.min(10,Number(maxProbes)||0));
   if(!limit)return [];
   return (Array.isArray(resources)?resources:[])
     .map((resource,index)=>({resource,index,readiness:functionalRoutingReadiness(resource,{nowMs,requireEvidence:true})}))
     .filter(({resource,readiness})=>{
       if(resource?.enabled===false||cooldownActive(resource,nowMs))return false;
+      // Test non-evidence eligibility only; never use this projection to claim work.
+      if(routingOptions&&!scoreResource({...resource,functionalEvidence:null,functional_evidence:null},{...routingOptions,nowMs,requireFunctionalEvidence:false}).eligible)return false;
       return ['functional_success_missing','functional_success_stale','functional_failure_newer'].includes(String(readiness.reason||''));
     })
     .sort((a,b)=>Number(a.resource?.rank??50)-Number(b.resource?.rank??50)||a.index-b.index)
