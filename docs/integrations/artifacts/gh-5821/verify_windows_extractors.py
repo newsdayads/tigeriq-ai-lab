@@ -51,6 +51,22 @@ def windows_handle_metadata_is_safe(attributes: int, is_directory: bool,
     return size == len(b"NORMAL")
 
 
+def normalize_windows_final_path(path: str) -> str:
+    import ntpath
+
+    if path.startswith("\\\\?\\UNC\\"):
+        path = "\\\\" + path[8:]
+    elif path.startswith("\\\\?\\"):
+        path = path[4:]
+    return ntpath.normcase(ntpath.normpath(path))
+
+
+def windows_final_path_is_direct_child(final_path: str, parent_path: str) -> bool:
+    import ntpath
+
+    return normalize_windows_final_path(ntpath.dirname(final_path)) == normalize_windows_final_path(parent_path)
+
+
 def unsafe_reparse_points(destination: pathlib.Path) -> tuple[list[str], list[str]]:
     """Return all reparse-point paths and inspection errors; never follow a reparse point."""
     unsafe: list[str] = []
@@ -160,20 +176,14 @@ def _windows_open_verified_sentinel(destination: pathlib.Path) -> bool:
 
     handles = []
 
-    def normalized_final(path: str) -> str:
-        if path.startswith("\\\\?\\UNC\\"):
-            path = "\\\\" + path[8:]
-        elif path.startswith("\\\\?\\"):
-            path = path[4:]
-        return ntpath.normcase(ntpath.normpath(path))
-
     def open_component(path: pathlib.Path, want_directory: bool,
-                       expected_final: str | None = None):
+                       expected_parent: str | None = None,
+                       share_mode: int = FILE_SHARE_READ):
         access = FILE_READ_ATTRIBUTES | (0 if want_directory else GENERIC_READ)
         flags = FILE_FLAG_OPEN_REPARSE_POINT | (
             FILE_FLAG_BACKUP_SEMANTICS if want_directory else 0
         )
-        handle = create_file(str(path), access, FILE_SHARE_READ, None,
+        handle = create_file(str(path), access, share_mode, None,
                              OPEN_EXISTING, flags, None)
         if handle == INVALID_HANDLE_VALUE:
             return None
@@ -194,26 +204,44 @@ def _windows_open_verified_sentinel(destination: pathlib.Path) -> bool:
         if not length or length >= len(buffer):
             return None
         final_path = buffer.value
-        if expected_final is not None and normalized_final(final_path) != normalized_final(expected_final):
+        if expected_parent is not None and not windows_final_path_is_direct_child(
+            final_path, expected_parent
+        ):
             return None
         return final_path
 
     try:
-        # Do not compare the root handle's final path with the caller's spelling:
-        # Windows may return a volume-GUID path while the input uses a drive letter.
-        # The opened root handle is authoritative; resolve every child from that
-        # canonical final path and verify each subsequent opened handle against it.
-        root_final = open_component(destination, True)
-        if root_final is None:
+        # Walk from the volume root, pinning every ancestor handle. This avoids
+        # trusting an unverified pathname ancestor and avoids comparing a drive
+        # letter spelling with a volume-GUID final path.
+        absolute = ntpath.abspath(str(destination))
+        drive, tail = ntpath.splitdrive(absolute)
+        if not drive or not tail.startswith("\\\\"):
             return False
-        package_path = pathlib.Path(ntpath.join(root_final, "package"))
-        expected_package = ntpath.join(root_final, "package")
-        package_final = open_component(package_path, True, expected_package)
+        drive_root = pathlib.Path(drive + "\\\\")
+        current_final = open_component(
+            drive_root, True, share_mode=FILE_SHARE_READ | 0x00000002
+        )
+        if current_final is None:
+            return False
+        components = [part for part in tail.strip("\\\\").split("\\\\") if part]
+        for component in components:
+            child_path = pathlib.Path(ntpath.join(current_final, component))
+            child_final = open_component(child_path, True, expected_parent=current_final)
+            if child_final is None:
+                return False
+            current_final = child_final
+
+        package_path = pathlib.Path(ntpath.join(current_final, "package"))
+        package_final = open_component(
+            package_path, True, expected_parent=current_final
+        )
         if package_final is None:
             return False
         marker_path = pathlib.Path(ntpath.join(package_final, "normal.txt"))
-        expected_marker = ntpath.join(package_final, "normal.txt")
-        marker_final = open_component(marker_path, False, expected_marker)
+        marker_final = open_component(
+            marker_path, False, expected_parent=package_final
+        )
         if marker_final is None:
             return False
         data = ctypes.create_string_buffer(len(b"NORMAL") + 1)
@@ -487,6 +515,14 @@ def self_test() -> dict:
         )
         tests["windows_wrong_sentinel_size_rejected"] = not windows_handle_metadata_is_safe(
             0, False, False, 5
+        )
+        tests["windows_final_child_parent_match"] = windows_final_path_is_direct_child(
+            "\\\\\\\\?\\\\C:\\\\root\\\\package",
+            "\\\\\\\\?\\\\C:\\\\root",
+        )
+        tests["windows_final_child_escape_rejected"] = not windows_final_path_is_direct_child(
+            "\\\\\\\\?\\\\C:\\\\root-evil\\\\package",
+            "\\\\\\\\?\\\\C:\\\\root",
         )
 
         with patch(__name__ + ".unsafe_reparse_points", return_value=(["package/link"], [])), \
