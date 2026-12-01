@@ -91,3 +91,15 @@ Isolated scanner-logic tests run in this session:
 - These tests exercise the scanner logic in isolation. They do **not** constitute `python -m py_compile verify_bundle.py` or `python verify_bundle.py --self-test` against the exact GitHub branch file.
 
 PR #5897 remains Draft pending exact-source full-suite execution and independent review. No package execution, HyperFrames runtime activation, Windows extraction, network canary, merge, or publication is claimed.
+
+
+## Strict parser hardening — 2026-12-02
+
+Verifier source blob: `4a558146677860f24b5689ea030437f6cddcc0e0`.
+
+Three additional fail-closed checks and regression fixtures were added to the Draft PR:
+- Reject duplicate HTML attributes before building the attribute map, preventing parser/browser first-vs-last attribute interpretation differences.
+- Reject CSS backslash escapes in HTML style attributes/style blocks and SVG style attributes/style blocks. This deliberately uses a conservative rejection rule rather than attempting CSS escape decoding.
+- Require balanced, correctly nested HTML start/end tags and reject unclosed elements. This is a strict accepted-markup subset check using Python HTMLParser; it is not a WHATWG HTML5 parser and does not claim full browser-equivalent parsing.
+
+Added self-test fixtures: duplicate `http-equiv` attributes, escaped CSS `url()`, and malformed HTML nesting. The source test suite now contains 26 adversarial cases by static count. **The exact-source `py_compile` and full `--self-test` have NOT been run in this session**, so no PASS is claimed. These changes remain pending local exact-source execution and independent review.
