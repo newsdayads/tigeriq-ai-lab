@@ -122,20 +122,20 @@ test('NV10 review requires explicit API Doctor or SRE specialty or Owner reviewe
   assert.equal(s.route,'CORE_REVIEW');assert.equal(s.workerId,'NV10');assert.equal(s.reviewRoutingReason,'OWNER_EXPLICIT_REVIEWER');
 });
 
-test('API reviewer fallback is explicit and carries an NV03 unavailable reason',()=>{
+test('archived API reviewer is rejected even with an old fallback grant',()=>{
   let s=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=review\nPREFERRED_REVIEWER=NV17\nREVIEW_FALLBACK_EMPLOYEE=NV17\nREVIEW_FALLBACK_REASON=NV03_UNAVAILABLE');
-  assert.equal(s.route,'CORE_REVIEW');assert.equal(s.workerId,'NV17');assert.match(s.reviewRoutingReason,/NV03_UNAVAILABLE_FALLBACK/);
+  assert.equal(s.route,'UI');assert.equal(s.workerId,'NV03');assert.equal(s.reviewRoutingReason,'NV03_PRIMARY_GENERIC_REVIEW');
   s=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=review\nPREFERRED_REVIEWER=NV17');
   assert.equal(s.route,'UI');assert.equal(s.workerId,'NV03');assert.equal(s.reviewRoutingReason,'NV03_PRIMARY_GENERIC_REVIEW');
 });
 
-test('generic CORE_REVIEW surface prefers NV03 UI; API reviewer needs explicit valid fallback',()=>{
+test('generic CORE_REVIEW surface prefers NV03 UI and rejects retired API fallback',()=>{
   let s=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=review\nEXECUTION_SURFACE=CORE_REVIEW');
   assert.equal(s.route,'UI');assert.equal(s.workerId,'NV03');assert.equal(s.autonomous,true);assert.equal(s.reviewRoutingReason,'NV03_PRIMARY_GENERIC_REVIEW');
   s=classifyWorkOrder('PRIORITY=P2\nCAPABILITY=review\nEXECUTION_SURFACE=CORE_REVIEW\nPREFERRED_REVIEWER=NV17');
   assert.equal(s.route,'UI');assert.equal(s.workerId,'NV03');assert.equal(s.requestedReviewer,'NV17');
   s=classifyWorkOrder('PRIORITY=P2\nCAPABILITY=review\nEXECUTION_SURFACE=CORE_REVIEW\nPREFERRED_REVIEWER=NV17\nREVIEW_FALLBACK_EMPLOYEE=NV17\nREVIEW_FALLBACK_REASON=NV03_UNAVAILABLE');
-  assert.equal(s.route,'CORE_REVIEW');assert.equal(s.workerId,'NV17');assert.match(s.reviewRoutingReason,/NV03_UNAVAILABLE_FALLBACK/);
+  assert.equal(s.route,'UI');assert.equal(s.workerId,'NV03');assert.equal(s.reviewRoutingReason,'NV03_PRIMARY_GENERIC_REVIEW');
 });
 
 test('read-only final review without explicit capability uses NV03 review route',()=>{

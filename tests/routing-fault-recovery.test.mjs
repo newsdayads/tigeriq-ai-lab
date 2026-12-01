@@ -54,21 +54,21 @@ describe('GitHub auto-work resource wait consistency',()=>{
 });
 
 
-describe('NV17 source-authorized zero-cost GitHub auto-work routing',()=>{
-  const defaults=['NV10','NV11','NV12'];
+describe('retired API cohort stays excluded from GitHub auto-work routing',()=>{
+  const defaults=['NV10','NV11','NV12','NV21'];
   const base={kind:'github_api_autowork',objective_metadata:{
     targetWorker:'NV17',ownerDirect:true,admissionMode:'SAFE_P1_P5_POLICY'
   }};
-  it('admits only the explicitly targeted NV17 under owner-direct safe P1-P5 policy',()=>{
-    expect(githubAutoworkEmployeeAllowlist(base,defaults)).toEqual(['NV17']);
-    expect(githubAutoworkEmployeeAllowlist({...base,objective_metadata:{...base.objective_metadata,targetWorker:'nv17'}},defaults)).toEqual(['NV17']);
+  it('does not resurrect NV17 through historical Owner target metadata',()=>{
+    expect(githubAutoworkEmployeeAllowlist(base,defaults)).toEqual(['NV10']);
+    expect(githubAutoworkEmployeeAllowlist({...base,objective_metadata:{...base.objective_metadata,targetWorker:'nv17'}},defaults)).toEqual(['NV10']);
   });
-  it('keeps the existing NV10-NV12 default for other jobs and untrusted targets',()=>{
-    expect(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork'},defaults)).toEqual(defaults);
-    expect(githubAutoworkEmployeeAllowlist({...base,objective_metadata:{...base.objective_metadata,ownerDirect:false}},defaults)).toEqual(defaults);
-    expect(githubAutoworkEmployeeAllowlist({...base,objective_metadata:{...base.objective_metadata,admissionMode:'LEGACY_EXECUTION_FLAGS'}},defaults)).toEqual(defaults);
-    expect(githubAutoworkEmployeeAllowlist({...base,objective_metadata:{...base.objective_metadata,targetWorker:'NV14'}},defaults)).toEqual(defaults);
-    expect(githubAutoworkEmployeeAllowlist({...base,kind:'github_review'},defaults)).toEqual(defaults);
+  it('keeps only active eligible baseline workers without adding a new route',()=>{
+    expect(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork'},defaults)).toEqual(['NV10']);
+    expect(githubAutoworkEmployeeAllowlist({...base,objective_metadata:{...base.objective_metadata,ownerDirect:false}},defaults)).toEqual(['NV10']);
+    expect(githubAutoworkEmployeeAllowlist({...base,objective_metadata:{...base.objective_metadata,admissionMode:'LEGACY_EXECUTION_FLAGS'}},defaults)).toEqual(['NV10']);
+    expect(githubAutoworkEmployeeAllowlist({...base,objective_metadata:{...base.objective_metadata,targetWorker:'NV14'}},defaults)).toEqual(['NV10']);
+    expect(githubAutoworkEmployeeAllowlist({...base,kind:'github_review'},defaults)).toEqual(['NV10']);
   });
   it('filters paid, missing-tier and unsupported resources before both claim and queue projection',()=>{
     expect(githubAutoworkZeroCostResource(base,{cost_tier:'FREE'})).toBe(true);
