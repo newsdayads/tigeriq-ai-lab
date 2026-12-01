@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from typing import Callable
 
 FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+_OPEN_SUPPORTS_DIR_FD = os.open in getattr(os, "supports_dir_fd", set())
 
 
 def within(path: pathlib.Path, root: pathlib.Path) -> bool:
@@ -36,6 +37,34 @@ def has_reparse_point(st: os.stat_result, is_symlink: bool = False, is_junction:
     if attributes is not None and attributes & FILE_ATTRIBUTE_REPARSE_POINT:
         return True
     return is_symlink or is_junction
+
+
+def windows_handle_metadata_is_safe(attributes: int, is_directory: bool,
+                                     want_directory: bool, size: int) -> bool:
+    """Validate metadata obtained from an already-opened Windows handle."""
+    if attributes & FILE_ATTRIBUTE_REPARSE_POINT:
+        return False
+    if bool(is_directory) != want_directory:
+        return False
+    if want_directory:
+        return bool(attributes & 0x0010)
+    return size == len(b"NORMAL")
+
+
+def normalize_windows_final_path(path: str) -> str:
+    import ntpath
+
+    if path.startswith("\\\\?\\UNC\\"):
+        path = "\\\\" + path[8:]
+    elif path.startswith("\\\\?\\"):
+        path = path[4:]
+    return ntpath.normcase(ntpath.normpath(path))
+
+
+def windows_final_path_is_direct_child(final_path: str, parent_path: str) -> bool:
+    import ntpath
+
+    return normalize_windows_final_path(ntpath.dirname(final_path)) == normalize_windows_final_path(parent_path)
 
 
 def unsafe_reparse_points(destination: pathlib.Path) -> tuple[list[str], list[str]]:
@@ -89,26 +118,187 @@ def unsafe_reparse_points(destination: pathlib.Path) -> tuple[list[str], list[st
     return unsafe, errors
 
 
-def benign_extraction_verified(destination: pathlib.Path) -> bool:
-    # Inspect each component without following links; only read the small,
-    # regular sentinel after all ancestors have passed the metadata checks.
-    marker = destination / "package" / "normal.txt"
+def _windows_open_verified_sentinel(destination: pathlib.Path) -> bool:
+    """Open and validate each Windows path component by handle, failing closed.
+
+    OPEN_REPARSE_POINT prevents following the final component. Handles are kept
+    open with read-only sharing so a concurrent writer/renamer cannot replace
+    an already-validated directory or sentinel during the verification window.
+    """
+    import ctypes
+    import ntpath
+    from ctypes import wintypes
+
+    FILE_READ_ATTRIBUTES = 0x0080
+    GENERIC_READ = 0x80000000
+    FILE_SHARE_READ = 0x00000001
+    OPEN_EXISTING = 3
+    FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
+    FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
+    FILE_ATTRIBUTE_DIRECTORY = 0x0010
+    FILE_ATTRIBUTE_REPARSE_POINT = 0x0400
+    FILE_ATTRIBUTE_TAG_INFO = 9
+    FILE_STANDARD_INFO = 1
+    INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+
+    class FILE_ATTRIBUTE_TAG_INFO_STRUCT(ctypes.Structure):
+        _fields_ = [("FileAttributes", wintypes.DWORD), ("ReparseTag", wintypes.DWORD)]
+
+    class FILE_STANDARD_INFO_STRUCT(ctypes.Structure):
+        _fields_ = [
+            ("AllocationSize", ctypes.c_longlong),
+            ("EndOfFile", ctypes.c_longlong),
+            ("NumberOfLinks", wintypes.DWORD),
+            ("DeletePending", wintypes.BOOLEAN),
+            ("Directory", wintypes.BOOLEAN),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+        wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    ]
+    create_file.restype = wintypes.HANDLE
+    get_info = kernel32.GetFileInformationByHandleEx
+    get_info.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    get_info.restype = wintypes.BOOL
+    get_final = kernel32.GetFinalPathNameByHandleW
+    get_final.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
+    get_final.restype = wintypes.DWORD
+    read_file = kernel32.ReadFile
+    read_file.argtypes = [wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD,
+                          ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID]
+    read_file.restype = wintypes.BOOL
+    close_handle = kernel32.CloseHandle
+    close_handle.argtypes = [wintypes.HANDLE]
+    close_handle.restype = wintypes.BOOL
+
+    handles = []
+
+    def open_component(path: pathlib.Path, want_directory: bool,
+                       expected_parent: str | None = None,
+                       share_mode: int = FILE_SHARE_READ):
+        access = FILE_READ_ATTRIBUTES | (0 if want_directory else GENERIC_READ)
+        flags = FILE_FLAG_OPEN_REPARSE_POINT | (
+            FILE_FLAG_BACKUP_SEMANTICS if want_directory else 0
+        )
+        handle = create_file(str(path), access, share_mode, None,
+                             OPEN_EXISTING, flags, None)
+        if handle == INVALID_HANDLE_VALUE:
+            return None
+        handles.append(handle)
+        tag = FILE_ATTRIBUTE_TAG_INFO_STRUCT()
+        standard = FILE_STANDARD_INFO_STRUCT()
+        if not get_info(handle, FILE_ATTRIBUTE_TAG_INFO, ctypes.byref(tag), ctypes.sizeof(tag)):
+            return None
+        if not get_info(handle, FILE_STANDARD_INFO, ctypes.byref(standard), ctypes.sizeof(standard)):
+            return None
+        if not windows_handle_metadata_is_safe(
+            tag.FileAttributes, bool(standard.Directory), want_directory,
+            standard.EndOfFile
+        ):
+            return None
+        buffer = ctypes.create_unicode_buffer(32768)
+        length = get_final(handle, buffer, len(buffer), 0)
+        if not length or length >= len(buffer):
+            return None
+        final_path = buffer.value
+        if expected_parent is not None and not windows_final_path_is_direct_child(
+            final_path, expected_parent
+        ):
+            return None
+        return final_path
+
     try:
-        for path in (destination, destination / "package", marker):
-            st = path.lstat()
-            if os.name == "nt" and not hasattr(st, "st_file_attributes"):
+        # Walk from the volume root, pinning every ancestor handle. This avoids
+        # trusting an unverified pathname ancestor and avoids comparing a drive
+        # letter spelling with a volume-GUID final path.
+        absolute = ntpath.abspath(str(destination))
+        drive, tail = ntpath.splitdrive(absolute)
+        if not drive or not tail.startswith("\\"):
+            return False
+        drive_root = pathlib.Path(drive + "\\")
+        current_final = open_component(
+            drive_root, True, share_mode=FILE_SHARE_READ | 0x00000002
+        )
+        if current_final is None:
+            return False
+        components = [part for part in tail.strip("\\").split("\\") if part]
+        for component in components:
+            child_path = pathlib.Path(ntpath.join(current_final, component))
+            child_final = open_component(child_path, True, expected_parent=current_final)
+            if child_final is None:
                 return False
-            if has_reparse_point(st, stat.S_ISLNK(st.st_mode)):
-                return False
-            if path == marker:
-                if not stat.S_ISREG(st.st_mode) or st.st_size != len(b"NORMAL"):
-                    return False
-            elif not stat.S_ISDIR(st.st_mode):
-                return False
-        with marker.open("rb") as stream:
-            return stream.read(len(b"NORMAL") + 1) == b"NORMAL"
-    except OSError:
+            current_final = child_final
+
+        package_path = pathlib.Path(ntpath.join(current_final, "package"))
+        package_final = open_component(
+            package_path, True, expected_parent=current_final
+        )
+        if package_final is None:
+            return False
+        marker_path = pathlib.Path(ntpath.join(package_final, "normal.txt"))
+        marker_final = open_component(
+            marker_path, False, expected_parent=package_final
+        )
+        if marker_final is None:
+            return False
+        data = ctypes.create_string_buffer(len(b"NORMAL") + 1)
+        bytes_read = wintypes.DWORD()
+        if not read_file(handles[-1], data, len(data), ctypes.byref(bytes_read), None):
+            return False
+        return bytes_read.value == len(b"NORMAL") and data.raw[:len(b"NORMAL")] == b"NORMAL"
+    except (OSError, ValueError):
         return False
+    finally:
+        for handle in reversed(handles):
+            close_handle(handle)
+
+
+def benign_extraction_verified(destination: pathlib.Path) -> bool:
+    """Verify the sentinel through pinned, no-follow handles; never reopen by pathname."""
+    if os.name == "nt":
+        return _windows_open_verified_sentinel(destination)
+
+    # POSIX: walk from the filesystem root using directory descriptors. O_NOFOLLOW
+    # is applied to every component; dir_fd-relative opens prevent pathname swaps
+    # between validation and use. Keep all descriptors alive until the bounded read.
+    required = ("O_NOFOLLOW", "O_DIRECTORY")
+    if any(not hasattr(os, flag) for flag in required) or not _OPEN_SUPPORTS_DIR_FD:
+        return False
+    flags_dir = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    flags_file = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+    descriptors: list[int] = []
+    try:
+        absolute = pathlib.Path(os.path.abspath(destination))
+        current_fd = os.open("/", flags_dir)
+        descriptors.append(current_fd)
+        for component in absolute.parts[1:]:
+            next_fd = os.open(component, flags_dir, dir_fd=current_fd)
+            descriptors.append(next_fd)
+            current_fd = next_fd
+            if not stat.S_ISDIR(os.fstat(current_fd).st_mode):
+                return False
+        package_fd = os.open("package", flags_dir, dir_fd=current_fd)
+        descriptors.append(package_fd)
+        if not stat.S_ISDIR(os.fstat(package_fd).st_mode):
+            return False
+        marker_fd = os.open("normal.txt", flags_file, dir_fd=package_fd)
+        descriptors.append(marker_fd)
+        marker_stat = os.fstat(marker_fd)
+        if not stat.S_ISREG(marker_stat.st_mode) or marker_stat.st_size != len(b"NORMAL"):
+            return False
+        data = os.read(marker_fd, len(b"NORMAL") + 1)
+        return data == b"NORMAL"
+    except (OSError, ValueError):
+        return False
+    finally:
+        for descriptor in reversed(descriptors):
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
 
 
 def add_symlink(zf: zipfile.ZipFile, name: str, target: str) -> None:
@@ -242,9 +432,40 @@ def self_test() -> dict:
             "synthetic_junction_reparse_flag": has_reparse_point(fake_junction),
             "ordinary_directory_not_reparse": not has_reparse_point(fake_plain),
             "symlink_without_windows_attributes": has_reparse_point(fake_no_metadata, is_symlink=True),
-            "symlink_tree_detected": symlink_result == "PASS",
+            "symlink_tree_detection_or_explicit_skip": symlink_result in ("PASS", "SKIP_UNAVAILABLE"),
             "path_containment_baseline": within(destination / "package", destination),
         }
+        skipped_tests = [] if symlink_result == "PASS" else ["actual_symlink_creation_unavailable"]
+        # Exercise the recursive scanner's nested reparse handling even on hosts
+        # where Windows symlink creation is not permitted.
+        synthetic_file = destination / "synthetic-entry"
+        synthetic_file.write_text("x", encoding="utf-8")
+
+        class SyntheticReparseEntry:
+            path = str(synthetic_file)
+
+            def stat(self, *, follow_symlinks=True):
+                return SimpleNamespace(
+                    st_mode=stat.S_IFLNK,
+                    st_file_attributes=FILE_ATTRIBUTE_REPARSE_POINT,
+                )
+
+            def is_symlink(self):
+                return True
+
+        class SyntheticScandir:
+            def __enter__(self):
+                return iter([SyntheticReparseEntry()])
+
+            def __exit__(self, exc_type, exc, traceback):
+                return False
+
+        from unittest.mock import MagicMock, patch
+        with patch(__name__ + ".os.scandir", return_value=SyntheticScandir()):
+            nested_detected, nested_errors = unsafe_reparse_points(destination)
+        tests["nested_reparse_entry_detected"] = (
+            nested_detected == ["synthetic-entry"] and not nested_errors
+        )
         sentinel_root = root / "sentinel-test"
         (sentinel_root / "package").mkdir(parents=True)
         tests["missing_benign_sentinel_rejected"] = not benign_extraction_verified(sentinel_root)
@@ -252,9 +473,30 @@ def self_test() -> dict:
         tests["valid_benign_sentinel_accepted"] = benign_extraction_verified(sentinel_root)
         (sentinel_root / "package" / "normal.txt").write_text("WRONG", encoding="utf-8")
         tests["wrong_benign_sentinel_rejected"] = not benign_extraction_verified(sentinel_root)
-        # Deterministic mocks also cover the Windows metadata path on hosts
-        # that do not grant creation of real symlinks or junctions.
-        from unittest.mock import MagicMock, patch
+        # Deterministic mocks cover path-race behavior on POSIX hosts.
+        if os.name != "nt" and hasattr(os, "O_NOFOLLOW") and os.open in os.supports_dir_fd:
+            race_root = root / "race-sentinel"
+            race_package = race_root / "package"
+            race_package.mkdir(parents=True)
+            (race_package / "normal.txt").write_bytes(b"NORMAL")
+            outside_marker = root / "outside-secret.txt"
+            outside_marker.write_bytes(b"OUTSIDE_SECRET")
+            real_open = os.open
+            swapped = {"done": False}
+
+            def swap_before_sentinel_open(path, flags, *args, **kwargs):
+                if path == "normal.txt" and kwargs.get("dir_fd") is not None and not swapped["done"]:
+                    (race_package / "normal.txt").unlink()
+                    (race_package / "normal.txt").symlink_to(outside_marker)
+                    swapped["done"] = True
+                return real_open(path, flags, *args, **kwargs)
+
+            with patch(__name__ + ".os.open", side_effect=swap_before_sentinel_open):
+                race_accepted = benign_extraction_verified(race_root)
+            tests["sentinel_swap_before_open_rejected"] = (
+                swapped["done"] and not race_accepted
+                and outside_marker.read_bytes() == b"OUTSIDE_SECRET"
+            )
 
         dangling = MagicMock(spec=pathlib.Path)
         dangling.exists.return_value = False
@@ -265,21 +507,23 @@ def self_test() -> dict:
         tests["dangling_root_reparse_detected"] = unsafe_reparse_points(dangling) == (["."], [])
         tests["dangling_root_does_not_follow_exists"] = not dangling.exists.called
 
-        regular_dir = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0)
-        regular_file = SimpleNamespace(st_mode=stat.S_IFREG, st_file_attributes=0, st_size=6)
-        for bad_component in (0, 1, 2):
-            parent = MagicMock(spec=pathlib.Path)
-            package = MagicMock(spec=pathlib.Path)
-            marker = MagicMock(spec=pathlib.Path)
-            parent.__truediv__.return_value = package
-            package.__truediv__.return_value = marker
-            parts = (parent, package, marker)
-            for part, metadata in zip(parts, (regular_dir, regular_dir, regular_file)):
-                part.lstat.return_value = metadata
-            parts[bad_component].lstat.return_value = fake_junction
-            tests[f"sentinel_reparse_component_{bad_component}_rejected_without_open"] = (
-                not benign_extraction_verified(parent) and not marker.open.called
-            )
+        tests["windows_directory_handle_metadata_accepted"] = windows_handle_metadata_is_safe(
+            0x0010, True, True, 0
+        )
+        tests["windows_reparse_directory_handle_rejected"] = not windows_handle_metadata_is_safe(
+            0x0010 | FILE_ATTRIBUTE_REPARSE_POINT, True, True, 0
+        )
+        tests["windows_wrong_sentinel_size_rejected"] = not windows_handle_metadata_is_safe(
+            0, False, False, 5
+        )
+        tests["windows_final_child_parent_match"] = windows_final_path_is_direct_child(
+            r"\\?\C:\root\package",
+            r"\\?\C:\root",
+        )
+        tests["windows_final_child_escape_rejected"] = not windows_final_path_is_direct_child(
+            r"\\?\C:\root-evil\package",
+            r"\\?\C:\root",
+        )
 
         with patch(__name__ + ".unsafe_reparse_points", return_value=(["package/link"], [])), \
              patch(__name__ + ".benign_extraction_verified") as read_marker, \
@@ -293,8 +537,9 @@ def self_test() -> dict:
             tests["inspection_error_never_reads_marker"] = receipt["status"] == "INCONCLUSIVE" and not read_marker.called
 
         return {"status": "PASS" if all(tests.values()) else "FAIL", "tests": tests,
+                "skipped": skipped_tests,
                 "detected_reparse_paths": unsafe_reparse_points(destination)[0] if symlink_result == "PASS" else [],
-                "scope": "portable detector tests; synthetic reparse attribute; actual NTFS junction/native extraction still requires Windows"}
+                "scope": "handle-metadata and no-follow detector tests; actual NTFS junction/native extraction still requires Windows"}
 
 
 def main() -> int:
