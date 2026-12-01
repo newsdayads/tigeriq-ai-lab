@@ -1,3 +1,5 @@
+import {isRetiredCloudApi} from '../shared/legacy-cloud-api-retirement.mjs';
+
 // Restrict explicitly local-only API objectives at the job router boundary.
 // An instruction inside an AI prompt is NOT an enforceable provider restriction.
 export function normalizeObjectiveRoutingProfile(value) {
@@ -37,20 +39,12 @@ export function effectiveCoreJobRoutingProfile(job={}) {
 }
 
 
-// A direct Owner Work Order may pin a genuinely provisioned FREE worker even
-// when it is outside the small default GitHub coordination pool. Never widen
-// untargeted autowork, legacy intake, or another worker's allowed scope.
+// Archived resources are never re-admitted by old target metadata. The existing
+// targetWorker filter still protects explicitly targeted jobs from silent handoff.
 export function githubAutoworkEmployeeAllowlist(job={},baseline=[]){
-  const defaults=[...new Set((Array.isArray(baseline)?baseline:[])
-    .map(id=>String(id||'').trim().toUpperCase()).filter(Boolean))];
-  const meta=job?.objective_metadata||{};
-  const target=String(meta.targetWorker||'').trim().toUpperCase();
-  return job?.kind==='github_api_autowork'
-    && meta.ownerDirect===true
-    && meta.admissionMode==='SAFE_P1_P5_POLICY'
-    && target==='NV17'
-    ? ['NV17']
-    : defaults;
+  return [...new Set((Array.isArray(baseline)?baseline:[])
+    .map(id=>String(id||'').trim().toUpperCase())
+    .filter(id=>id&&!isRetiredCloudApi(id)&&!['NV01','NV05','NV21'].includes(id)))];
 }
 
 // The source-level target override cannot authorize a paid resource. Keep
