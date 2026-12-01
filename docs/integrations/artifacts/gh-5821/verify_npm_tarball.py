@@ -86,6 +86,8 @@ def _decompress_tar(raw: bytes, limit: int = MAX_UNCOMPRESSED_TAR_BYTES) -> byte
     return bytes(output)
 
 def _validate_tar_end_marker(unpacked_tar: bytes, end_offset: int) -> None:
+    if len(unpacked_tar) % 512 != 0:
+        raise Reject("tar stream is not aligned to 512-byte blocks")
     if end_offset % 512 != 0:
         raise Reject("tar end offset is not aligned to 512-byte blocks")
     marker_end = end_offset + 1024
@@ -301,6 +303,8 @@ def self_test() -> dict:
         reject_raw_archive("truncated_member_payload", gzip.compress(truncated_payload))
         reject_raw_archive("missing_tar_end_marker", gzip.compress(complete_tar[:end_offset]))
         reject_raw_archive("single_tar_end_marker", gzip.compress(complete_tar[:end_offset + 512]))
+        reject_raw_archive("misaligned_zero_padding", gzip.compress(complete_tar + b"\\0"))
+        reject_raw_archive("nonzero_after_tar_end_marker", gzip.compress(complete_tar + b"junk"))
         return {"result":"PASS","valid_fixture":"PASS","rejected_cases":cases,
                 "case_count":len(cases),"scope":"synthetic-tarballs-only; no package installation or filesystem extraction"}
 
