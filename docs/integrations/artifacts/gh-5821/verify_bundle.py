@@ -122,7 +122,6 @@ class HTMLAudit(HTMLParser):
             if key == "style":
                 for error in css_reference_errors(value):
                     self.errors.append(f"{tag}[style]={error}")
-                    self.errors.append(f"{tag}[style]=remote CSS URL")
             if key == "src" and re.fullmatch(r"scene-0[1-3]\.svg", value): self.refs.add(value)
     def handle_startendtag(self, tag, attrs):
         tag = tag.lower()
@@ -174,7 +173,7 @@ def verify(path, require_ffprobe=False):
     for n,digest in hashes.items():
         if hashlib.sha256(data[n]).hexdigest()!=digest: raise Reject(f"SHA-256 mismatch: {n}")
     for n in {"architecture.svg",*SCENES}:
-        if re.search(rb"(?is)<\\?xml-stylesheet\\b|<!DOCTYPE\\b|<!ENTITY\\b", data[n]):
+        if re.search(rb"(?is)<\?xml-stylesheet\b|<!DOCTYPE\b|<!ENTITY\b", data[n]):
             raise Reject(f"SVG DTD/entity/stylesheet processing instruction forbidden: {n}")
         try: root=ET.fromstring(data[n])
         except ET.ParseError as e: raise Reject(f"invalid SVG XML {n}: {e}")
@@ -282,8 +281,8 @@ def self_test():
             ("svg_script",mutated("svg_script",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><script>fetch(\'https://example.invalid\')</script></svg>'}),refresh=True),"active SVG element"),
             ("svg_foreign_object",mutated("svg_foreign_object",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><foreignObject width="1" height="1"/></svg>'}),refresh=True),"active SVG element"),
             ("svg_event_handler",mutated("svg_event_handler",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect onload="fetch(\'https://example.invalid\')"/></svg>'}),refresh=True),"SVG event handler"),
-            ("svg_data_css",mutated("svg_data_css",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect style="fill:url(data:text/html,boom)"/></svg>'}),refresh=True),"remote SVG style"),
-            ("svg_file_css",mutated("svg_file_css",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><style>.x{fill:url(file:///etc/passwd)}</style></svg>'}),refresh=True),"remote SVG style/font"),
+            ("svg_data_css",mutated("svg_data_css",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect style="fill:url(data:text/html,boom)"/></svg>'}),refresh=True),"non-fragment CSS URL"),
+            ("svg_file_css",mutated("svg_file_css",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><style>.x{fill:url(file:///etc/passwd)}</style></svg>'}),refresh=True),"non-fragment CSS URL"),
             ("html_inline_svg",mutated("html_inline_svg",change=lambda x:x.update({"pilot-video.html":b'<svg><script>alert(1)</script></svg><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"active embedded content"),
             ("iframe_srcdoc",mutated("iframe_srcdoc",change=lambda x:x.update({"pilot-video.html":b'<iframe srcdoc="<script>alert(1)</script>"></iframe><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"srcdoc"),
             ("object_data",mutated("object_data",change=lambda x:x.update({"pilot-video.html":b'<object data="data:text/html,boom"></object><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"active embedded content"),
