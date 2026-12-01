@@ -822,6 +822,7 @@ function Invoke-RuntimeRollback([string]$previousRuntimeSha,[string]$remote,[has
   if($previousRuntimeSha){
     git -C $runtimeRepo reset --hard $previousRuntimeSha|Out-Null
     if($LASTEXITCODE -ne 0){throw 'RUNTIME_ROLLBACK_RESET_FAILED'}
+    if((Head $runtimeRepo 'HEAD') -cne $previousRuntimeSha){throw 'RUNTIME_ROLLBACK_HEAD_MISMATCH'}
     Save-RuntimeSourceState $previousRuntimeSha $remote $previousRuntimeSha
     if(-not $CanaryMode){
       Sync-Launchers
@@ -829,6 +830,7 @@ function Invoke-RuntimeRollback([string]$previousRuntimeSha,[string]$remote,[has
       $script:liveStatusBridgeReconcile=Invoke-LiveStatusBridgeReconcile
       if($impact.updater){Sync-UpdaterRuntime}
       $script:mcpGatewaySync=Sync-McpFunnelGatewayRuntime
+      if([string]$script:mcpGatewaySync.action -eq 'blocked'){throw 'RUNTIME_ROLLBACK_MCP_SYNC_FAILED'}
     }
   }else{
     if($CanaryMode){throw 'ROLLBACK_CANARY_PREVIOUS_SHA_REQUIRED'}
@@ -837,21 +839,22 @@ function Invoke-RuntimeRollback([string]$previousRuntimeSha,[string]$remote,[has
   }
   if($impact.core){
     $restartActions.Add('core')
-    if(-not $CanaryMode){$null=Restart-Core $null}
+    if(-not $CanaryMode){if(-not(Restart-Core $null)){throw 'RUNTIME_ROLLBACK_CORE_HEALTH_FAILED'}}
   }
   if($impact.web){
     $restartActions.Add('web')
-    if(-not $CanaryMode -and (Task-Exists $webTask)){Sync-WebRuntime;$null=Restart-ServiceTask $webTask 'http://100.97.23.87:8796/health' $webPath}
+    if(-not $CanaryMode){if(-not(Task-Exists $webTask)){throw 'RUNTIME_ROLLBACK_WEB_TASK_MISSING'};Sync-WebRuntime;if(-not(Restart-ServiceTask $webTask 'http://100.97.23.87:8796/health' $webPath)){throw 'RUNTIME_ROLLBACK_WEB_HEALTH_FAILED'}}
   }
   if($impact.coding){
     $restartActions.Add('coding')
-    if(-not $CanaryMode -and (Task-Exists $codingTask)){$null=Restart-ServiceTask $codingTask 'http://127.0.0.1:8797/health' $codingPath $legacyCodingPath}
+    if(-not $CanaryMode){if(-not(Task-Exists $codingTask)){throw 'RUNTIME_ROLLBACK_CODING_TASK_MISSING'};if(-not(Restart-ServiceTask $codingTask 'http://127.0.0.1:8797/health' $codingPath $legacyCodingPath)){throw 'RUNTIME_ROLLBACK_CODING_HEALTH_FAILED'}}
   }
   if($impact.openclaw){
     $restartActions.Add('openclaw')
-    if(-not $CanaryMode -and (Task-Exists $openclawTask)){$null=Restart-OpenClawGateway;$rollbackTree=OpenClaw-TreeSha;if($rollbackTree){Save-OpenClawAppliedState $rollbackTree}}
+    if(-not $CanaryMode){if(-not(Task-Exists $openclawTask)){throw 'RUNTIME_ROLLBACK_OPENCLAW_TASK_MISSING'};if(-not(Restart-OpenClawGateway)){throw 'RUNTIME_ROLLBACK_OPENCLAW_HEALTH_FAILED'};$rollbackTree=OpenClaw-TreeSha;if($rollbackTree){Save-OpenClawAppliedState $rollbackTree}}
   }
   $mcpRollback=if(-not $CanaryMode){Reconcile-McpFunnelGatewayRuntime $previousRuntimeSha}else{$null}
+  if(-not $CanaryMode -and [string]$mcpRollback.action -eq 'blocked'){throw 'RUNTIME_ROLLBACK_MCP_RECONCILE_FAILED'}
   if($mcpViewTouched -and (Get-Command Restart-ApiHealthViewGateway -ErrorAction SilentlyContinue)){$null=Restart-ApiHealthViewGateway}
   return [ordered]@{
     previousRuntimeSha=$previousRuntimeSha
@@ -983,8 +986,10 @@ while($true){
       }
     }catch{
       $failure=$_.Exception.Message
-      $null=Invoke-RuntimeRollback $previousRuntimeSha $remote $impact
-      Save-ReleaseAttempt $releaseApproval.requestId $remote $previousRuntimeSha 'ROLLED_BACK'
+      try{
+        $null=Invoke-RuntimeRollback $previousRuntimeSha $remote $impact
+        Save-ReleaseAttempt $releaseApproval.requestId $remote $previousRuntimeSha 'ROLLED_BACK'
+      }catch{throw ('RECOVERY_REQUIRED:ROLLBACK_UNVERIFIED:'+ $_.Exception.Message)}
       throw ('ROLLED_BACK:'+ $failure)
     }
     $newCore=HealthInfo 'http://100.97.23.87:8795/health'
@@ -993,7 +998,7 @@ while($true){
     if($mcpViewReceipt){Save-ApiHealthViewAppliedState $remote $mcpViewReceipt}
     Save-State @{result='UPDATED';appChromeTaskBlueprint=$appChromeTaskBlueprintState;liveStatusBridgeSync=$liveStatusBridgeSync;liveStatusBridgeReconcile=$liveStatusBridgeReconcile;appChromeInstall=$appChromeInstall;installedSha=$remote;gateSha=$gateSha;previousSha=$previousRuntimeSha;runtimeSource=$runtimeRepo;appChromeRecovery=$appChromeRecovery;legacyLifecycleRetire=$legacyLifecycleRetire;changedPaths=$changed;impact=$impact;updaterTaskTarget=$updaterTaskTarget;openclawReconcile=$openclawReconcile;openclawCanary=$openclawCanary;corePid=if($newCore){[int]$newCore.pid}else{$null};previousCorePid=$oldPid;coreRestarted=$impact.core;webRestarted=$impact.web;codingRestarted=$impact.coding;openclawRestarted=$impact.openclaw;openclawPortHealthy=if($openclawHealth){[bool]$openclawHealth.healthy}else{$null};mcpGatewaySync=$mcpGatewaySync;mcpGatewayReconcile=$mcpGatewayReconcile;remoteDesktopGuard=$remoteDesktopGuard;webPid=if($webHealth){$webHealth.pid}else{$null};codingPid=if($codingHealth){$codingHealth.pid}else{$null};watchdog=$watchdog}
     if($impact.updater){Restart-UpdaterAfterExit;exit 75}
-  }catch{Save-State @{result='FAILED';error=$_.Exception.Message;watchdog=$watchdog}}
+  }catch{$failure=$_.Exception.Message;$result=if($failure.StartsWith('RECOVERY_REQUIRED:')){'RECOVERY_REQUIRED'}else{'FAILED'};Save-State @{result=$result;error=$failure;watchdog=$watchdog}}
   finally{Remove-Item Env:GH_TOKEN -ErrorAction SilentlyContinue;if($locked){$mutex.ReleaseMutex()|Out-Null}}
   Start-Sleep -Seconds $IntervalSeconds
 }
