@@ -134,3 +134,15 @@ Added self-test fixtures: duplicate `http-equiv` attributes, escaped CSS `url()`
 - No npm install, package execution, Windows runtime activation, network request, GitHub Actions, merge, or publication occurred.
 
 `SOURCE_BLOB=361f4a489c90ce10e1c0b5ef19b15ab5409b70b6|PY_COMPILE=PASS|SELF_TEST=36_OF_36|INDEPENDENT_REVIEW=NOT_YET|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
+
+
+## Script egress/navigation hardening retest — 2026-12-02
+
+- Further static adversarial review found the HTML inline-script scanner did not explicitly reject static module imports, `new Image()` network loads, or location/window navigation APIs.
+- The scanner now rejects import/export tokens, Worker/SharedWorker/Image/Audio constructors, `window.open`, location navigation, document.location, and explicit URL schemes in inline script blocks.
+- Added three regressions: static module import, `new Image()` with remote URL, and `window.location` navigation.
+- Exact source Git blob: `d3c05d30067737b24649215b49ea89960b754030`; local Git object hash matched byte-for-byte.
+- Python 3.13.5: `python -S -m py_compile verify_bundle.py` **PASS**; `python -S verify_bundle.py --self-test` **PASS 39/39** with positive synthetic fixture accepted.
+- This remains verifier-only synthetic evidence; package extraction and R05 runtime gates remain untested.
+
+`SOURCE_BLOB=d3c05d30067737b24649215b49ea89960b754030|PY_COMPILE=PASS|SELF_TEST=39_OF_39|INDEPENDENT_REVIEW=NOT_YET|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|DONE=false`
