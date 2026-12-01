@@ -1582,3 +1582,13 @@ test('scoped manager context filters before the tree cap and preserves exact pat
  assert.ok(src.includes('repoTree(targetRepository,canonical)'));
  assert.ok(src.includes('validateManagerJobPaths(d,canonical,mutationAuth)'));
 });
+
+
+test('Manager preserves bounded provider causes and excludes raw request data from visible failure evidence',async()=>{
+ const {managerFailureSummary}=await import('../apps/tigeriq-coding-lane/coding-lane.mjs');
+ const e=Object.assign(new Error('AI_RESOURCES_UNAVAILABLE'),{code:'AI_RESOURCES_UNAVAILABLE',detail:{attempts:2,leaseBusy:1,failureLedger:[{resourceId:'NV08',class:'timeout',message:'secret-url'},{resourceId:'NV19',class:'rate_limit',message:'secret-token'},{resourceId:'bad',class:'timeout'},{resourceId:'NV10',class:'raw-secret'}]}});
+ assert.equal(managerFailureSummary(e),'AI_RESOURCES_UNAVAILABLE | attempts=2 | leaseBusy=1 | causes=NV08:timeout,NV19:rate_limit');
+ assert.equal(managerFailureSummary(new Error('CODING_STEP_SOURCE_HEAD_CHANGED_DURING_PLANNING')),'CODING_STEP_SOURCE_HEAD_CHANGED_DURING_PLANNING | attempts=0 | leaseBusy=0');
+ assert.equal(managerFailureSummary(new Error('https://example.test/private')),'MANAGER_FAILURE | attempts=0 | leaseBusy=0');
+ assert.equal(managerResourceFailurePlan(e,{resource_retry_count:6}).wait,false);
+});
