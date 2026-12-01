@@ -18,7 +18,7 @@ This report supersedes earlier checkpoint statements that the 0.9.106 tarball by
 
 - npm publish and SLSA attestations: both DSSE signatures and Rekor inclusion checks PASS using the installed npm Sigstore verifier and its embedded trust root.
 - Both statements bind `pkg:npm/hyperframes@0.9.106` to the verified tarball SHA-512. SLSA source commit and workflow identity match the pinned source.
-- Trust-root freshness, fresh TUF metadata and independent provenance of the installed verifier remain NOT VERIFIED. Record this as cryptographic verification relative to the installed embedded trust root, not full trust-root freshness acceptance.
+- Fresh TUF metadata and trusted-root rotation were subsequently validated in memory with the installed TUF verifier: root versions 14→16, timestamp 849, snapshot 166, delegated registry target signatures, hashes, expiry and target length all PASS; fresh trusted_root.json and registry keys bytes exactly match the bytes used for the 2/2 DSSE/Rekor verification. This is PASS relative to the installed npm trust anchor; independent provenance of the installed verifier and independent durable rollback history remain NOT VERIFIED.
 
 ## 3. Transitive package-byte and lifecycle audit
 
@@ -55,7 +55,15 @@ This report supersedes earlier checkpoint statements that the 0.9.106 tarball by
 
 - Bun 1.4.4 is absent from the available runner; `bun install --frozen-lockfile --dry-run` remains NOT RUN. Bun 1.4.5 was published 2026-11-19 as a separate security release, but it does not replace the explicit 1.4.4 compatibility test; assess 1.4.5 separately before adoption.
 - Offline Evidence Viewer post-label-correction Chromium rerun and native Windows `file://` open acceptance remain NOT RUN. Actual historical delivered ZIP replay remains NOT RUN.
-- Full LGPL/license-obligation review, fresh TUF/trust-root freshness validation, Bun frozen dry-run, actual Windows native extraction/NTFS/ACL/egress acceptance and viewer native Windows acceptance remain OPEN.
+- Fresh TUF metadata/trusted-root rotation: PASS relative to the installed npm trust anchor (see §2); independent provenance of the installed verifier remains NOT VERIFIED.
+- Follow-up actual LGPL/compound-license archive document inventory: 14/14 pinned tarball SRI matches; 32 candidate manifest/README/license documents hashed. Four platform LICENSE files (three Windows sharp builds and wasm32) contain Apache markers but no full LGPL/GPL text; the 10 libvips platform archives contain no standalone LICENSE/COPYING/NOTICE. The Windows x64 README enumerates bundled LGPL components (fribidi, glib, libexif, libheif, librsvg, libvips, pango, proxy-libintl). This is not a binary-embedded notice audit or legal determination; source/notice availability, redistribution/linking model and legal obligations remain OPEN.
+- Bun 1.4.4 frozen dry-run, actual Windows native extraction/NTFS/ACL/egress acceptance, Viewer native Windows acceptance and historical ZIP replay remain OPEN.
 - No package install/execution, lifecycle scripts, GitHub Actions, telemetry, external upload, payment/checkout, credential/security mutation or runtime activation occurred.
+
+## 8. Exact-main verifier fix merged after this audit
+
+- PR #5901 merged to `main` at `dab72714f339e220541c5279dc1e284e50a1f2bc`; `verify_npm_tarball.py` main blob is `ee94dcc31326f1c60f9dcabac38eb5d18394f61d`.
+- The fix rejects Windows reserved device names, alternate data streams, invalid characters, trailing dots/spaces, case/Unicode-normalized aliases (including implicit parent directories), and file/directory prefix conflicts. Exact committed source verification reported 35/35 negative cases plus valid fixture PASS and the official HyperFrames tarball audit PASS in memory; no package extraction or execution.
+- Evidence report PR #5900 merged to `main` at `562b73258036848f3fcba73fa287821d33b3447c`; both report blob `a16eba8805932f2d79b566b9dc11f214aa8e6cec` and verifier blob above were read back from `main` exactly.
 
 `TRANSITIVE_TARBALLS=125_OF_125_SRI_PASS|LIFECYCLE_INVENTORY=125_OF_125|LICENSE_OBLIGATIONS=OPEN|WS_8_22_1=HIGH_ADVISORY|WS_8_23_0=CANDIDATE_VERIFIED_NOT_LOCKED|ADM_ZIP=ADVISORY_PRESENT_DIRECT_SINK_NOT_FOUND_IN_REVIEWED_CALLSITES|PROVENANCE_SIGNATURES=2_OF_2_PASS_EMBEDDED_TRUST|FRESH_TUF=NOT_VERIFIED|BUN_1_4_4=NOT_RUN|WINDOWS_NATIVE_ACL_EGRESS=NOT_RUN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
