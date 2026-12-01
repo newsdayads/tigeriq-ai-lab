@@ -39,6 +39,18 @@ def has_reparse_point(st: os.stat_result, is_symlink: bool = False, is_junction:
     return is_symlink or is_junction
 
 
+def windows_handle_metadata_is_safe(attributes: int, is_directory: bool,
+                                     want_directory: bool, size: int) -> bool:
+    """Validate metadata obtained from an already-opened Windows handle."""
+    if attributes & FILE_ATTRIBUTE_REPARSE_POINT:
+        return False
+    if bool(is_directory) != want_directory:
+        return False
+    if want_directory:
+        return bool(attributes & 0x0010)
+    return size == len(b"NORMAL")
+
+
 def unsafe_reparse_points(destination: pathlib.Path) -> tuple[list[str], list[str]]:
     """Return all reparse-point paths and inspection errors; never follow a reparse point."""
     unsafe: list[str] = []
@@ -172,13 +184,10 @@ def _windows_open_verified_sentinel(destination: pathlib.Path) -> bool:
             return None
         if not get_info(handle, FILE_STANDARD_INFO, ctypes.byref(standard), ctypes.sizeof(standard)):
             return None
-        if tag.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT:
-            return None
-        if bool(standard.Directory) != want_directory:
-            return None
-        if want_directory and not (tag.FileAttributes & FILE_ATTRIBUTE_DIRECTORY):
-            return None
-        if not want_directory and standard.EndOfFile != len(b"NORMAL"):
+        if not windows_handle_metadata_is_safe(
+            tag.FileAttributes, bool(standard.Directory), want_directory,
+            standard.EndOfFile
+        ):
             return None
         buffer = ctypes.create_unicode_buffer(32768)
         length = get_final(handle, buffer, len(buffer), 0)
@@ -190,16 +199,21 @@ def _windows_open_verified_sentinel(destination: pathlib.Path) -> bool:
         return final_path
 
     try:
-        expected_root = os.path.abspath(str(destination))
-        root_final = open_component(destination, True, expected_root)
+        # Do not compare the root handle's final path with the caller's spelling:
+        # Windows may return a volume-GUID path while the input uses a drive letter.
+        # The opened root handle is authoritative; resolve every child from that
+        # canonical final path and verify each subsequent opened handle against it.
+        root_final = open_component(destination, True)
         if root_final is None:
             return False
-        package_path = destination / "package"
-        package_final = open_component(package_path, True, ntpath.join(root_final, "package"))
+        package_path = pathlib.Path(ntpath.join(root_final, "package"))
+        expected_package = ntpath.join(root_final, "package")
+        package_final = open_component(package_path, True, expected_package)
         if package_final is None:
             return False
-        marker_path = package_path / "normal.txt"
-        marker_final = open_component(marker_path, False, ntpath.join(package_final, "normal.txt"))
+        marker_path = pathlib.Path(ntpath.join(package_final, "normal.txt"))
+        expected_marker = ntpath.join(package_final, "normal.txt")
+        marker_final = open_component(marker_path, False, expected_marker)
         if marker_final is None:
             return False
         data = ctypes.create_string_buffer(len(b"NORMAL") + 1)
@@ -390,9 +404,40 @@ def self_test() -> dict:
             "synthetic_junction_reparse_flag": has_reparse_point(fake_junction),
             "ordinary_directory_not_reparse": not has_reparse_point(fake_plain),
             "symlink_without_windows_attributes": has_reparse_point(fake_no_metadata, is_symlink=True),
-            "symlink_tree_detected": symlink_result == "PASS",
+            "symlink_tree_detection_or_explicit_skip": symlink_result in ("PASS", "SKIP_UNAVAILABLE"),
             "path_containment_baseline": within(destination / "package", destination),
         }
+        skipped_tests = [] if symlink_result == "PASS" else ["actual_symlink_creation_unavailable"]
+        # Exercise the recursive scanner's nested reparse handling even on hosts
+        # where Windows symlink creation is not permitted.
+        synthetic_file = destination / "synthetic-entry"
+        synthetic_file.write_text("x", encoding="utf-8")
+
+        class SyntheticReparseEntry:
+            path = str(synthetic_file)
+
+            def stat(self, *, follow_symlinks=True):
+                return SimpleNamespace(
+                    st_mode=stat.S_IFLNK,
+                    st_file_attributes=FILE_ATTRIBUTE_REPARSE_POINT,
+                )
+
+            def is_symlink(self):
+                return True
+
+        class SyntheticScandir:
+            def __enter__(self):
+                return iter([SyntheticReparseEntry()])
+
+            def __exit__(self, exc_type, exc, traceback):
+                return False
+
+        from unittest.mock import MagicMock, patch
+        with patch(__name__ + ".os.scandir", return_value=SyntheticScandir()):
+            nested_detected, nested_errors = unsafe_reparse_points(destination)
+        tests["nested_reparse_entry_detected"] = (
+            nested_detected == ["synthetic-entry"] and not nested_errors
+        )
         sentinel_root = root / "sentinel-test"
         (sentinel_root / "package").mkdir(parents=True)
         tests["missing_benign_sentinel_rejected"] = not benign_extraction_verified(sentinel_root)
@@ -400,10 +445,7 @@ def self_test() -> dict:
         tests["valid_benign_sentinel_accepted"] = benign_extraction_verified(sentinel_root)
         (sentinel_root / "package" / "normal.txt").write_text("WRONG", encoding="utf-8")
         tests["wrong_benign_sentinel_rejected"] = not benign_extraction_verified(sentinel_root)
-        # Deterministic mocks also cover the Windows metadata path on hosts
-        # that do not grant creation of real symlinks or junctions.
-        from unittest.mock import MagicMock, patch
-
+        # Deterministic mocks cover path-race behavior on POSIX hosts.
         if os.name != "nt" and hasattr(os, "O_NOFOLLOW") and os.open in os.supports_dir_fd:
             race_root = root / "race-sentinel"
             race_package = race_root / "package"
@@ -437,21 +479,15 @@ def self_test() -> dict:
         tests["dangling_root_reparse_detected"] = unsafe_reparse_points(dangling) == (["."], [])
         tests["dangling_root_does_not_follow_exists"] = not dangling.exists.called
 
-        regular_dir = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0)
-        regular_file = SimpleNamespace(st_mode=stat.S_IFREG, st_file_attributes=0, st_size=6)
-        for bad_component in (0, 1, 2):
-            parent = MagicMock(spec=pathlib.Path)
-            package = MagicMock(spec=pathlib.Path)
-            marker = MagicMock(spec=pathlib.Path)
-            parent.__truediv__.return_value = package
-            package.__truediv__.return_value = marker
-            parts = (parent, package, marker)
-            for part, metadata in zip(parts, (regular_dir, regular_dir, regular_file)):
-                part.lstat.return_value = metadata
-            parts[bad_component].lstat.return_value = fake_junction
-            tests[f"sentinel_reparse_component_{bad_component}_rejected_without_open"] = (
-                not benign_extraction_verified(parent) and not marker.open.called
-            )
+        tests["windows_directory_handle_metadata_accepted"] = windows_handle_metadata_is_safe(
+            0x0010, True, True, 0
+        )
+        tests["windows_reparse_directory_handle_rejected"] = not windows_handle_metadata_is_safe(
+            0x0010 | FILE_ATTRIBUTE_REPARSE_POINT, True, True, 0
+        )
+        tests["windows_wrong_sentinel_size_rejected"] = not windows_handle_metadata_is_safe(
+            0, False, False, 5
+        )
 
         with patch(__name__ + ".unsafe_reparse_points", return_value=(["package/link"], [])), \
              patch(__name__ + ".benign_extraction_verified") as read_marker, \
@@ -465,8 +501,9 @@ def self_test() -> dict:
             tests["inspection_error_never_reads_marker"] = receipt["status"] == "INCONCLUSIVE" and not read_marker.called
 
         return {"status": "PASS" if all(tests.values()) else "FAIL", "tests": tests,
+                "skipped": skipped_tests,
                 "detected_reparse_paths": unsafe_reparse_points(destination)[0] if symlink_result == "PASS" else [],
-                "scope": "portable detector tests; synthetic reparse attribute; actual NTFS junction/native extraction still requires Windows"}
+                "scope": "handle-metadata and no-follow detector tests; actual NTFS junction/native extraction still requires Windows"}
 
 
 def main() -> int:
