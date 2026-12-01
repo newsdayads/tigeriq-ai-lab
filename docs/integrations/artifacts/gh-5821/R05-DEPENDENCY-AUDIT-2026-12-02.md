@@ -137,3 +137,24 @@ The component source versions, checksums, license-text candidates, primary recip
 No source/lock mutation, package extraction/install/execution, runtime activation, telemetry, external upload, Actions, cost or security change was performed. Maintain `HYPERFRAMES=DEFAULT_DENY`, `TIGERIQ_EXECUTABLE=false`, `R05=OPEN`, `DONE=false`.
 
 `SOURCE_LICENSE_TEXT_CANDIDATES=8_OF_8|SOURCE_RECIPE_MAPPING=8_OF_8|PATCH_SET_INVENTORY=8_OF_8|REPRODUCIBLE_BUILD=OPEN_FLOATING_BASE_AND_NETWORK_INPUTS|CPP_DLL=NOT_REPRODUCED|DISTRIBUTION_LEGAL_REVIEW=OPEN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|DONE=false`
+
+
+## 11. WebSocket advisory fix-source verification and adm-zip disposition — NV03, 2026-12-02
+
+### `ws@8.22.1` HIGH advisory — fix source verified, lock not changed
+
+- The pinned HyperFrames lock still resolves `ws@8.22.1`, inside the affected range `>=8.0.0 <8.23.0` for GHSA-37g9-w4hg-h9qr. A malicious WebSocket peer can send Ping frames while the receiver stops reading, causing automatic Pong responses to accumulate without a bound and exhaust process memory. The advisory identifies `ws@8.23.0` as the fixed 8.x release: https://github.com/advisories/GHSA-37g9-w4hg-h9qr
+- Read-only exact upstream fix review: `websockets/ws@ace7248f685b10a87eff882e66c5b37fbee03d63`. The patch adds `maxPendingAutoPongs` (default 60), counts automatic Pong callbacks in flight, terminates the connection when the cap is reached, and decrements the count when each automatic Pong completes. New client and server regression tests assert termination at the configured cap.
+- The exact `ws@8.23.0` candidate tarball was previously acquired and SHA-512 verified: 35,696 bytes; SRI `sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==`. It satisfies all three parent lock ranges, including runtime `puppeteer-core@25.13.0` `^8.21.3`.
+- This is fix-source and candidate-artifact evidence only. The upstream `heygen-com/hyperframes@c740a5048dc3764bfa0baf5e761d12786a198e54` lock still pins `ws@8.22.1`; no upstream lock mutation or frozen Bun install was performed. Do not describe the advisory as remediated until the exact runtime lock resolves 8.23.0 (or later), the frozen-lockfile compatibility test passes, and the resulting package graph is read back. HyperFrames remains DEFAULT_DENY.
+
+### `adm-zip@0.6.1` — evidence-based reachability disposition, not cleared
+
+- GHSA-mv5w-h6hm-qcp7 / CVE-2026-116137 reports canonical ZIP-name collision validation bypass through `adm-zip@0.6.1`; GitHub's advisory currently supplies no supported affected-version range or patched version: https://github.com/advisories/GHSA-mv5w-h6hm-qcp7
+- Exact pinned HyperFrames CLI source review at commit `c740a5048dc3764bfa0baf5e761d12786a198e54` found the reviewed Lottie path uses bounded raw ZIP preflight followed by in-memory `getEntries()` / `getData()`; the reviewed project-publish path uses `addFile()` to create ZIPs. No `extractAllTo()` or `extractEntryTo()` sink was found in those reviewed CLI paths.
+- This reduces direct reachability for the described extraction-based bypass but does not prove zero reachability across every call path, nor does it prove the package is safe. Exact-package adversarial canonical-collision execution and a vendor fix remain outstanding.
+- Disposition remains `ADVISORY_PRESENT|REACHABILITY_REDUCED_NOT_CLEARED|NO_FIXED_VERSION_LISTED|DEFAULT_DENY`. Do not mark clean/not-affected or silently remove the advisory.
+
+`WS_FIX_SOURCE=VERIFIED|WS_8_23_0_CANDIDATE_SRI=VERIFIED|UPSTREAM_LOCK=8.22.1_UNCHANGED|WS_REMEDIATED=false|ADM_ZIP=REACHABILITY_REDUCED_NOT_CLEARED|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|DONE=false`
+
+No dependency/lock mutation, package extraction/install/execution, runtime activation, Actions, telemetry, credential/security change, payment, or Production action occurred.
