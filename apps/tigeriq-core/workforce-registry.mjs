@@ -1,5 +1,9 @@
-import { activeCloudApiRoster } from '../shared/legacy-cloud-api-retirement.mjs';
 import { githubRequestJson } from './github-shared-client.mjs';
+
+// Shared roster policy lives here because the protected Web Control launcher copies this module flat.
+export const RETIRED_CLOUD_API_IDS=Object.freeze(['NV11','NV12','NV13','NV14','NV15','NV16','NV17','NV18','NV19','NV20']);
+export function isRetiredCloudApi(id){return RETIRED_CLOUD_API_IDS.includes(String(id||'').toUpperCase());}
+export function activeCloudApiRoster(rows=[]){return rows.filter(r=>!isRetiredCloudApi(r?.employee_id||r?.id));}
 
 const DEFAULT_REGISTRY_URL = 'https://api.github.com/repos/newsdayads/tigeriq-ai-lab/issues/335';
 const REGISTRY_URL = process.env.TIGERIQ_REGISTRY_URL?.trim() || DEFAULT_REGISTRY_URL;
