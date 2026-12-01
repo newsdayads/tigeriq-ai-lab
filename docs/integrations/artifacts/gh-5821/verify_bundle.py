@@ -178,12 +178,13 @@ def verify(path, require_ffprobe=False):
         try: root=ET.fromstring(data[n])
         except ET.ParseError as e: raise Reject(f"invalid SVG XML {n}: {e}")
         expected=("1600","900") if n=="architecture.svg" else ("960","540")
-        if not root.tag.endswith("svg") or (root.attrib.get("width"),root.attrib.get("height"))!=expected: raise Reject(f"invalid SVG root/dimensions: {n}")
+        if root.tag != "{http://www.w3.org/2000/svg}svg" or (root.attrib.get("width"),root.attrib.get("height"))!=expected: raise Reject(f"invalid SVG namespace/root/dimensions: {n}")
         for el in root.iter():
             tag_name=el.tag.rsplit("}",1)[-1].lower()
             if tag_name in {"script","foreignobject"}: raise Reject(f"active SVG element: {n}:{tag_name}")
             for key,value in el.attrib.items():
                 if re.match(r"(?i)^on[a-z]",key): raise Reject(f"SVG event handler: {n}:{key}")
+                if key.endswith("}base"): raise Reject(f"SVG xml:base is forbidden: {n}")
                 if key=="href" or key.endswith("}href"):
                     if value.strip() and not value.strip().startswith("#"): raise Reject(f"non-fragment SVG href: {n}")
                 if key=="style":
@@ -226,8 +227,8 @@ def self_test():
         base=d+"/fixture.zip"
         blobs={n:b"fixture" for n in FILES-{"SHA256SUMS"}}
         blobs["architecture.svg"]=b'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"/>'
-        for n in SCENES: blobs[n]=b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'
-        blobs["pilot-video.html"]=b'<img src="scene-01.svg"/><script>img.src=`scene-0${n}.svg`</script>'
+        for n in SCENES: blobs[n]=b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><defs><linearGradient id="local"/></defs><rect style="fill:url(#local)"/></svg>'
+        blobs["pilot-video.html"]=b'<div style="background:url(#local)"></div><img src="scene-01.svg"/><script>img.src=`scene-0\${n}.svg`</script>'
         blobs["pilot-video.mp4"]=bytes.fromhex("00000018667479706d7034320000000069736f6d")
         def write(path,items):
             vals=dict(items); vals.pop("SHA256SUMS",None)
@@ -300,6 +301,8 @@ def self_test():
             ("svg_relative_href",mutated("svg_relative_href",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><image href="../outside.png"/></svg>'}),refresh=True),"non-fragment SVG href"),
             ("svg_css_relative_url",mutated("svg_css_relative_url",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><style>.x{fill:url(../outside.svg)}</style></svg>'}),refresh=True),"non-fragment CSS URL"),
             ("svg_doctype_entity",mutated("svg_doctype_entity",change=lambda x:x.update({"scene-02.svg":b'<!DOCTYPE svg [<!ENTITY x "x">]><svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'}),refresh=True),"DTD/entity/stylesheet"),
+            ("svg_wrong_root_name",mutated("svg_wrong_root_name",change=lambda x:x.update({"scene-02.svg":b'<notsvg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'}),refresh=True),"invalid SVG namespace/root/dimensions"),
+            ("svg_xml_base",mutated("svg_xml_base",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xml="http://www.w3.org/XML/1998/namespace" width="960" height="540"><image xml:base="file:///etc/" href="#local"/></svg>'}),refresh=True),"xml:base is forbidden"),
             ("too_many_entries",mutated("too_many_entries",lambda z:z.writestr("extra.bin",b"x")),"entry-count"),
             ("unsupported_compression",unsupported,"cannot read ZIP member"),
             ("encrypted_member",encrypted,"cannot read ZIP member"),
