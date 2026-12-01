@@ -34,6 +34,20 @@ python .\verify_npm_tarball.py .\hyperframes-0.9.106.tgz --integrity "<official 
 
 Four independent consumer lockfiles now corroborate this exact npm registry URL and SRI: `sha512-94MmU3aHP2qJz0PzEKg6NYUoyFCtVlOPpA7o0Zq0wrNCUEHiy+ceyNU5rlEbxy0LTSMBWg/BBzaK20+nSHFvYw==`; the prefix/suffix also match the upstream publish log's truncated SRI. This is cross-corroboration, not a direct npm metadata response. The PC01 command above fails closed unless live `npm view` returns the same SRI and upstream SHA-1, then verifies the downloaded tarball bytes. Do not replace these digests with a third-party SHA-256 report.
 
+## Windows native extractor acceptance harness
+
+The source audit found that HyperFrames 0.9.106 calls Windows native `tar.exe` first, then `powershell.exe Expand-Archive`, then `pwsh.exe Expand-Archive`. The 3.2.5 Yauzl fallback hardening does not cover those native commands. A bounded synthetic-fixture harness is included:
+
+```powershell
+python .\verify_windows_extractors.py --self-test
+python .\verify_windows_extractors.py --output .\windows-extractor-receipt.json
+```
+
+- `--self-test` tests only the symlink-containment detector and does not run an extractor.
+- Windows mode tests each available native extractor independently using synthetic ZIPs with path traversal, an absolute path redirected into its own temporary directory, and a symlink-chain write-through attempt. It checks for writes outside the extraction root and symlinks escaping the root.
+- Results are written to a JSON receipt. Exit code 0 = all tested extractors passed; 1 = an escape was observed; 2 = inconclusive/unsupported environment or timeout.
+- This is a native-extractor acceptance harness, not a HyperFrames package execution test. It does not install anything, access the network, or write outside its temporary test directory (except the requested JSON receipt).
+
 ## Limits
 
 - This verifies the supplied bytes against caller-supplied digests and inspects archive metadata; it does not establish provenance by itself.
