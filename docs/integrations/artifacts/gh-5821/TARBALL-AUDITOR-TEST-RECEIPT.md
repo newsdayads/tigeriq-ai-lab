@@ -2,12 +2,12 @@
 
 - Source: `docs/integrations/artifacts/gh-5821/verify_npm_tarball.py`
 - Python: `3.13.5`
-- Exact Git blob SHA-1: `94e8de8fd565b1c4a4563da6c80c00a300afc7d3`
-- SHA-256: `142d8dbbf8ebd416e0bba3f7ebb997378e92bfde23e2dc239655de35ad378369`
+- Exact Git blob SHA-1: `5331496b2e5e21b702fe6bb44287771eeae24173`
+- SHA-256: `34e14b468f5b64c524598575c362ba9aaaa2731de984db7a2be12c85f64dbbe4`
 - `python -m py_compile verify_npm_tarball.py`: **PASS**
 - `python verify_npm_tarball.py --self-test`: **PASS**
 - Valid synthetic tarball: accepted.
-- Adversarial fixtures: **15/15 rejected**:
+- Adversarial fixtures: **18/18 rejected**:
   1. path traversal
   2. member outside `package/`
   3. symlink
