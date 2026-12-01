@@ -7,7 +7,7 @@ reports package.json lifecycle/dependency metadata. It never writes extracted
 files to disk or runs package code.
 """
 from __future__ import annotations
-import argparse, base64, gzip, hashlib, io, json, os, re, sys, tarfile
+import argparse, base64, gzip, hashlib, io, json, os, re, sys, tarfile, unicodedata
 from pathlib import PurePosixPath
 
 MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
@@ -69,6 +69,34 @@ def _safe_name(name: str, is_dir: bool) -> str:
     if not (name == "package" or name.startswith("package/")):
         raise Reject(f"tar member outside package/: {name!r}")
     return name
+
+def _register_portable_path(name: str, is_dir: bool, paths: dict) -> None:
+    """Conservative Windows-compatible path collision check; no extraction."""
+    parts = name.split("/")
+    reserved = re.compile(r"(?i)(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[1-9¹²³]|LPT[1-9¹²³])\Z")
+    if name == "package" and not is_dir:
+        raise Reject("package root must be a directory")
+    normalized = []
+    for i, part in enumerate(parts):
+        if (part.endswith((".", " ")) or
+                any(c in '<>:"|?*' or ord(c) < 32 or ord(c) == 127 or
+                    unicodedata.category(c) == "Cs" for c in part) or
+                reserved.fullmatch(part.split(".", 1)[0].rstrip(" "))):
+            raise Reject(f"unsafe Windows tar path component: {name!r}")
+        normalized.append(unicodedata.normalize("NFC", unicodedata.normalize("NFC", part).casefold()))
+        key = tuple(normalized)
+        spelling = "/".join(parts[:i + 1])
+        directory = i < len(parts) - 1 or is_dir
+        previous = paths.get(key)
+        if previous is not None:
+            old_spelling, old_directory = previous
+            if old_spelling != spelling:
+                raise Reject(f"portable tar path alias: {old_spelling!r} and {spelling!r}")
+            if old_directory != directory:
+                raise Reject(f"tar file/directory path conflict: {spelling!r}")
+        else:
+            paths[key] = (spelling, directory)
+
 
 def _decompress_tar(raw: bytes, limit: int = MAX_UNCOMPRESSED_TAR_BYTES) -> bytes:
     output = bytearray()
@@ -132,6 +160,7 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
     with archive:
         names, total, member_count = set(), 0, 0
         package_json = None
+        portable_paths = {}
         for member in archive:
             member_count += 1
             if member_count > MAX_MEMBERS:
@@ -140,6 +169,7 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
             if name in names:
                 raise Reject(f"duplicate tar member: {name}")
             names.add(name)
+            _register_portable_path(name, member.isdir(), portable_paths)
             if member.issym() or member.islnk() or member.isdev() or member.isfifo():
                 raise Reject(f"unsafe tar member type: {name}")
             if not (member.isfile() or member.isdir()):
@@ -238,6 +268,18 @@ def self_test() -> dict:
         reject("outside_root", [("package/package.json",pkg,"file"),("other/file",b"x","file")])
         reject("symlink", [("package/package.json",pkg,"file"),("package/link",b"","symlink")])
         reject("duplicate", [("package/package.json",pkg,"file"),("package/package.json",pkg,"file")])
+        reject("windows_case_alias", [("package/package.json",pkg,"file"),("package/Foo",b"x","file"),("package/foo",b"x","file")])
+        reject("windows_directory_case_alias", [("package/package.json",pkg,"file"),("package/Foo/a",b"x","file"),("package/foo/b",b"x","file")])
+        reject("windows_unicode_alias", [("package/package.json",pkg,"file"),("package/caf\u00e9",b"x","file"),("package/cafe\u0301",b"x","file")])
+        reject("windows_trailing_dot", [("package/package.json",pkg,"file"),("package/name.",b"x","file")])
+        reject("windows_trailing_space", [("package/package.json",pkg,"file"),("package/name ",b"x","file")])
+        reject("windows_reserved_device", [("package/package.json",pkg,"file"),("package/NUL.txt",b"x","file")])
+        reject("windows_reserved_directory", [("package/package.json",pkg,"file"),("package/COM1/a",b"x","file")])
+        reject("windows_alternate_stream", [("package/package.json",pkg,"file"),("package/file:stream",b"x","file")])
+        reject("windows_invalid_character", [("package/package.json",pkg,"file"),("package/a?b",b"x","file")])
+        reject("file_parent_conflict", [("package/package.json",pkg,"file"),("package/parent",b"x","file"),("package/parent/child",b"x","file")])
+        reject("child_before_parent_conflict", [("package/package.json",pkg,"file"),("package/parent/child",b"x","file"),("package/parent",b"x","file")])
+        reject("package_root_file", [("package",b"x","file"),("package/package.json",pkg,"file")])
         reject("wrong_version", [("package/package.json",pkg,"file")], expected_version="9.9.9")
         reject("wrong_name", [("package/package.json",pkg,"file")], expected_name="other")
         reject("bad_integrity", [("package/package.json",pkg,"file")], expected_sri="sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")
