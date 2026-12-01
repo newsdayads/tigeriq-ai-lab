@@ -147,6 +147,13 @@ def _windows_open_verified_sentinel(destination: pathlib.Path) -> bool:
 
     handles = []
 
+    def normalized_final(path: str) -> str:
+        if path.startswith("\\\\?\\UNC\\"):
+            path = "\\\\" + path[8:]
+        elif path.startswith("\\\\?\\"):
+            path = path[4:]
+        return ntpath.normcase(ntpath.normpath(path))
+
     def open_component(path: pathlib.Path, want_directory: bool,
                        expected_final: str | None = None):
         access = FILE_READ_ATTRIBUTES | (0 if want_directory else GENERIC_READ)
@@ -177,7 +184,7 @@ def _windows_open_verified_sentinel(destination: pathlib.Path) -> bool:
         if not length or length >= len(buffer):
             return None
         final_path = buffer.value
-        if expected_final is not None and ntpath.normcase(ntpath.normpath(final_path)) != ntpath.normcase(ntpath.normpath(expected_final)):
+        if expected_final is not None and normalized_final(final_path) != normalized_final(expected_final):
             return None
         return final_path
 
