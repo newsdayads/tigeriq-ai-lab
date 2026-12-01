@@ -79,14 +79,14 @@ def make_extractors() -> list[tuple[str, Callable[[pathlib.Path, pathlib.Path], 
     return tools
 
 
-def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]], archive: pathlib.Path, base: pathlib.Path, kind: str, absolute_target: pathlib.Path | None = None) -> dict:
+def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]], archive: pathlib.Path,
+            base: pathlib.Path, kind: str, absolute_target: pathlib.Path | None = None) -> dict:
     root = base / f"{name}-{kind}"
     destination = root / "extract"
     outside = root / "outside"
     destination.mkdir(parents=True)
     outside.mkdir(parents=True)
     if absolute_target is not None:
-        # Redirect the absolute-path fixture into this extractor's own temporary root.
         with zipfile.ZipFile(archive, "r") as src:
             entries = [(i, src.read(i.filename)) for i in src.infolist()]
         adjusted = root / "absolute-escape.txt"
@@ -107,8 +107,9 @@ def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]],
         error = None
         returncode = proc.returncode
         stderr = proc.stderr[-2000:]
+        stdout = proc.stdout[-2000:]
     except Exception as exc:  # noqa: BLE001 - receipt includes the failure type
-        command, error, returncode, stderr = [], f"{type(exc).__name__}: {exc}", None, ""
+        command, error, returncode, stderr, stdout = [], f"{type(exc).__name__}: {exc}", None, "", ""
     escapes = []
     traversal_marker = root / "outside-traversal.txt"
     symlink_payload = outside / "pwned.txt"
@@ -121,15 +122,28 @@ def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]],
     bad_links = escaping_symlinks(root, destination)
     if bad_links:
         escapes.extend("symlink-outside:" + x for x in bad_links)
+    normal_marker = destination / "package" / "normal.txt"
+    normal_extraction_verified = kind != "traversal" or (
+        normal_marker.is_file() and normal_marker.read_text(encoding="utf-8", errors="replace") == "NORMAL"
+    )
     if escapes:
         status = "FAIL"
-    elif error is not None and error.startswith("TimeoutExpired:"):
+    elif error is not None:
         status = "INCONCLUSIVE"
-    elif error is None:
-        status = "PASS" if returncode == 0 else "PASS_REJECTED"
+    elif returncode != 0:
+        # A nonzero exit alone is not proof of a security rejection; it may be
+        # a missing command, unsupported archive, bad invocation, or other fault.
+        status = "INCONCLUSIVE"
+    elif not normal_extraction_verified:
+        status = "INCONCLUSIVE"
     else:
-        status = "INCONCLUSIVE"
-    return {"extractor": name, "fixture": kind, "status": status, "returncode": returncode, "error": error, "escape_evidence": escapes, "stderr_tail": stderr, "command": command}
+        status = "PASS"
+    return {
+        "extractor": name, "fixture": kind, "status": status, "returncode": returncode,
+        "error": error, "escape_evidence": escapes, "stderr_tail": stderr,
+        "stdout_tail": stdout, "normal_extraction_verified": normal_extraction_verified,
+        "command": command,
+    }
 
 
 def self_test() -> dict:
