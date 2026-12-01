@@ -2,8 +2,8 @@
 
 Date: 2026-12-02
 Artifact: `index.html`
-Current SHA-256: `7bf7170e69a7b5a1e46df16bd08e096e1ade9bbc7a82530d0a61539c471c1dad`
-Current size: 23609 bytes
+Current SHA-256: `f17cfe4a50e7b75900773d48fa1df317bc2f8ec9b5a41b9cfb6a1e29afc68d63`
+Current size: 23627 bytes
 
 Behavioral test source SHA-256: `55ad7c3abac905e1507e6d7a12ebdc8307113fabfb750305c6b2a3fd00a0c7ba` (23,634 bytes; pre-label-correction test artifact)
 
@@ -37,3 +37,5 @@ Single HTML file; embedded CSS, SVG and JavaScript; no third-party packages, rem
 ## R05 version-label correction — 2026-12-02
 
 The readiness view's package label and scene caption were corrected from the superseded `0.9.105` reference to the current Work Order target `0.9.106`. The footer snapshot date and source list were refreshed. This is a visible-text-only change: no JavaScript, CSS, navigation, scene interaction, or report-export logic changed. The previously recorded Chromium interaction evidence still applies to the unchanged behavior; the exact post-correction bytes were not rerun in Chromium. Native Windows file-open and PC01 acceptance remain pending.
+
+The footer link now opens the authoritative Work Order #5821 rather than the already-merged static-pilot PR; the source list includes the current evidence-correction PR #5887. Visible-text/link-only update; no application logic changed and no new Chromium run is claimed.
