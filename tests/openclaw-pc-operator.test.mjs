@@ -1288,6 +1288,8 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
       ['2026-02-30T00:00:00.000Z', '2027-01-01T00:00:00.000Z'],
       ['2026-01-01T24:00:00.000Z', '2027-01-01T00:00:00.000Z'],
       ['2026-01-01T00:00:00.0000002Z', '2026-01-01T00:00:00.0000001Z'],
+      // Mixed fractional precision must compare by normalized UTC instant, not raw text.
+      ['2026-01-01T00:00:00.0000001Z', '2026-01-01T00:00:00.000000Z'],
     ];
     for (const [notBefore, notAfter] of cases) {
       const value = payload();
