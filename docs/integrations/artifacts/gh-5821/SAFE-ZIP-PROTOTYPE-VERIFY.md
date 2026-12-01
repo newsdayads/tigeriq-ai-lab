@@ -4,7 +4,7 @@ Date: 2026-12-02
 Branch: `tigeriq/vy/gh-5821-safe-zip-prototype-v1`
 Source: `docs/integrations/artifacts/gh-5821/verify_safe_zip_extractor.py`
 Git blob: `a900e27bf27fd67f6007aff368e29bbd5a5a046b`
-SHA-256: `6234282a44054c6c2be2dd3a38e929d2d17ebfa2696e5c260c40e470665d0852`
+SHA-256: `d2c18039f3afdc383ca39094f94217dc56867c31e9889021f10c954fe59fed34`
 
 ## Exact-source local execution
 
