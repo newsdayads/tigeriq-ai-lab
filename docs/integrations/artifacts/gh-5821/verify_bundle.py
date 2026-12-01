@@ -136,7 +136,7 @@ def verify(path, require_ffprobe=False):
                 if re.match(r"(?i)^on[a-z]",key): raise Reject(f"SVG event handler: {n}:{key}")
                 if (key=="href" or key.endswith("}href")) and re.match(r"(?i)^(?:[a-z][a-z0-9+.-]*:|//)",value.strip()): raise Reject(f"remote SVG href: {n}")
                 if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)",value): raise Reject(f"remote SVG style: {n}")
-        if re.search(r"(?i)@import\\s|url\\(\\s*['\\\"]?(?:[a-z][a-z0-9+.-]*:|//)|fonts\\.googleapis\\.com|fonts\\.gstatic\\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
+        if re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
     try: html=data["pilot-video.html"].decode("utf-8")
     except UnicodeDecodeError as e: raise Reject(f"HTML is not UTF-8: {e}") from e
     audit=HTMLAudit(); audit.feed(html); audit.close()
