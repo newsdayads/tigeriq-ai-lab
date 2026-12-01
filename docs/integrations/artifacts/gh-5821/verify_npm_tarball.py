@@ -20,6 +20,14 @@ LIFECYCLE = ("preinstall", "install", "postinstall", "prepare")
 class Reject(ValueError):
     pass
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise Reject(f"duplicate package.json key: {key}")
+        result[key] = value
+    return result
+
 def _read_archive(path: str) -> bytes:
     try:
         size = os.path.getsize(path)
@@ -115,7 +123,10 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
                 if handle is None:
                     raise Reject("cannot read package/package.json")
                 try:
-                    package_json = json.loads(handle.read().decode("utf-8"))
+                    package_json = json.loads(
+                        handle.read().decode("utf-8"),
+                        object_pairs_hook=_reject_duplicate_json_keys,
+                    )
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                     raise Reject(f"invalid package.json: {exc}") from exc
         if member_count == 0:
@@ -128,7 +139,7 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
         raise Reject(f"package name mismatch: {package_json.get('name')!r}")
     if package_json.get("version") != expected_version:
         raise Reject(f"package version mismatch: {package_json.get('version')!r}")
-    scripts = package_json.get("scripts") or {}
+    scripts = package_json.get("scripts", {})
     if not isinstance(scripts, dict):
         raise Reject("package.json scripts must be an object")
     lifecycle = {key: scripts[key] for key in LIFECYCLE if key in scripts}
@@ -187,6 +198,17 @@ def self_test() -> dict:
         reject("wrong_name", [("package/package.json",pkg,"file")], expected_name="other")
         reject("bad_integrity", [("package/package.json",pkg,"file")], expected_sri="sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")
         reject("bad_shasum", [("package/package.json",pkg,"file")], expected_shasum="0" * 40)
+        def reject_manifest(name: str, manifest: bytes):
+            p = os.path.join(tmp, name + ".tgz")
+            data = build(p, [("package/package.json", manifest, "file")])
+            supplied = "sha512-" + base64.b64encode(hashlib.sha512(data).digest()).decode()
+            try: audit(p, supplied, "hyperframes", "0.9.106")
+            except Reject as exc: cases[name] = str(exc)
+            else: raise AssertionError(f"{name}: malformed package.json unexpectedly accepted")
+        malformed_scripts = b'{"name":"hyperframes","version":"0.9.106","scripts":[]}'
+        reject_manifest("scripts_wrong_type_empty_array", malformed_scripts)
+        duplicate_keys = b'{"name":"hyperframes","version":"0.9.106","scripts":{},"scripts":{"install":"node hidden.js"}}'
+        reject_manifest("duplicate_package_json_key", duplicate_keys)
         bomb_path = os.path.join(tmp, "gzip-bomb.tgz")
         bomb = build(bomb_path, [("package/large.bin", b"A" * (2 * 1024 * 1024), "file"), ("package/package.json", pkg, "file")])
         try: _decompress_tar(bomb, limit=1024 * 1024)
