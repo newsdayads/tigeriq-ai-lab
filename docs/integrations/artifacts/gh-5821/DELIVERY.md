@@ -57,7 +57,7 @@ The static/local pilot deliverables above remain the completed product output of
 - Tarball auditor exact-main tests: 35/35 negative cases rejected, valid fixture accepted, official HyperFrames tarball audit passed in bounded memory. Portable-path validation does not prove native Windows extraction safe.
 - Windows extractor harness self-test: 8/8 on Linux; actual Windows native extractor/NTFS behavior remains untested.
 - Windows x64 LGPL component version mapping: 8/8 matches pinned sharp-libvips v1.3.4 source. C libvips DLL byte-match is reported from the cited artifact receipt; C++ DLL is a separate build and not reproduced. Corresponding-source completeness and distribution compliance remain OPEN.
-- Offline bundle verifier: exact-source self-test 39/39 adversarial cases PASS; this validates the verifier and synthetic fixtures only, not the historical delivered ZIP or HyperFrames extraction.
+- Offline bundle verifier: current exact-main blob `0f57907e9854799e435268680b818d559583b6bd`; Python 3.13.5 `py_compile` PASS and self-test 41/41 adversarial cases PASS. This validates the verifier and synthetic fixtures only, not the historical delivered ZIP or HyperFrames extraction.
 
 ### Remaining product/security acceptance — NOT PASS
 1. Bun 1.4.4 detached-signature verification, isolated executable extraction/install, and `bun install --frozen-lockfile --dry-run` remain NOT RUN. Official Windows archive SHA-256 was checked in memory only.
