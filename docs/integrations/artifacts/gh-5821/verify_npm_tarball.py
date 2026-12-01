@@ -97,13 +97,19 @@ def _validate_tar_end_marker(unpacked_tar: bytes, end_offset: int) -> None:
 
 def _read_member_payload(archive: tarfile.TarFile, member: tarfile.TarInfo,
                          name: str, collect: bool = False) -> bytes | None:
-    handle = archive.extractfile(member)
+    try:
+        handle = archive.extractfile(member)
+    except (tarfile.TarError, OSError, EOFError) as exc:
+        raise Reject(f"cannot read tar member {name}: {exc}") from exc
     if handle is None:
         raise Reject(f"cannot read tar member: {name}")
     remaining = member.size
     payload = bytearray() if collect else None
     while remaining:
-        chunk = handle.read(min(1024 * 1024, remaining))
+        try:
+            chunk = handle.read(min(1024 * 1024, remaining))
+        except (tarfile.TarError, OSError, EOFError) as exc:
+            raise Reject(f"truncated tar member payload: {name}: {exc}") from exc
         if not chunk:
             raise Reject(f"truncated tar member payload: {name}")
         if payload is not None:
