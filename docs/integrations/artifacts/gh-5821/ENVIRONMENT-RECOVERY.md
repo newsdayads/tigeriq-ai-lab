@@ -1,6 +1,7 @@
 # GH-5821 — Environment recovery and R05 retest
 
 Date: 2026-11-29
+Last updated: 2026-12-02
 Branch: `vy/5821-diagram-sre-video-pilot`
 
 ## Environment audit
