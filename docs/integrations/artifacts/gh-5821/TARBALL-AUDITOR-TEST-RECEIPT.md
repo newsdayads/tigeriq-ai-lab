@@ -24,4 +24,6 @@
 
 Additional positive control: GNU tar 1.35 generated a separate synthetic `package/` archive; the exact auditor accepted it after SRI verification and reported the expected package metadata. This remains a synthetic compatibility test, not the official npm artifact.
 
+Regression red/green: pre-fix auditor blob `5331496b2e5e21b702fe6bb44287771eeae24173` returned PASS for a synthetic tar missing both tar end-of-archive blocks. Fixed blob `c99364dc0d63d5ce133830425e625a96a8c34ee4` rejects the same fixture with `tar end-of-archive marker is missing or truncated`. A truncated regular-file payload is also rejected as `truncated tar member payload`.
+
 This receipt proves the offline auditor's synthetic self-tests only. It does **not** verify the real `hyperframes-0.9.106.tgz` bytes, official npm SRI, provenance, dependency tarballs, Windows extraction, NTFS ACLs, or OS-level network denial.
