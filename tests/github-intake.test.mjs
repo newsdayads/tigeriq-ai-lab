@@ -1895,9 +1895,9 @@ test('github_review job validates reviewer evidence before terminal done write',
   assert.match(run,/reviewEvidence/);
 });
 
-test('github_api_autowork may use approved FREE API roster while preserving explicit LOCAL',()=>{
+test('github_api_autowork excludes archived FREE API roster while preserving explicit LOCAL',()=>{
   const core=readFileSync(new URL('../apps/tigeriq-core/core.mjs',import.meta.url),'utf8').replace(/\r\n/g,'\n');
-  assert.match(core,/const CORE_AUTOWORK_EMPLOYEES = Object\.freeze\(\[OLLAMA_EMPLOYEE_ID,'NV11','NV12'\]\)/);
+  assert.match(core,/const CORE_AUTOWORK_EMPLOYEES = Object\.freeze\(\[OLLAMA_EMPLOYEE_ID,'NV11','NV12'\]\.filter\(id=>!isRetiredCloudApi\(id\)\)\)/);
   assert.match(core,/const employeeAllowlist=j\.kind==='github_api_autowork'\?githubAutoworkEmployeeAllowlist\(j,CORE_AUTOWORK_EMPLOYEES\):stabilityAllowlist/);
   assert.match(core,/profile:effectiveCoreJobRoutingProfile\(j\)/);
   assert.match(core,/taskKind==='github_api_autowork'\s*\? new Set\(githubAutoworkEmployeeAllowlist\(job,CORE_AUTOWORK_EMPLOYEES\)\)/);
