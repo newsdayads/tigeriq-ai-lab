@@ -16,7 +16,10 @@ Verify a caller-supplied npm package tarball without installing or extracting it
 From this directory, the PC01 intake flow is read-only against npm and does not install the package:
 
 ```powershell
+$expected = 'sha512-94MmU3aHP2qJz0PzEKg6NYUoyFCtVlOPpA7o0Zq0wrNCUEHiy+ceyNU5rlEbxy0LTSMBWg/BBzaK20+nSHFvYw=='
 $dist = npm view hyperframes@0.9.106 dist --json | ConvertFrom-Json
+if ($dist.integrity -ne $expected) { throw "npm dist.integrity mismatch: expected corroborated value, got $($dist.integrity)" }
+if ($dist.shasum -ne 'eee9f72355bd3477ced03c974fe40e0b4e0f3ee8') { throw "npm shasum mismatch: $($dist.shasum)" }
 $dist | Select-Object tarball, integrity, shasum
 $dist | ConvertTo-Json -Depth 5 | Set-Content .\npm-dist-0.9.106.json -Encoding utf8
 Invoke-WebRequest -Uri $dist.tarball -OutFile .\hyperframes-0.9.106.tgz
@@ -29,7 +32,7 @@ python .\verify_npm_tarball.py --self-test
 python .\verify_npm_tarball.py .\hyperframes-0.9.106.tgz --integrity "<official npm dist.integrity>" --shasum "eee9f72355bd3477ced03c974fe40e0b4e0f3ee8" --name hyperframes --version 0.9.106
 ```
 
-The real-package command is intentionally unusable until the exact tarball bytes and complete authoritative `dist.integrity` are obtained. Do not replace the official SRI with a third-party SHA-256 report.
+Four independent consumer lockfiles now corroborate this exact npm registry URL and SRI: `sha512-94MmU3aHP2qJz0PzEKg6NYUoyFCtVlOPpA7o0Zq0wrNCUEHiy+ceyNU5rlEbxy0LTSMBWg/BBzaK20+nSHFvYw==`; the prefix/suffix also match the upstream publish log's truncated SRI. This is cross-corroboration, not a direct npm metadata response. The PC01 command above fails closed unless live `npm view` returns the same SRI and upstream SHA-1, then verifies the downloaded tarball bytes. Do not replace these digests with a third-party SHA-256 report.
 
 ## Limits
 
