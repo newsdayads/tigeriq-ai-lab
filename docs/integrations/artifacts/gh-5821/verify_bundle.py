@@ -71,6 +71,8 @@ class HTMLAudit(HTMLParser):
     def __init__(self): super().__init__(); self.errors=[]; self.refs=set()
     def handle_starttag(self, tag, attrs):
         for key, value in attrs:
+            if re.match(r"(?i)^on[a-z]", key):
+                self.errors.append(f"{tag}[{key}]=active event handler")
             if not value: continue
             if key in self.URL_ATTRIBUTES:
                 candidates = value.split(",") if key == "srcset" else [value]
@@ -115,10 +117,13 @@ def verify(path, require_ffprobe=False):
         expected=("1600","900") if n=="architecture.svg" else ("960","540")
         if not root.tag.endswith("svg") or (root.attrib.get("width"),root.attrib.get("height"))!=expected: raise Reject(f"invalid SVG root/dimensions: {n}")
         for el in root.iter():
+            tag_name=el.tag.rsplit("}",1)[-1].lower()
+            if tag_name in {"script","foreignobject"}: raise Reject(f"active SVG element: {n}:{tag_name}")
             for key,value in el.attrib.items():
+                if re.match(r"(?i)^on[a-z]",key): raise Reject(f"SVG event handler: {n}:{key}")
                 if (key=="href" or key.endswith("}href")) and re.match(r"(?i)^(https?:)?//|^(data|javascript):",value.strip()): raise Reject(f"remote SVG href: {n}")
-                if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?https?://",value): raise Reject(f"remote SVG style: {n}")
-        if re.search(r"(?i)@import\s|url\(\s*['\"]?https?://|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
+                if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?(?:(?:https?:)?//|data:|javascript:)",value): raise Reject(f"remote SVG style: {n}")
+        if re.search(r"(?i)@import\s|url\(\s*['\"]?(?:(?:https?:)?//|data:|javascript:)|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
     try: html=data["pilot-video.html"].decode("utf-8")
     except UnicodeDecodeError as e: raise Reject(f"HTML is not UTF-8: {e}") from e
     audit=HTMLAudit(); audit.feed(html); audit.close()
@@ -202,6 +207,11 @@ def self_test():
             ("hash",mutated("hash",change=lambda x:x.update({"README.md":b"tampered"})),"SHA-256 mismatch"),
             ("remote",mutated("remote",change=lambda x:x.update({"pilot-video.html":b'<img src="https://example.invalid/x"><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"HTML external/active"),
             ("inline_network",mutated("inline_network",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>fetch("https://example.invalid")</script><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"inline script contains network"),
+            ("event_handler",mutated("event_handler",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg" onerror="fetch(\'https://example.invalid\')"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"active event handler"),
+            ("svg_script",mutated("svg_script",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><script>fetch(\'https://example.invalid\')</script></svg>'}),refresh=True),"active SVG element"),
+            ("svg_foreign_object",mutated("svg_foreign_object",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><foreignObject width="1" height="1"/></svg>'}),refresh=True),"active SVG element"),
+            ("svg_event_handler",mutated("svg_event_handler",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect onload="fetch(\'https://example.invalid\')"/></svg>'}),refresh=True),"SVG event handler"),
+            ("svg_data_css",mutated("svg_data_css",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect style="fill:url(data:text/html,boom)"/></svg>'}),refresh=True),"remote SVG style"),
             ("srcset",mutated("srcset",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg" srcset="scene-01.svg 1x, //example.invalid/x 2x"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"HTML external/active"),
             ("too_many_entries",mutated("too_many_entries",lambda z:z.writestr("extra.bin",b"x")),"entry-count"),
             ("unsupported_compression",unsupported,"cannot read ZIP member"),
