@@ -105,6 +105,12 @@ class HTMLAudit(HTMLParser):
                 if re.search(r"""(?i)@import\s|url\(\s*['"]?(?:[a-z][a-z0-9+.-]*:|//)""", value):
                     self.errors.append(f"{tag}[style]=remote CSS URL")
             if key == "src" and re.fullmatch(r"scene-0[1-3]\.svg", value): self.refs.add(value)
+    def handle_startendtag(self, tag, attrs):
+        tag = tag.lower()
+        self.handle_starttag(tag, attrs)
+        if tag not in self.VOID_TAGS and self.stack and self.stack[-1] == tag:
+            self.stack.pop()
+        if tag == "style": self.css_depth = max(0, self.css_depth - 1)
     def handle_endtag(self, tag):
         tag = tag.lower()
         if not self.stack or self.stack[-1] != tag:
@@ -177,8 +183,7 @@ def verify(path, require_ffprobe=False):
     if not probe and require_ffprobe: raise Reject("ffprobe required but unavailable")
     media="header-only (ffprobe unavailable)"
     if probe:
-        with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
-            f.write(mp4); f.flush()
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as f:            f.write(mp4); f.flush()
             try: raw=subprocess.check_output([probe,"-v","error","-select_streams","v:0","-show_entries","stream=codec_name,width,height,r_frame_rate,nb_frames:format=duration","-of","json",f.name],stderr=subprocess.STDOUT,timeout=15)
             except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as e: raise Reject(f"ffprobe failed: {e}")
         try: obj=json.loads(raw); s=obj["streams"][0]; duration=float(obj["format"]["duration"])
@@ -195,7 +200,7 @@ def self_test():
         blobs={n:b"fixture" for n in FILES-{"SHA256SUMS"}}
         blobs["architecture.svg"]=b'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"/>'
         for n in SCENES: blobs[n]=b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'
-        blobs["pilot-video.html"]=b'<img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'
+        blobs["pilot-video.html"]=b'<img src="scene-01.svg"/><script>img.src=`scene-0${n}.svg`</script>'
         blobs["pilot-video.mp4"]=bytes.fromhex("00000018667479706d7034320000000069736f6d")
         def write(path,items):
             vals=dict(items); vals.pop("SHA256SUMS",None)
@@ -287,5 +292,3 @@ def main():
     except (OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, zlib.error) as e:
         print(json.dumps({"result":"FAIL","error":f"{type(e).__name__}: {e}"},indent=2),file=sys.stderr); return 1
     print(json.dumps(result,indent=2)); return 0
-
-if __name__=="__main__": raise SystemExit(main())
