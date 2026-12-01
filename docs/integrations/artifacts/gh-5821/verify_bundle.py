@@ -67,9 +67,22 @@ def safe_member(info):
 
 class HTMLAudit(HTMLParser):
     URL_ATTRIBUTES = {"src", "href", "poster", "action", "formaction", "srcset", "xlink:href"}
-    REMOTE_URL = re.compile(r"(?i)^(?:https?:)?//|^(?:data|javascript):")
+    REMOTE_URL = re.compile(r"(?i)^(?:[a-z][a-z0-9+.-]*:|//)")
+    ACTIVE_TAGS = {"svg", "iframe", "object", "embed", "applet", "portal", "frame", "frameset"}
     def __init__(self): super().__init__(); self.errors=[]; self.refs=set()
     def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        attr_map = {key.lower(): value for key, value in attrs}
+        if tag in self.ACTIVE_TAGS:
+            self.errors.append(f"{tag}=active embedded content")
+        if "srcdoc" in attr_map:
+            self.errors.append(f"{tag}[srcdoc]=embedded HTML")
+        if tag == "object" and attr_map.get("data"):
+            self.errors.append("object[data]=embedded content")
+        if tag == "meta" and attr_map.get("http-equiv", "").strip().lower() == "refresh":
+            self.errors.append("meta[http-equiv]=refresh navigation")
+        if tag == "link" and "import" in attr_map.get("rel", "").lower().split():
+            self.errors.append("link[rel]=HTML import")
         for key, value in attrs:
             if re.match(r"(?i)^on[a-z]", key):
                 self.errors.append(f"{tag}[{key}]=active event handler")
@@ -79,7 +92,7 @@ class HTMLAudit(HTMLParser):
                 for candidate in candidates:
                     url = candidate.strip().split()[0] if candidate.strip() else ""
                     if self.REMOTE_URL.match(url): self.errors.append(f"{tag}[{key}]={value}")
-            if key == "style" and re.search(r"""(?i)@import\s|url\(\s*['"]?(?:(?:https?:)?//|data:|javascript:)""", value):
+            if key == "style" and re.search(r"""(?i)@import\s|url\(\s*['"]?(?:[a-z][a-z0-9+.-]*:|//)""", value):
                 self.errors.append(f"{tag}[style]=remote CSS URL")
             if key == "src" and re.fullmatch(r"scene-0[1-3]\.svg", value): self.refs.add(value)
 
@@ -121,8 +134,8 @@ def verify(path, require_ffprobe=False):
             if tag_name in {"script","foreignobject"}: raise Reject(f"active SVG element: {n}:{tag_name}")
             for key,value in el.attrib.items():
                 if re.match(r"(?i)^on[a-z]",key): raise Reject(f"SVG event handler: {n}:{key}")
-                if (key=="href" or key.endswith("}href")) and re.match(r"(?i)^(https?:)?//|^(data|javascript):",value.strip()): raise Reject(f"remote SVG href: {n}")
-                if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?(?:(?:https?:)?//|data:|javascript:)",value): raise Reject(f"remote SVG style: {n}")
+                if (key=="href" or key.endswith("}href")) and re.match(r"(?i)^(?:[a-z][a-z0-9+.-]*:|//)",value.strip()): raise Reject(f"remote SVG href: {n}")
+                if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)",value): raise Reject(f"remote SVG style: {n}")
         if re.search(r"(?i)@import\s|url\(\s*['\"]?(?:(?:https?:)?//|data:|javascript:)|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
     try: html=data["pilot-video.html"].decode("utf-8")
     except UnicodeDecodeError as e: raise Reject(f"HTML is not UTF-8: {e}") from e
@@ -132,7 +145,7 @@ def verify(path, require_ffprobe=False):
     script_blocks=re.findall(r"(?is)<script\b[^>]*>(.*?)</script\s*>",html)
     network_api=re.compile(r"(?i)\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b|navigator\s*\.\s*serviceWorker|new\s+(?:Worker|SharedWorker)\b|\bimport\s*\(")
     if any(network_api.search(block) for block in script_blocks): raise Reject("HTML inline script contains network/worker API")
-    if re.search(r"""(?i)@import\s|url\(\s*['"]?(?:(?:https?:)?//|data:|javascript:)|fonts\.googleapis\.com|fonts\.gstatic\.com|<script\b[^>]*\bsrc\s*=""",html): raise Reject("HTML remote CSS/font/script reference")
+    if re.search(r"""(?i)@import\s|url\(\s*['"]?(?:[a-z][a-z0-9+.-]*:|//)|fonts\.googleapis\.com|fonts\.gstatic\.com|<script\b[^>]*\bsrc\s*=""",html): raise Reject("HTML remote CSS/font/script reference")
     mp4=data["pilot-video.mp4"]
     if b"ftyp" not in mp4[:32]: raise Reject("MP4 ISO-BMFF ftyp header missing")
     probe=shutil.which("ffprobe")
@@ -212,6 +225,11 @@ def self_test():
             ("svg_foreign_object",mutated("svg_foreign_object",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><foreignObject width="1" height="1"/></svg>'}),refresh=True),"active SVG element"),
             ("svg_event_handler",mutated("svg_event_handler",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect onload="fetch(\'https://example.invalid\')"/></svg>'}),refresh=True),"SVG event handler"),
             ("svg_data_css",mutated("svg_data_css",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect style="fill:url(data:text/html,boom)"/></svg>'}),refresh=True),"remote SVG style"),
+            ("html_inline_svg",mutated("html_inline_svg",change=lambda x:x.update({"pilot-video.html":b'<svg><script>alert(1)</script></svg><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"active embedded content"),
+            ("iframe_srcdoc",mutated("iframe_srcdoc",change=lambda x:x.update({"pilot-video.html":b'<iframe srcdoc="<script>alert(1)</script>"></iframe><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"srcdoc"),
+            ("object_data",mutated("object_data",change=lambda x:x.update({"pilot-video.html":b'<object data="data:text/html,boom"></object><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"active embedded content"),
+            ("file_scheme_url",mutated("file_scheme_url",change=lambda x:x.update({"pilot-video.html":b'<img src="file:///etc/passwd"><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"HTML external/active"),
+            ("meta_refresh",mutated("meta_refresh",change=lambda x:x.update({"pilot-video.html":b'<meta http-equiv="refresh" content="0;url=https://example.invalid"><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"refresh navigation"),
             ("srcset",mutated("srcset",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg" srcset="scene-01.svg 1x, //example.invalid/x 2x"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"HTML external/active"),
             ("too_many_entries",mutated("too_many_entries",lambda z:z.writestr("extra.bin",b"x")),"entry-count"),
             ("unsupported_compression",unsupported,"cannot read ZIP member"),
