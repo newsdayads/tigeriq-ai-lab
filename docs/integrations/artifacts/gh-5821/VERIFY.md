@@ -57,3 +57,16 @@ The bundle bytes were not present in this session, so that prior artifact-level 
 5. Authenticated Windows runtime test and outbound-network-deny canary.
 
 HyperFrames remains `DEFAULT_DENY`; `TIGERIQ_EXECUTABLE=false`; Work Order #5821 remains `DONE=false`. No package execution, telemetry, external upload, credentials/security mutation, payment/checkout, GitHub Actions, merge or runtime activation is claimed by this receipt.
+
+
+## Active-content rejection hardening — 2026-12-02
+
+Verifier source change: PR #5897, branch `fix/gh5821-offline-verifier-active-content-20261202`.
+
+- HTML parser now rejects event-handler attributes (`onerror`, `onload`, and the `on[a-z]*` family).
+- SVG validation rejects `<script>`, `<foreignObject>`, event-handler attributes, and CSS `url()` references using network, data, or javascript schemes.
+- Five new adversarial self-test fixtures cover HTML event handlers, SVG script, SVG foreignObject, SVG event handlers, and SVG data CSS.
+- Isolated local logic test: one benign HTML fixture accepted; all five active-content fixtures rejected (5/5). This exercises the added HTML/SVG scanner logic, **not** the full exact-branch `verify_bundle.py --self-test` suite.
+- Exact full-file compile/self-test is not claimed: this runner cannot resolve `raw.githubusercontent.com` to retrieve the branch file. GitHub Actions remain RETIRED_DEFAULT_DENY.
+
+This is verifier-only hardening. It does not test HyperFrames, adm-zip, Windows extraction, or the R05 external acceptance gates. HyperFrames remains `DEFAULT_DENY`; `TIGERIQ_EXECUTABLE=false`; `DONE=false`.
