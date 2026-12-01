@@ -13,12 +13,21 @@ class Reject(ValueError):
 
 DIR_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
 FILE_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+MAX_ENTRIES = 10_000
+MAX_PATH_BYTES = 4_096
+MAX_PATH_DEPTH = 32
+MAX_MEMBER_BYTES = 64 * 1024 * 1024
+MAX_TOTAL_BYTES = 256 * 1024 * 1024
 
 def parts(name: str) -> tuple[str, ...]:
     if not name or "\\" in name or name.startswith("/") or "\x00" in name:
         raise Reject(f"unsafe path: {name!r}")
+    if len(name.encode("utf-8")) > MAX_PATH_BYTES:
+        raise Reject("path length limit exceeded")
     raw = name[:-1] if name.endswith("/") else name
     result = tuple(raw.split("/"))
+    if len(result) > MAX_PATH_DEPTH:
+        raise Reject("path depth limit exceeded")
     if not result or any(p in ("", ".", "..") for p in result) or any(":" in p for p in result):
         raise Reject(f"unsafe path segment: {name!r}")
     return result
@@ -49,6 +58,8 @@ def extract_zip_safe(archive_path: str, destination: str) -> dict:
             raise Reject("destination ownership/mode invariant failed")
         with zipfile.ZipFile(archive_path) as archive:
             entries = archive.infolist()
+            if len(entries) > MAX_ENTRIES:
+                raise Reject("archive member-count limit exceeded")
             seen: dict[tuple[str, ...], bool] = {}
             total = 0
             for info in entries:
@@ -65,7 +76,7 @@ def extract_zip_safe(archive_path: str, destination: str) -> dict:
                     raise Reject(f"duplicate normalized path: {info.filename}")
                 seen[path_parts] = is_dir
                 total += info.file_size
-                if info.file_size > 64 * 1024 * 1024 or total > 256 * 1024 * 1024:
+                if info.file_size > MAX_MEMBER_BYTES or total > MAX_TOTAL_BYTES:
                     raise Reject("size limit exceeded")
             for path_parts in seen:
                 for index in range(1, len(path_parts)):
@@ -192,6 +203,9 @@ def self_test() -> dict:
         must_reject("archive_symlink", "symlink.zip", [symlink_info("link", "../../outside")])
         must_reject("duplicate_alias", "duplicate.zip", [("a/./b", "1"), ("a/b", "2")])
         must_reject("file_directory_collision", "collision.zip", [("node", "x"), ("node/child", "y")])
+        must_reject("path_depth_limit", "deep.zip", [("/".join(["d"] * (MAX_PATH_DEPTH + 1)) + "/file", "x")])
+        many_members = [(f"f{i}.txt", "x") for i in range(MAX_ENTRIES + 1)]
+        must_reject("member_count_limit", "many.zip", many_members)
 
         existing = root / "existing-out"
         existing.mkdir(mode=0o700)
