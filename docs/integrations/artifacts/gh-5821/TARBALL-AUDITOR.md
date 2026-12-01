@@ -13,7 +13,16 @@ Verify a caller-supplied npm package tarball without installing or extracting it
 
 ## Run
 
-From this directory:
+From this directory, the PC01 intake flow is read-only against npm and does not install the package:
+
+```powershell
+$dist = npm view hyperframes@0.9.106 dist --json | ConvertFrom-Json
+$dist | Select-Object tarball, integrity, shasum
+$dist | ConvertTo-Json -Depth 5 | Set-Content .\npm-dist-0.9.106.json -Encoding utf8
+Invoke-WebRequest -Uri $dist.tarball -OutFile .\hyperframes-0.9.106.tgz
+python .\verify_npm_tarball.py .\hyperframes-0.9.106.tgz --integrity $dist.integrity --shasum $dist.shasum --name hyperframes --version 0.9.106
+Get-FileHash .\hyperframes-0.9.106.tgz -Algorithm SHA256
+```
 
 ```powershell
 python .\verify_npm_tarball.py --self-test
