@@ -136,7 +136,7 @@ def verify(path, require_ffprobe=False):
                 if re.match(r"(?i)^on[a-z]",key): raise Reject(f"SVG event handler: {n}:{key}")
                 if (key=="href" or key.endswith("}href")) and re.match(r"(?i)^(?:[a-z][a-z0-9+.-]*:|//)",value.strip()): raise Reject(f"remote SVG href: {n}")
                 if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)",value): raise Reject(f"remote SVG style: {n}")
-        if re.search(r"(?i)@import\s|url\(\s*['\"]?(?:(?:https?:)?//|data:|javascript:)|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
+        if re.search(r"(?i)@import\\s|url\\(\\s*['\\\"]?(?:[a-z][a-z0-9+.-]*:|//)|fonts\\.googleapis\\.com|fonts\\.gstatic\\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
     try: html=data["pilot-video.html"].decode("utf-8")
     except UnicodeDecodeError as e: raise Reject(f"HTML is not UTF-8: {e}") from e
     audit=HTMLAudit(); audit.feed(html); audit.close()
@@ -225,6 +225,7 @@ def self_test():
             ("svg_foreign_object",mutated("svg_foreign_object",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><foreignObject width="1" height="1"/></svg>'}),refresh=True),"active SVG element"),
             ("svg_event_handler",mutated("svg_event_handler",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect onload="fetch(\'https://example.invalid\')"/></svg>'}),refresh=True),"SVG event handler"),
             ("svg_data_css",mutated("svg_data_css",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect style="fill:url(data:text/html,boom)"/></svg>'}),refresh=True),"remote SVG style"),
+            ("svg_file_css",mutated("svg_file_css",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><style>.x{fill:url(file:///etc/passwd)}</style></svg>'}),refresh=True),"remote SVG style/font"),
             ("html_inline_svg",mutated("html_inline_svg",change=lambda x:x.update({"pilot-video.html":b'<svg><script>alert(1)</script></svg><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"active embedded content"),
             ("iframe_srcdoc",mutated("iframe_srcdoc",change=lambda x:x.update({"pilot-video.html":b'<iframe srcdoc="<script>alert(1)</script>"></iframe><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"srcdoc"),
             ("object_data",mutated("object_data",change=lambda x:x.update({"pilot-video.html":b'<object data="data:text/html,boom"></object><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"active embedded content"),
