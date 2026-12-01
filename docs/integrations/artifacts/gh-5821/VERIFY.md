@@ -57,3 +57,92 @@ The bundle bytes were not present in this session, so that prior artifact-level 
 5. Authenticated Windows runtime test and outbound-network-deny canary.
 
 HyperFrames remains `DEFAULT_DENY`; `TIGERIQ_EXECUTABLE=false`; Work Order #5821 remains `DONE=false`. No package execution, telemetry, external upload, credentials/security mutation, payment/checkout, GitHub Actions, merge or runtime activation is claimed by this receipt.
+
+
+## Active-content rejection hardening — 2026-12-02
+
+Verifier source change: PR #5897, branch `fix/gh5821-offline-verifier-active-content-20261202`.
+
+- HTML parser now rejects event-handler attributes (`onerror`, `onload`, and the `on[a-z]*` family).
+- SVG validation rejects `<script>`, `<foreignObject>`, event-handler attributes, and CSS `url()` references using network, data, or javascript schemes.
+- Five new adversarial self-test fixtures cover HTML event handlers, SVG script, SVG foreignObject, SVG event handlers, and SVG data CSS.
+- Isolated local logic test: one benign HTML fixture accepted; all five active-content fixtures rejected (5/5). This exercises the added HTML/SVG scanner logic, **not** the full exact-branch `verify_bundle.py --self-test` suite.
+- Exact full-file compile/self-test is not claimed: this runner cannot resolve `raw.githubusercontent.com` to retrieve the branch file. GitHub Actions remain RETIRED_DEFAULT_DENY.
+
+This is verifier-only hardening. It does not test HyperFrames, adm-zip, Windows extraction, or the R05 external acceptance gates. HyperFrames remains `DEFAULT_DENY`; `TIGERIQ_EXECUTABLE=false`; `DONE=false`.
+
+
+## Embedded-content and URL-scheme hardening — 2026-12-02
+
+Verifier source: PR #5897, branch `fix/gh5821-offline-verifier-active-content-20261202`.
+Current verifier blob: `8349188086fa0ab8351dc9dfc3d45fbd0b1d8d3c`.
+
+Additional checks now reject:
+- Inline SVG and active embedded HTML tags (`iframe`, `object`, `embed`, `applet`, `portal`, `frame`, `frameset`).
+- `srcdoc`, object `data`, HTML meta refresh, and HTML import links.
+- Any explicit URL scheme (including `file:`, `data:`, `javascript:`, and `blob:`) in checked HTML URL attributes and CSS URL references.
+- SVG CSS `url()` references with explicit schemes, including `file:`.
+
+New self-test fixtures cover inline SVG, iframe srcdoc, object data, file-scheme HTML URL, meta refresh, and file-scheme SVG CSS. They are part of the source test suite but have **not** been run as a full exact-branch suite in this session.
+
+Isolated scanner-logic tests run in this session:
+- HTML parser: 1 benign fixture accepted; 8 active/embedded/scheme fixtures rejected.
+- SVG parser/CSS checks: 1 benign fixture accepted; 5 active/scheme fixtures rejected.
+- These tests exercise the scanner logic in isolation. They do **not** constitute `python -m py_compile verify_bundle.py` or `python verify_bundle.py --self-test` against the exact GitHub branch file.
+
+PR #5897 remains Draft pending exact-source full-suite execution and independent review. No package execution, HyperFrames runtime activation, Windows extraction, network canary, merge, or publication is claimed.
+
+
+## Strict parser hardening — 2026-12-02
+
+Verifier source blob: `4a558146677860f24b5689ea030437f6cddcc0e0`.
+
+Three additional fail-closed checks and regression fixtures were added to the Draft PR:
+- Reject duplicate HTML attributes before building the attribute map, preventing parser/browser first-vs-last attribute interpretation differences.
+- Reject CSS backslash escapes in HTML style attributes/style blocks and SVG style attributes/style blocks. This deliberately uses a conservative rejection rule rather than attempting CSS escape decoding.
+- Require balanced, correctly nested HTML start/end tags and reject unclosed elements. This is a strict accepted-markup subset check using Python HTMLParser; it is not a WHATWG HTML5 parser and does not claim full browser-equivalent parsing.
+
+Added self-test fixtures: duplicate `http-equiv` attributes, escaped CSS `url()`, and malformed HTML nesting. The source test suite now contains 26 adversarial cases by static count. **The exact-source `py_compile` and full `--self-test` have NOT been run in this session**, so no PASS is claimed. These changes remain pending local exact-source execution and independent review.
+
+
+## Self-closing HTML compatibility correction — 2026-12-02
+
+- Follow-up static review found that Python HTMLParser routes self-closing tags through start/end callbacks. The strict nesting guard now handles self-closing tags explicitly and does not misclassify valid void elements as malformed.
+- The positive synthetic fixture now uses a self-closing `img` element to cover this path.
+- Updated verifier blob: `284a51753cb96a10c12bb067c523ba5c7a3dc6f3`.
+- This correction has only been statically read back; exact-source compile and full self-test remain NOT RUN.
+
+
+## Self-test source-boundary repair — 2026-12-02
+
+- Static review of the exact branch readback found a missing newline between `write(base,blobs)` and the following `with zipfile.ZipFile(...)` statement in the self-test setup.
+- Corrected the statement boundary on this branch. Current verifier blob: `9137b8b7d0b2fddf8517120a6bc72a319dca409f`.
+- GitHub readback confirms the corrected newline and the prior malformed join is absent.
+- Exact-source `py_compile` and `--self-test` have **NOT RUN** after this correction; no automated test pass is claimed. Keep PR Draft and do not merge until exact-source tests reach 100%.
+
+
+## Exact-source verifier acceptance retest — 2026-12-02
+
+- Exact source was retrieved through the GitHub connector and materialized byte-for-byte in the local Python runner. Git object hash computed from the local bytes matches the current GitHub source blob exactly: `361f4a489c90ce10e1c0b5ef19b15ab5409b70b6`.
+- Runtime: Python 3.13.5, Linux x86_64; standard-library-only execution with `-S` (site startup disabled).
+- `python -S -m py_compile verify_bundle.py`: **PASS**.
+- `python -S verify_bundle.py --self-test`: **PASS**, 36/36 adversarial archive cases rejected as expected; positive synthetic bundle accepted. Positive control includes local fragment-only CSS references in HTML and SVG.
+- New regressions cover relative/backslash HTML paths, `<base>` URL override, relative CSS URLs, SVG XML stylesheet processing instruction, relative SVG href, relative SVG CSS URL, DTD/entity declarations, non-SVG root names, and `xml:base`.
+- During this exact-source run, earlier defects were found and corrected: missing `__main__` entrypoint (previous invocation exited 0 without executing tests), malformed `ffprobe` block indentation, and scanner gaps for local path/stylesheet resolution. This retest supersedes prior statements that the exact-source suite was not run.
+- The only self-test stderr is Python's expected `zipfile.UserWarning: Duplicate name: 'README.md'` while constructing the duplicate-member adversarial fixture; process exit is 0 and the duplicate archive is rejected as expected.
+- This verifies the TigerIQ offline bundle verifier and synthetic fixtures only. It does **not** verify the actual HyperFrames package, `adm-zip` extraction, the delivered ZIP bytes, Bun dependency resolution, Windows/NTFS/ACL behavior, or the OS-level outbound-network-deny canary.
+- No npm install, package execution, Windows runtime activation, network request, GitHub Actions, merge, or publication occurred.
+
+`SOURCE_BLOB=361f4a489c90ce10e1c0b5ef19b15ab5409b70b6|PY_COMPILE=PASS|SELF_TEST=36_OF_36|INDEPENDENT_REVIEW=NOT_YET|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
+
+
+## Script egress/navigation hardening retest — 2026-12-02
+
+- Further static adversarial review found the HTML inline-script scanner did not explicitly reject static module imports, `new Image()` network loads, or location/window navigation APIs.
+- The scanner now rejects import/export tokens, Worker/SharedWorker/Image/Audio constructors, `window.open`, location navigation, document.location, and explicit URL schemes in inline script blocks.
+- Added three regressions: static module import, `new Image()` with remote URL, and `window.location` navigation.
+- Exact source Git blob: `d3c05d30067737b24649215b49ea89960b754030`; local Git object hash matched byte-for-byte.
+- Python 3.13.5: `python -S -m py_compile verify_bundle.py` **PASS**; `python -S verify_bundle.py --self-test` **PASS 39/39** with positive synthetic fixture accepted.
+- This remains verifier-only synthetic evidence; package extraction and R05 runtime gates remain untested.
+
+`SOURCE_BLOB=d3c05d30067737b24649215b49ea89960b754030|PY_COMPILE=PASS|SELF_TEST=39_OF_39|INDEPENDENT_REVIEW=NOT_YET|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|DONE=false`
