@@ -2,8 +2,8 @@
 
 Date: 2026-12-02
 Artifact: `index.html`
-Current SHA-256: `f4b00fe76bd2c5cee35757a9cb95fc7e5ab5089811149300b16dbb7c31fb946e`
-Current size: 24140 bytes
+Current SHA-256: `daf94b03752c0f3e56e4378c3621ec4cc37e98dbbbd3866f6f7bf8bb693115ac`
+Current size: 24190 bytes
 
 Behavioral test source SHA-256: `55ad7c3abac905e1507e6d7a12ebdc8307113fabfb750305c6b2a3fd00a0c7ba` (23,634 bytes; pre-label-correction test artifact)
 
@@ -45,3 +45,11 @@ R05 security-path correction — exact 0.9.106 source audit confirms the Windows
 Correction: 3.2.5 is the minimum fixed floor. Exact `fileUtil.ts` blob `e529ad0a67d48f0fc9fad3b6d399eb223b75d80` is present in both tags `browsers-v3.2.5` and `browsers-v3.2.7`, confirming the component-wise `lstat` guard already exists in 3.2.5. This is a text-only correction; no executable behavior changed.
 
 Viewer evidence source list now includes PR #5888, which carries the byte-identical, previously self-tested offline npm tarball auditor. Footer/report text only; no application logic changed and no new Chromium run is claimed.
+
+## R05 tarball SRI cross-corroboration — 2026-12-02
+
+Four independent consumer lockfiles record the exact npm registry tarball URL and the same SHA-512 SRI for HyperFrames 0.9.106: `sha512-94MmU3aHP2qJz0PzEKg6NYUoyFCtVlOPpA7o0Zq0wrNCUEHiy+ceyNU5rlEbxy0LTSMBWg/BBzaK20+nSHFvYw==`. Their Git blobs are `86cac810aed0fb29ab36f548071b3eb22e2e5afc`, `160584e5b40cefe85a1ec84216825dc3c8ce2da2`, `69191f2cb6207d25d7de9f039615f4a7a32c918c`, and `386138b0f90be962f78257f9720980e4d4f6a2e3`. This matches the visible prefix/suffix in the upstream publish log's truncated SRI. It is cross-corroboration, not a direct registry metadata response; PC01 must compare live `npm view hyperframes@0.9.106 dist --json` before byte verification.
+
+## Windows extraction scope correction — 2026-12-02
+
+The 3.2.5 component-wise `lstat` hardening is in Puppeteer's Yauzl fallback. Exact HyperFrames 0.9.106 Windows source selects `extractZipWithCli` and delegates to native tar/PowerShell; do not treat the 3.2.5 bump alone as Windows acceptance. Test the actual native Windows extraction path (or enforce a reviewed fail-closed route), then verify NTFS and OS-level outbound denial. No package runtime was executed.
