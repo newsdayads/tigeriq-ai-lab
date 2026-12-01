@@ -85,6 +85,39 @@ def _decompress_tar(raw: bytes, limit: int = MAX_UNCOMPRESSED_TAR_BYTES) -> byte
         raise Reject(f"invalid gzip stream: {exc}") from exc
     return bytes(output)
 
+def _validate_tar_end_marker(unpacked_tar: bytes, end_offset: int) -> None:
+    if end_offset % 512 != 0:
+        raise Reject("tar end offset is not aligned to 512-byte blocks")
+    marker_end = end_offset + 1024
+    if marker_end > len(unpacked_tar) or unpacked_tar[end_offset:marker_end] != b"\0" * 1024:
+        raise Reject("tar end-of-archive marker is missing or truncated")
+    if any(unpacked_tar[marker_end:]):
+        raise Reject("non-zero data follows tar end-of-archive marker")
+
+
+def _read_member_payload(archive: tarfile.TarFile, member: tarfile.TarInfo,
+                         name: str, collect: bool = False) -> bytes | None:
+    try:
+        handle = archive.extractfile(member)
+    except (tarfile.TarError, OSError, EOFError) as exc:
+        raise Reject(f"cannot read tar member {name}: {exc}") from exc
+    if handle is None:
+        raise Reject(f"cannot read tar member: {name}")
+    remaining = member.size
+    payload = bytearray() if collect else None
+    while remaining:
+        try:
+            chunk = handle.read(min(1024 * 1024, remaining))
+        except (tarfile.TarError, OSError, EOFError) as exc:
+            raise Reject(f"truncated tar member payload: {name}: {exc}") from exc
+        if not chunk:
+            raise Reject(f"truncated tar member payload: {name}")
+        if payload is not None:
+            payload.extend(chunk)
+        remaining -= len(chunk)
+    return bytes(payload) if payload is not None else None
+
+
 def audit(path: str, expected_sri: str, expected_name: str, expected_version: str,
           expected_shasum: str | None = None) -> dict:
     raw = _read_archive(path)
@@ -119,16 +152,17 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
                     raise Reject("package/package.json must be a regular file")
                 if member.size > 2 * 1024 * 1024:
                     raise Reject("package.json size limit exceeded")
-                handle = archive.extractfile(member)
-                if handle is None:
-                    raise Reject("cannot read package/package.json")
+                manifest_bytes = _read_member_payload(archive, member, name, collect=True)
                 try:
                     package_json = json.loads(
-                        handle.read().decode("utf-8"),
+                        manifest_bytes.decode("utf-8"),
                         object_pairs_hook=_reject_duplicate_json_keys,
                     )
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                     raise Reject(f"invalid package.json: {exc}") from exc
+            elif member.isfile():
+                _read_member_payload(archive, member, name)
+        _validate_tar_end_marker(unpacked_tar, archive.offset)
         if member_count == 0:
             raise Reject("empty tar archive")
         if package_json is None:
@@ -213,6 +247,14 @@ def self_test() -> dict:
             try: audit(p, supplied, "hyperframes", "0.9.106")
             except Reject as exc: cases[name] = str(exc)
             else: raise AssertionError(f"{name}: malformed package.json unexpectedly accepted")
+        def reject_raw_archive(name: str, raw_archive: bytes):
+            p = os.path.join(tmp, name + ".tgz")
+            with open(p, "wb") as stream:
+                stream.write(raw_archive)
+            supplied = "sha512-" + base64.b64encode(hashlib.sha512(raw_archive).digest()).decode()
+            try: audit(p, supplied, "hyperframes", "0.9.106")
+            except Reject as exc: cases[name] = str(exc)
+            else: raise AssertionError(f"{name}: malformed tar archive unexpectedly accepted")
         malformed_scripts = b'{"name":"hyperframes","version":"0.9.106","scripts":[]}'
         reject_manifest("scripts_wrong_type_empty_array", malformed_scripts)
         malformed_lifecycle = b'{"name":"hyperframes","version":"0.9.106","scripts":{"install":[]}}'
@@ -245,6 +287,20 @@ def self_test() -> dict:
             if "member-count limit" not in str(exc): raise AssertionError(f"too_many_members: wrong rejection: {exc}")
             cases["too_many_members"] = str(exc)
         else: raise AssertionError("too_many_members: oversized tar unexpectedly accepted")
+        payload_path = os.path.join(tmp, "truncated-member.tgz")
+        complete = build(payload_path, [("package/package.json", pkg, "file"),
+                                        ("package/late.bin", b"Z" * 5000, "file")])
+        complete_tar = gzip.decompress(complete)
+        with tarfile.open(fileobj=io.BytesIO(complete_tar), mode="r|") as check_tar:
+            late_member = None
+            for checked_member in check_tar:
+                if checked_member.name == "package/late.bin":
+                    late_member = checked_member
+            end_offset = check_tar.offset
+        truncated_payload = complete_tar[:late_member.offset_data + late_member.size - 100]
+        reject_raw_archive("truncated_member_payload", gzip.compress(truncated_payload))
+        reject_raw_archive("missing_tar_end_marker", gzip.compress(complete_tar[:end_offset]))
+        reject_raw_archive("single_tar_end_marker", gzip.compress(complete_tar[:end_offset + 512]))
         return {"result":"PASS","valid_fixture":"PASS","rejected_cases":cases,
                 "case_count":len(cases),"scope":"synthetic-tarballs-only; no package installation or filesystem extraction"}
 
