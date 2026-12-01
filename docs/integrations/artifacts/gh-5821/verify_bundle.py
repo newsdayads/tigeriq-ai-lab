@@ -207,7 +207,8 @@ def self_test():
             vals["SHA256SUMS"]="".join(f"{hashlib.sha256(v).hexdigest()}  {k}\n" for k,v in sorted(vals.items())).encode()
             with zipfile.ZipFile(path,"w") as out:
                 for n,v in vals.items(): out.writestr(n,v)
-        write(base,blobs)        with zipfile.ZipFile(base) as seed:
+        write(base,blobs)
+        with zipfile.ZipFile(base) as seed:
             full_blobs={n:seed.read(n) for n in seed.namelist()}
         from unittest.mock import patch
         with patch("shutil.which", return_value=None): assert verify(base)["result"]=="PASS"
