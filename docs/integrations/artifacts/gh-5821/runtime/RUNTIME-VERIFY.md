@@ -2,8 +2,8 @@
 
 Date: 2026-12-02
 Artifact: `index.html`
-Current SHA-256: `216dbf67e18b45d7ae93db424cfc6ccafdb4c76756b78efdda6284c4dd48fba0`
-Current size: 24081 bytes
+Current SHA-256: `307ed5725bdb29dae550954224dc2b9e09da3a0ab824ee188b9c95b5d921a42a`
+Current size: 24147 bytes
 
 Behavioral test source SHA-256: `55ad7c3abac905e1507e6d7a12ebdc8307113fabfb750305c6b2a3fd00a0c7ba` (23,634 bytes; pre-label-correction test artifact)
 
@@ -43,3 +43,5 @@ The footer link now opens the authoritative Work Order #5821 rather than the alr
 R05 security-path correction — exact 0.9.106 source audit confirms the Windows install path invokes `@puppeteer/browsers@3.2.4` default unpack; the non-Windows custom `unzip` fallback does not protect Windows. Viewer notice/gate and exported report were updated to name the required >=3.2.7 hardening. Text-only UI/report update; no JavaScript control flow changed and no new Chromium run is claimed.
 
 The minimum dependency hardening floor was raised to 3.2.7: 3.2.5 introduced the initial fix, while 3.2.7 is the source-confirmed release with component-wise `lstat` checks. This is a text-only correction; no executable behavior changed.
+
+Viewer evidence source list now includes PR #5888, which carries the byte-identical, previously self-tested offline npm tarball auditor. Footer/report text only; no application logic changed and no new Chromium run is claimed.
