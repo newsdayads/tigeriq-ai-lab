@@ -67,6 +67,6 @@ The static/local pilot deliverables above remain the completed product output of
 5. Pinned `ws@8.22.1` HIGH advisory remains open; `ws@8.23.0` is a checksum-verified candidate only and the lock is unchanged. `adm-zip@0.6.1` advisory remains present; reviewed direct extraction sinks were not found, so reachability is reduced, not dismissed.
 6. Independent provenance of the installed TUF verifier and durable rollback history remain NOT VERIFIED.
 
-`STATIC_PILOT=DELIVERED|HYPERFRAMES_TARBALL_AUDIT=PASS_IN_MEMORY|TRANSITIVE_TARBALLS=125_OF_125_SRI_PASS|TAR_PATH_TESTS=35_NEGATIVE_PLUS_VALID_PASS|BUNDLE_VERIFIER=39_OF_39_PASS|WINDOWS_HARNESS=8_OF_8_LINUX_ONLY|WINDOWS_NATIVE=NOT_RUN|BUN_1_4_4_DRY_RUN=NOT_RUN|VIEWER_NATIVE=NOT_RUN|LICENSE_OBLIGATIONS=OPEN|WS_HIGH=OPEN|ADM_ZIP=ADVISORY_PRESENT|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
+`STATIC_PILOT=DELIVERED|HYPERFRAMES_TARBALL_AUDIT=PASS_IN_MEMORY|TRANSITIVE_TARBALLS=125_OF_125_SRI_PASS|TAR_PATH_TESTS=35_NEGATIVE_PLUS_VALID_PASS|BUNDLE_VERIFIER=41_OF_41_PASS|WINDOWS_HARNESS=8_OF_8_LINUX_ONLY|WINDOWS_NATIVE=NOT_RUN|BUN_1_4_4_DRY_RUN=NOT_RUN|VIEWER_NATIVE=NOT_RUN|LICENSE_OBLIGATIONS=OPEN|WS_HIGH=OPEN|ADM_ZIP=ADVISORY_PRESENT|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
 
 No package install/execution, telemetry, external upload, payment/checkout, credential/security mutation, GitHub Actions or runtime activation occurred.
