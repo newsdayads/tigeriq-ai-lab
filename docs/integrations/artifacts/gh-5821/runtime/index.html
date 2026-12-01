@@ -49,7 +49,7 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
         </article>
         <article class="card span-4"><div class="eyebrow">Trạng thái pilot</div><div class="metric">Ngoại tuyến</div><p class="muted">Ứng dụng dùng HTML, CSS, SVG và JavaScript tích hợp sẵn; không cần thư viện hoặc máy chủ dịch vụ.</p><span class="tag green">Không tải tài nguyên ngoài</span><div style="height:14px"></div><div class="eyebrow">Phạm vi hiện tại</div><ul class="list"><li>Sơ đồ kiến trúc cục bộ</li><li>Bằng chứng sự cố có nguồn</li><li>Dòng thời gian ba cảnh</li><li>Danh sách cổng nghiệm thu</li></ul></article>
         <article class="card span-6"><div class="eyebrow">Nguồn sự thật</div><h3>#5821 — Chọn lọc Diagram Design / OpenSRE / HyperFrames</h3><p class="muted">Tài liệu và quyết định được neo vào GitHub. Ứng dụng này chỉ trình bày snapshot bằng chứng; không thay thế trạng thái trực tiếp trên GitHub.</p><a href="https://github.com/newsdayads/tigeriq-ai-lab/issues/5821" target="_blank" rel="noopener">Mở Phiếu công việc trên GitHub ↗</a></article>
-        <article class="card span-6"><div class="eyebrow">Giới hạn quan trọng</div><div class="notice">HyperFrames vẫn bị khóa mặc định: `@puppeteer/browsers@3.2.4` còn đường giải nén mặc định trên Windows; `3.2.7` là mức hardening đã xác nhận bằng kiểm tra từng thành phần đường dẫn. Ứng dụng này không cài package, không gọi OpenSRE, không tạo lịch chạy nền và không gửi dữ liệu ra ngoài.</div></article>
+        <article class="card span-6"><div class="eyebrow">Giới hạn quan trọng</div><div class="notice">HyperFrames vẫn bị khóa mặc định: `@puppeteer/browsers@3.2.4` còn đường giải nén mặc định trên Windows; `3.2.5` là mức hardening tối thiểu đã xác nhận; 3.2.7 dùng cùng mã bảo vệ. Ứng dụng này không cài package, không gọi OpenSRE, không tạo lịch chạy nền và không gửi dữ liệu ra ngoài.</div></article>
       </div>
     </section>
     <section class="view" id="incident">
@@ -90,7 +90,7 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
           <div class="gate"><span class="dot"></span><div><h4>Bun 1.4.4</h4><p>Chạy kiểm tra khóa đóng băng ở chế độ mô phỏng, có biên nhận chính xác.</p></div></div>
           <div class="gate"><span class="dot"></span><div><h4>Kiểm toán phụ thuộc</h4><p>Đối chiếu byte gói, tập lệnh vòng đời, cảnh báo bảo mật và giấy phép.</p></div></div>
           <div class="gate"><span class="dot"></span><div><h4>Thử nghiệm giải nén đối kháng</h4><p>Kiểm tra mã giải nén thực tế, gồm va chạm đường dẫn và liên kết tượng trưng.</p></div></div>
-          <div class="gate"><span class="dot"></span><div><h4>Windows + chặn mạng ra</h4><p>Trước khi chạy: cập nhật và kiểm thử `@puppeteer/browsers` ≥3.2.7 để chặn symlink-chain/path traversal; sau đó mới kiểm thử Windows/NTFS và mạng ra bị chặn.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>Windows + chặn mạng ra</h4><p>Trước khi chạy: cập nhật và kiểm thử `@puppeteer/browsers` ≥3.2.5 để chặn symlink-chain/path traversal; sau đó mới kiểm thử Windows/NTFS và mạng ra bị chặn.</p></div></div>
         </article>
         <article class="card span-12"><div class="notice"><strong>Trạng thái:</strong> ứng dụng trình xem ngoại tuyến chạy độc lập. Điều này không đồng nghĩa HyperFrames đã được cài/bật, OpenSRE đã chạy, hoặc TigerIQ đã có vòng tự sửa vận hành.</div></article>
       </div>
