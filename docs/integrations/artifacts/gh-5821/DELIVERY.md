@@ -46,12 +46,27 @@ Renderer: CairoSVG 2.8.2 for SVG rasterization; FFmpeg 7.1.5/libx264 for MP4. No
 
 Full per-file checksums are in `SHA256SUMS` inside the handoff bundle.
 
-## Remaining R05 gates — NOT PASS
+## R05 follow-up — current acceptance status (2026-12-02)
 
-1. Exact HyperFrames 0.9.106 tarball bytes + full official npm SHA-512 SRI/provenance (upstream publish confirmed; bytes/SRI still missing).
-2. Bun 1.4.4 frozen-lockfile dry-run.
-3. Full transitive package-byte, lifecycle, advisory and license audit.
-4. Adversarial archive tests against actual package extraction code.
-5. Authenticated Windows runtime test and outbound-network-deny canary.
+The static/local pilot deliverables above remain the completed product output of PR #5822. This delivery receipt does **not** mean HyperFrames/OpenSRE runtime activation or Work Order completion.
 
-HyperFrames remains `DEFAULT_DENY`; `TIGERIQ_EXECUTABLE=false`; Work Order `DONE=false`. No dependency upgrade, install, telemetry, cloud render/upload, checkout/payment, credential/security mutation, GitHub Actions, merge or production action occurred.
+### Verified since the original pilot receipt
+- Exact HyperFrames CLI 0.9.106 tarball was acquired and audited in bounded memory: 8,759,250 compressed bytes, 764 members, 26,829,613 summed member bytes; SHA-1 `eee9f72355bd3477ced03c974fe40e0b4e0f3ee8`, SHA-512 SRI `sha512-94MmU3aHP2qJz0PzEKg6NYUoyFCtVlOPpA7o0Zq0wrNCUEHiy+ceyNU5rlEbxy0LTSMBWg/BBzaK20+nSHFvYw==`. No package extraction, install or execution.
+- npm publish/SLSA: 2/2 DSSE signatures + Rekor inclusion verified; fresh TUF root/metadata rotation validated relative to the installed npm trust anchor. Independent provenance of the installed verifier and durable rollback history remain unverified.
+- Exact transitive lock closure: 125/125 actual registry tarballs SHA-512 matched; 125 package records / 146 dependency edges. 19 selected lifecycle hooks inventoried; none executed.
+- Tarball auditor exact-main tests: 35/35 negative cases rejected, valid fixture accepted, official HyperFrames tarball audit passed in bounded memory. Portable-path validation does not prove native Windows extraction safe.
+- Windows extractor harness self-test: 8/8 on Linux; actual Windows native extractor/NTFS behavior remains untested.
+- Windows x64 LGPL component version mapping: 8/8 matches pinned sharp-libvips v1.3.4 source. C libvips DLL byte-match is reported from the cited artifact receipt; C++ DLL is a separate build and not reproduced. Corresponding-source completeness and distribution compliance remain OPEN.
+- Offline bundle verifier: exact-source self-test 39/39 adversarial cases PASS; this validates the verifier and synthetic fixtures only, not the historical delivered ZIP or HyperFrames extraction.
+
+### Remaining product/security acceptance — NOT PASS
+1. Bun 1.4.4 detached-signature verification, isolated executable extraction/install, and `bun install --frozen-lockfile --dry-run` remain NOT RUN. Official Windows archive SHA-256 was checked in memory only.
+2. Actual Windows `tar.exe`/PowerShell extraction, NTFS junction/reparse-point behavior, ACL acceptance and OS-level outbound-deny canary remain NOT RUN.
+3. Offline Viewer post-label-correction Chromium rerun, native Windows `file://` open, and historical delivered ZIP replay remain NOT RUN.
+4. LGPL corresponding-source availability, source-offer/relinking obligations and intended distribution model remain OPEN; obtain qualified legal review before redistributing binaries.
+5. Pinned `ws@8.22.1` HIGH advisory remains open; `ws@8.23.0` is a checksum-verified candidate only and the lock is unchanged. `adm-zip@0.6.1` advisory remains present; reviewed direct extraction sinks were not found, so reachability is reduced, not dismissed.
+6. Independent provenance of the installed TUF verifier and durable rollback history remain NOT VERIFIED.
+
+`STATIC_PILOT=DELIVERED|HYPERFRAMES_TARBALL_AUDIT=PASS_IN_MEMORY|TRANSITIVE_TARBALLS=125_OF_125_SRI_PASS|TAR_PATH_TESTS=35_NEGATIVE_PLUS_VALID_PASS|BUNDLE_VERIFIER=39_OF_39_PASS|WINDOWS_HARNESS=8_OF_8_LINUX_ONLY|WINDOWS_NATIVE=NOT_RUN|BUN_1_4_4_DRY_RUN=NOT_RUN|VIEWER_NATIVE=NOT_RUN|LICENSE_OBLIGATIONS=OPEN|WS_HIGH=OPEN|ADM_ZIP=ADVISORY_PRESENT|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
+
+No package install/execution, telemetry, external upload, payment/checkout, credential/security mutation, GitHub Actions or runtime activation occurred.
