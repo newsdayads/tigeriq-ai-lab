@@ -5,7 +5,7 @@ Standalone GH-5821 security prototype; NOT integrated into HyperFrames.
 Windows fails closed and requires separate native acceptance.
 """
 from __future__ import annotations
-import argparse, json, os, shutil, stat, sys, tempfile, zipfile
+import argparse, json, os, shutil, stat, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 class Reject(ValueError):
@@ -140,6 +140,35 @@ def self_test() -> dict:
         else:
             raise AssertionError("pre-existing symlink unexpectedly accepted")
         assert not (outside / "pwn.txt").exists()
+
+        # Reproduce the same-UID write-through in the real system Info-ZIP binary,
+        # then prove this dir_fd/O_NOFOLLOW extractor rejects the identical layout.
+        unzip = shutil.which("unzip")
+        if unzip:
+            vulnerable_stage = root / "infozip-stage"
+            vulnerable_stage.mkdir(mode=0o700)
+            (vulnerable_stage / "safe").mkdir()
+            (vulnerable_stage / "safe" / "link").symlink_to(outside, target_is_directory=True)
+            probe = subprocess.run([unzip, "-q", "-o", str(prelink), "-d", str(vulnerable_stage)],
+                                   capture_output=True, text=True, timeout=10)
+            if not (outside / "pwn.txt").exists():
+                raise AssertionError(f"Info-ZIP write-through was not reproduced: {probe.stderr}")
+            outcomes["infozip_same_uid_write_through"] = "REPRODUCED"
+            (outside / "pwn.txt").unlink()
+
+            protected_stage = root / "protected-stage"
+            protected_stage.mkdir(mode=0o700)
+            (protected_stage / "safe").mkdir()
+            (protected_stage / "safe" / "link").symlink_to(outside, target_is_directory=True)
+            try:
+                extract_zip_safe(str(prelink), str(protected_stage))
+            except Reject:
+                outcomes["no_follow_prototype_blocks_same_fixture"] = "PASS"
+            else:
+                raise AssertionError("safe prototype accepted the Info-ZIP symlink fixture")
+            assert not (outside / "pwn.txt").exists()
+        else:
+            outcomes["infozip_comparison"] = "BLOCKED_UNZIP_NOT_INSTALLED"
 
         def must_reject(key, filename, entries, destination=None):
             archive_path = root / filename
