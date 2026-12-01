@@ -143,9 +143,17 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
     if not isinstance(scripts, dict):
         raise Reject("package.json scripts must be an object")
     lifecycle = {key: scripts[key] for key in LIFECYCLE if key in scripts}
+    for script_name, command in scripts.items():
+        if not isinstance(script_name, str) or not isinstance(command, str):
+            raise Reject(f"package.json scripts.{script_name} must be a string")
     for field in ("dependencies", "optionalDependencies"):
-        if package_json.get(field) is not None and not isinstance(package_json[field], dict):
+        values = package_json.get(field)
+        if values is not None and not isinstance(values, dict):
             raise Reject(f"package.json {field} must be an object")
+        if isinstance(values, dict):
+            for dependency, version_range in values.items():
+                if not isinstance(dependency, str) or not dependency or not isinstance(version_range, str) or not version_range:
+                    raise Reject(f"package.json {field} entries must map non-empty package names to non-empty version strings")
     return {
         "result": "PASS", "package": package_json["name"], "version": package_json["version"],
         "license": package_json.get("license"), "bin": package_json.get("bin"),
@@ -207,6 +215,12 @@ def self_test() -> dict:
             else: raise AssertionError(f"{name}: malformed package.json unexpectedly accepted")
         malformed_scripts = b'{"name":"hyperframes","version":"0.9.106","scripts":[]}'
         reject_manifest("scripts_wrong_type_empty_array", malformed_scripts)
+        malformed_lifecycle = b'{"name":"hyperframes","version":"0.9.106","scripts":{"install":[]}}'
+        reject_manifest("lifecycle_script_wrong_type", malformed_lifecycle)
+        malformed_dependencies = b'{"name":"hyperframes","version":"0.9.106","dependencies":{"left-pad":1}}'
+        reject_manifest("dependency_version_wrong_type", malformed_dependencies)
+        malformed_optional = b'{"name":"hyperframes","version":"0.9.106","optionalDependencies":[]}'
+        reject_manifest("optional_dependencies_wrong_type", malformed_optional)
         duplicate_keys = b'{"name":"hyperframes","version":"0.9.106","scripts":{},"scripts":{"install":"node hidden.js"}}'
         reject_manifest("duplicate_package_json_key", duplicate_keys)
         bomb_path = os.path.join(tmp, "gzip-bomb.tgz")
