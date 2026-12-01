@@ -1,3 +1,4 @@
+import { activeCloudApiRoster } from '../shared/legacy-cloud-api-retirement.mjs';
 import { githubRequestJson } from './github-shared-client.mjs';
 
 const DEFAULT_REGISTRY_URL = 'https://api.github.com/repos/newsdayads/tigeriq-ai-lab/issues/335';
@@ -77,7 +78,7 @@ function initialRegistryCache(){
 let cache=initialRegistryCache();
 
 export function workforceSnapshot(){
-  return { workforce:cache.workforce.map(x=>({...x})), workforceMeta:{...cache.meta} };
+  return { workforce:activeCloudApiRoster(cache.workforce).map(x=>({...x})), workforceMeta:{...cache.meta} };
 }
 
 function tokenAllowedForRegistryUrl(url){

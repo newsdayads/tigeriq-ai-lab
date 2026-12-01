@@ -1,3 +1,4 @@
+import { isRetiredCloudApi } from '../shared/legacy-cloud-api-retirement.mjs';
 import {createServer} from 'node:http';
 import {managerLocalRequestBody} from '../tigeriq-core/manager-json.mjs';
 import {createNonblockingManagerTick} from './nonblocking-manager-tick.mjs';
@@ -539,7 +540,7 @@ const resources=[
   R('NV17','inception',process.env.TIGERIQ_INCEPTION_MODEL||'mercury-2.5',()=>process.env.INCEPTION_API_KEY&&process.env.TIGERIQ_INCEPTION_FREE_TIER_VERIFIED==='true'),
   R('NV19','cohere',process.env.TIGERIQ_COHERE_MODEL||'command-a-plus-05-2026',()=>process.env.COHERE_API_KEY&&process.env.TIGERIQ_COHERE_TRIAL_CONFIRMED==='true'),
   R('NV20','nvidia',process.env.TIGERIQ_NVIDIA_MODEL||'nvidia/nemotron-3-super-120b-a12b',()=>process.env.NVIDIA_API_KEY&&process.env.TIGERIQ_NVIDIA_FREE_DEV_CONFIRMED==='true'),
-].filter(x=>x.ready());
+].filter(x=>!isRetiredCloudApi(x.id)&&x.ready());
 // Owner 2026-10-14: NV08 is the sole Core-local manager fallback.
 // NV09 implements code; NV10 diagnoses APIs. Neither may be Coding Manager.
 const managerLocalBackupResources=[
