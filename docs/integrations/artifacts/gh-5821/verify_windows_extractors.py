@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from typing import Callable
 
 FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+_OPEN_SUPPORTS_DIR_FD = os.open in getattr(os, "supports_dir_fd", set())
 
 
 def within(path: pathlib.Path, root: pathlib.Path) -> bool:
@@ -222,7 +223,7 @@ def benign_extraction_verified(destination: pathlib.Path) -> bool:
     # is applied to every component; dir_fd-relative opens prevent pathname swaps
     # between validation and use. Keep all descriptors alive until the bounded read.
     required = ("O_NOFOLLOW", "O_DIRECTORY")
-    if any(not hasattr(os, flag) for flag in required) or os.open not in os.supports_dir_fd:
+    if any(not hasattr(os, flag) for flag in required) or not _OPEN_SUPPORTS_DIR_FD:
         return False
     flags_dir = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     flags_file = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
