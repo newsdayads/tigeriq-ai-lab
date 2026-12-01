@@ -273,6 +273,19 @@ export function resourceWaitPlan({retryCount=0,startedAt=null,nowMs=Date.now(),m
   const delayMs=Math.min(RESOURCE_WAIT_MAX_DELAY_MS,RESOURCE_WAIT_BASE_MS*Math.pow(2,count));
   return {wait:true,retryCount:count+1,ageMs,delayMs,nextAttemptAt:new Date(nowMs+delayMs).toISOString()};
 }
+// Only safe, enumerated diagnostics; never persist provider raw messages,
+// prompts, request bodies, URL queries or credentials in the owner-visible summary.
+export function managerFailureSummary(error){
+ const rawCode=String(error?.code||'');
+ const codes=new Set(['AI_RESOURCES_UNAVAILABLE','AI_RESOURCES_BUSY','OUTPUT_CONTRACT_EXHAUSTED','AI_RETRY_BUDGET_EXHAUSTED','NO_TARGET_EMPLOYEE_AVAILABLE']);
+ const candidate=rawCode||String(error?.message||'').split(':')[0];
+ const code=codes.has(candidate)||/^(?:CODING_|MANAGER_|SOURCE_|GITHUB_|PC01_|NO_)[A-Z0-9_]{1,100}$/.test(candidate)?candidate:'MANAGER_FAILURE';
+ const classes=new Set(['provider_request_rejected','rate_limit','timeout','output_contract','invalid_response','provider_unavailable','other_retryable','other']);
+ const detail=error?.detail||{};
+ const ledger=(Array.isArray(detail.failureLedger)?detail.failureLedger:[]).slice(0,20).filter(x=>/^NV\d{2}$/.test(String(x?.resourceId||''))&&classes.has(x?.class)).map(x=>x.resourceId+':'+x.class);
+ const count=v=>Number.isSafeInteger(v)&&v>=0&&v<=100?v:0;
+ return [code,'attempts='+count(detail.attempts),'leaseBusy='+count(detail.leaseBusy),ledger.length?'causes='+[...new Set(ledger)].join(','):null].filter(Boolean).join(' | ');
+}
 export function managerResourceFailurePlan(error,objective={},nowMs=Date.now()){
   if(!isResourceTransientError(error))return {transient:false,wait:false,retryCount:Number(objective?.resource_retry_count||0),nextAttemptAt:null,delayMs:0};
   return {transient:true,...resourceWaitPlan({retryCount:objective?.resource_retry_count,startedAt:objective?.resource_retry_started_at,nowMs})};
@@ -1492,10 +1505,10 @@ async function managerTick(){
   }catch(e){
     const plan=managerResourceFailurePlan(e,o);
     if(plan.transient&&plan.wait){
-      await pool.query("update tigeriq_coding_objectives set status='active',summary=$2,manager_employee_id=$3,next_attempt_at=$4,resource_retry_count=$5,resource_retry_started_at=coalesce(resource_retry_started_at,now()),updated_at=now() where id=$1",[o.id,`WAITING_RESOURCE_MANAGER retry ${plan.retryCount}/${RESOURCE_WAIT_MAX_RETRIES}: ${String(e?.message||e)}`.slice(0,1000),manager.id,plan.nextAttemptAt,plan.retryCount]);
+      await pool.query("update tigeriq_coding_objectives set status='active',summary=$2,manager_employee_id=$3,next_attempt_at=$4,resource_retry_count=$5,resource_retry_started_at=coalesce(resource_retry_started_at,now()),updated_at=now() where id=$1",[o.id,`WAITING_RESOURCE_MANAGER retry ${plan.retryCount}/${RESOURCE_WAIT_MAX_RETRIES}: ${managerFailureSummary(e)}`.slice(0,1000),manager.id,plan.nextAttemptAt,plan.retryCount]);
       return;
     }
-    await pool.query("update tigeriq_coding_objectives set status='blocked',summary=$2,manager_employee_id=$3,next_attempt_at=null,updated_at=now() where id=$1",[o.id,String(e.message).slice(0,1000),manager.id]);
+    await pool.query("update tigeriq_coding_objectives set status='blocked',summary=$2,manager_employee_id=$3,next_attempt_at=null,updated_at=now() where id=$1",[o.id,managerFailureSummary(e).slice(0,1000),manager.id]);
   }
 }
 
