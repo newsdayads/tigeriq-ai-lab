@@ -35,5 +35,5 @@ The real-package command is intentionally unusable until the exact tarball bytes
 
 - This verifies the supplied bytes against caller-supplied digests and inspects archive metadata; it does not establish provenance by itself.
 - It does not install dependencies, execute package code, validate runtime behavior, test Windows native extraction/NTFS ACLs, or prove OS-level network denial.
-- Current synthetic self-test evidence is recorded in PR #5848: the exact source blob `30fe290885fd3d910b77a7fbbed79cc291fe54ff` passed Python compile/self-test, accepted a valid synthetic tarball and rejected 10/10 adversarial fixtures. The copy in this branch is checked against the same blob before this PR is considered ready.
+- Fresh local verification on 2026-12-02: Python 3.13.5; `python -m py_compile` PASS; `python verify_npm_tarball.py --self-test` PASS; valid synthetic tarball accepted; 10/10 adversarial fixtures rejected. The copied source Git blob is exactly `30fe290885fd3d910b77a7fbbed79cc291fe54ff` and its SHA-256 is `b66818553161b038d8034ec8fa93650598ace945d6a0800ed38dc6c045a286e0`. See `TARBALL-AUDITOR-TEST-RECEIPT.md`.
 - No GitHub Actions, npm install, package execution, credential, payment, or production action is involved.
