@@ -5,7 +5,7 @@ Standalone GH-5821 security prototype; NOT integrated into HyperFrames.
 Windows fails closed and requires separate native acceptance.
 """
 from __future__ import annotations
-import argparse, json, os, shutil, stat, subprocess, sys, tempfile, zipfile
+import argparse, io, json, os, shutil, stat, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 class Reject(ValueError):
@@ -13,6 +13,7 @@ class Reject(ValueError):
 
 DIR_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
 FILE_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+MAX_ARCHIVE_BYTES = 128 * 1024 * 1024
 MAX_ENTRIES = 10_000
 MAX_PATH_BYTES = 4_096
 MAX_PATH_DEPTH = 32
@@ -56,7 +57,14 @@ def extract_zip_safe(archive_path: str, destination: str) -> dict:
         if (not stat.S_ISDIR(root.st_mode) or root.st_uid != os.getuid()
                 or stat.S_IMODE(root.st_mode) & 0o077):
             raise Reject("destination ownership/mode invariant failed")
-        with zipfile.ZipFile(archive_path) as archive:
+        try:
+            with open(archive_path, "rb") as source:
+                archive_bytes = source.read(MAX_ARCHIVE_BYTES + 1)
+        except OSError as exc:
+            raise Reject(f"cannot read archive: {exc}") from exc
+        if len(archive_bytes) > MAX_ARCHIVE_BYTES:
+            raise Reject("compressed archive size limit exceeded")
+        with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
             entries = archive.infolist()
             if len(entries) > MAX_ENTRIES:
                 raise Reject("archive member-count limit exceeded")
@@ -70,6 +78,10 @@ def extract_zip_safe(archive_path: str, destination: str) -> dict:
                     raise Reject(f"symlink member rejected: {info.filename}")
                 if mode_type not in (0, stat.S_IFREG, stat.S_IFDIR):
                     raise Reject(f"special member type rejected: {info.filename}")
+                if mode_type == stat.S_IFDIR and not is_dir:
+                    raise Reject(f"directory mode/path mismatch: {info.filename}")
+                if mode_type == stat.S_IFREG and is_dir:
+                    raise Reject(f"file mode/path mismatch: {info.filename}")
                 if info.flag_bits & 1:
                     raise Reject(f"encrypted member rejected: {info.filename}")
                 if path_parts in seen:
@@ -206,6 +218,29 @@ def self_test() -> dict:
         must_reject("path_depth_limit", "deep.zip", [("/".join(["d"] * (MAX_PATH_DEPTH + 1)) + "/file", "x")])
         many_members = [(f"f{i}.txt", "x") for i in range(MAX_ENTRIES + 1)]
         must_reject("member_count_limit", "many.zip", many_members)
+
+        dir_mode_as_file = zipfile.ZipInfo("dir-mode-as-file")
+        dir_mode_as_file.create_system = 3
+        dir_mode_as_file.external_attr = (stat.S_IFDIR | 0o755) << 16
+        must_reject("directory_mode_without_directory_path", "dir-mode-as-file.zip", [(dir_mode_as_file, b"")])
+        file_mode_as_dir = zipfile.ZipInfo("file-mode-as-dir/")
+        file_mode_as_dir.create_system = 3
+        file_mode_as_dir.external_attr = (stat.S_IFREG | 0o644) << 16
+        must_reject("file_mode_with_directory_path", "file-mode-as-dir.zip", [(file_mode_as_dir, b"")])
+
+        oversized = root / "oversized.zip"
+        with open(oversized, "wb") as stream:
+            stream.truncate(MAX_ARCHIVE_BYTES + 1)
+        oversized_out = root / "oversized-out"
+        oversized_out.mkdir(mode=0o700)
+        try:
+            extract_zip_safe(str(oversized), str(oversized_out))
+        except Reject as exc:
+            if "compressed archive size limit" not in str(exc):
+                raise AssertionError(f"oversized_archive: wrong rejection: {exc}") from exc
+            outcomes["compressed_archive_size_limit"] = "REJECTED"
+        else:
+            raise AssertionError("oversized_archive unexpectedly accepted")
 
         existing = root / "existing-out"
         existing.mkdir(mode=0o700)
