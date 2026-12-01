@@ -7,7 +7,7 @@ This standalone Python 3 verifier is copied byte-for-byte from the exact-source-
 Verify a caller-supplied npm package tarball without installing or extracting it. The auditor:
 - verifies caller-supplied SHA-512 SRI and optional SHA-1 shasum;
 - enforces compressed, decompressed, member-count and member-size limits;
-- streams tar metadata and rejects unsafe paths, duplicate names, unsafe member types and package-root escapes;
+- streams and verifies every regular-file payload, validates the two-block tar end marker, and rejects truncated archives, unsafe paths, duplicate names, unsafe member types and package-root escapes;
 - parses `package/package.json` while rejecting duplicate JSON keys and malformed lifecycle metadata;
 - reports name/version, lifecycle scripts, dependencies, optional dependencies, license and executable entrypoints;
 - never writes package members to disk, runs lifecycle scripts, imports package code or makes network requests.
@@ -49,5 +49,5 @@ python .\verify_windows_extractors.py --output .\windows-extractor-receipt.json
 
 - This verifies the supplied bytes against caller-supplied digests and inspects archive metadata; it does not establish provenance by itself.
 - It does not install dependencies, execute package code, validate runtime behavior, test Windows native extraction/NTFS ACLs, or prove OS-level network denial.
-- Exact-source local verification on 2026-12-02: auditor blob `5331496b2e5e21b702fe6bb44287771eeae24173`, SHA-256 `34e14b468f5b64c524598575c362ba9aaaa2731de984db7a2be12c85f64dbbe4`, py_compile PASS, valid synthetic tarball accepted, 18/18 adversarial fixtures rejected. Manifest values are type-checked: script commands must be strings; dependency and optional-dependency maps must be present as objects when declared and contain non-empty package names and version strings. Windows harness blob `6caae3b8fc131cb333efd38afddaf5711fff7c92`, SHA-256 `e688fe23471912a6b4c054c1b076a081eca3d630baa3dbe1dd2c0c2b97aedc43`, py_compile and portable self-test PASS; actual Windows mode not run.
+- Exact-source local verification on 2026-12-02: auditor blob `c99364dc0d63d5ce133830425e625a96a8c34ee4`, SHA-256 `cd3cfded9babbc6ec2b9a2f250d4b71a8eb0a193388b6cbb0ceb9212bd62c5bb`, Python 3.13.5 py_compile PASS, valid synthetic tarball accepted, 21/21 adversarial fixtures rejected. The auditor now verifies regular-file payload completeness and the two-block tar terminator; manifest values are also type-checked. Windows harness blob `6caae3b8fc131cb333efd38afddaf5711fff7c92`, SHA-256 `e688fe23471912a6b4c054c1b076a081eca3d630baa3dbe1dd2c0c2b97aedc43`, py_compile and portable self-test PASS; actual Windows mode not run.
 - No GitHub Actions, npm install, package execution, credential, payment, or production action is involved.
