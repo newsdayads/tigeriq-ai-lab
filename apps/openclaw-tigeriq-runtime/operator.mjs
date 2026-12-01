@@ -252,7 +252,7 @@ const AUTHENTICODE_INVENTORY_SCRIPT = [
 export function authenticodeSignerInventorySpec() {
   return Object.freeze({
     exe: 'powershell.exe',
-    args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-Command', AUTHENTICODE_INVENTORY_SCRIPT],
+    args: ['-NoProfile', '-NonInteractive', '-Command', AUTHENTICODE_INVENTORY_SCRIPT],
     cwd: DEFAULT_ROOT,
     timeoutSec: 20,
     shell: false,
