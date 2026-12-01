@@ -216,15 +216,15 @@ def _windows_open_verified_sentinel(destination: pathlib.Path) -> bool:
         # letter spelling with a volume-GUID final path.
         absolute = ntpath.abspath(str(destination))
         drive, tail = ntpath.splitdrive(absolute)
-        if not drive or not tail.startswith("\\\\"):
+        if not drive or not tail.startswith("\\"):
             return False
-        drive_root = pathlib.Path(drive + "\\\\")
+        drive_root = pathlib.Path(drive + "\\")
         current_final = open_component(
             drive_root, True, share_mode=FILE_SHARE_READ | 0x00000002
         )
         if current_final is None:
             return False
-        components = [part for part in tail.strip("\\\\").split("\\\\") if part]
+        components = [part for part in tail.strip("\\").split("\\") if part]
         for component in components:
             child_path = pathlib.Path(ntpath.join(current_final, component))
             child_final = open_component(child_path, True, expected_parent=current_final)
