@@ -207,3 +207,17 @@ test('GH-2054 counter drift cannot validate a partial R02 checkbox',()=>{
   {stepId:'R02',requireAll:false}).reason,'CHECKLIST_PROGRESS_COUNTER_MISMATCH');
 });
 
+
+
+test('read-only inventory sees legacy, unkeyed and repeated steps without relaxing strict acceptance',async()=>{
+ const {workOrderChecklistInventory}=await import('../apps/tigeriq-core/work-order-checklist-hard-gate.mjs');
+ const body=['## CHECKLIST','- [ ] R01 — old','- [x] R02 — previous','- [ ] unnamed stage','## STRUCTURED_PROGRESS_CHECKLIST','- [x] R01 — conflicting claim','- [ ] R03 — actual','## HISTORY','- [ ] R03 — repeated','- [ ] R04 — extra legacy','```md','- [x] R05 — hidden','```','<!--','- [x] R06 — hidden','-->','<details>','- [x] R07 — hidden','</details>'].join('\n');
+ const x=workOrderChecklistInventory(body);
+ assert.equal(x.rawTotal,7);assert.equal(x.rawUnchecked,5);assert.equal(x.distinctTotal,5);
+ assert.equal(x.distinctUnchecked,3);assert.equal(x.distinctChecked,1);assert.equal(x.unkeyed,1);
+ assert.deepEqual(x.duplicateIds,['R01','R03']);assert.deepEqual(x.conflictIds,['R01']);
+ assert.equal(x.rows.find(r=>r.id==='R01').checked,null);
+ assert.deepEqual(workOrderChecklistSteps(body).steps.map(s=>s.id),['R01','R03']);
+ assert.equal(workOrderChecklistGate(card(body),{stepId:'R01',requireAll:false}).reason,'CHECKED_WITHOUT_RECEIPT_LINK');
+ assert.equal(workOrderChecklistGate(card('## CHECKLIST\n- [x] R01 — legacy')).reason,'CHECKLIST_MISSING');
+});

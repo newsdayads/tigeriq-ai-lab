@@ -50,7 +50,7 @@ import { API_DOCTOR_CAPABILITY, apiDoctorGlobalAnalysisAdmission, apiDoctorAutow
 import { buildCoreUiAssignmentSnapshot, completeCoreUiAssignment } from './core-ui-assignment.mjs';
 import { appendPublicEvidenceToSummary, buildPublicJobEvidenceRecord, buildR04IndependentReviewPrompt, r04IndependentReviewIdentity, verifiedR04IndependentFactualReview } from './public-evidence.mjs';
 import { verifyGithubActionsOidc } from './github-actions-oidc.mjs';
-import { workOrderChecklistSteps } from './work-order-checklist-hard-gate.mjs';
+import { workOrderChecklistSteps, workOrderChecklistInventory } from './work-order-checklist-hard-gate.mjs';
 import { collectGithubWorkOrderIssues, closedWorkOrderBucket } from './github-work-orders-pages.mjs';
 import { acceptPc01OwnerApprovalEvent } from './pc01-release-approval.mjs';
 import { enablePc01StandingRelease, acceptPc01StandingWorkflowRelease } from './pc01-standing-release.mjs';
@@ -3753,6 +3753,7 @@ async function githubWorkOrders(){
         currentStep:issueField(body,'CURRENT_STEP')||null,
         nextAction:issueField(body,'NEXT_ACTION')||null,
         resourceScope:issueField(body,'RESOURCE_SCOPE')||null,
+        checklistInventory:workOrderChecklistInventory(body),
         progressSteps:checklist.steps,
         progressCompleted:checkedCount,
         progressTotal:totalCount,

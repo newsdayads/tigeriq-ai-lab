@@ -50,7 +50,7 @@ function sectionName(line){
  const name=m[1].trim().toUpperCase();
  return /^(?:STRUCTURED_PROGRESS_CHECKLIST|KẾ HOẠCH TUẦN TỰ VÀ TIÊU CHÍ NGHIỆM THU|DANH SÁCH BƯỚC THỰC HIỆN|THEO DÕI TIẾN ĐỘ)\b/i.test(name)?'checklist':'other';
 }
-export function workOrderChecklistSteps(body=''){
+function scanChecklist(body='',inventory=false){
  const lines=String(body||'').split(/\r?\n/);
  let found=false,inside=false;
  const steps=[];
@@ -118,6 +118,15 @@ export function workOrderChecklistSteps(body=''){
   const marker=line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
   if(marker){fence={char:marker[1][0],length:marker[1].length};continue;}
   const heading=sectionName(line);
+  if(inventory){
+   if(heading!==null){inside=heading==='checklist';continue;}
+   const row=line.match(/^ {0,3}[-*]\s+\[([ xX])\]\s+(.+)$/);
+   if(row){
+    const id=row[2].match(/^\*{0,2}([A-Z]{1,4}\d{1,3}[a-z]?)\*{0,2}(?=\s|[—–:.)]|$)/)?.[1]||null;
+    steps.push({id,checked:row[1].toLowerCase()==='x',canonical:inside,line});
+   }
+   continue;
+  }
   if(heading!==null){if(inside)break;if(!found&&heading==='checklist'){found=true;inside=true;}continue;}
   if(!inside)continue;
   const m=line.match(STEP);
@@ -126,6 +135,33 @@ export function workOrderChecklistSteps(body=''){
    evidenceUrls:receiptLinksFromLine(line),line});
  }
  return {found,steps};
+}
+export function workOrderChecklistSteps(body=''){return scanChecklist(body,false);}
+// Read-only inventory, never an admission, execution, or acceptance gate.
+// Legacy and repeated rows remain visible; conflicts require reconciliation.
+export function workOrderChecklistInventory(body=''){
+ const raw=scanChecklist(body,true).steps;
+ const groups=new Map();
+ for(const [index,row] of raw.entries()){
+  const key=row.id?row.id.toUpperCase():'UNKEYED:'+index;
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(row);
+ }
+ const conflicts=[],duplicates=[],rows=[];
+ for(const [key,entries] of groups){
+  const canonical=entries.filter(x=>x.canonical);
+  const conflict=new Set(entries.map(x=>x.checked)).size>1;
+  if(entries.length>1)duplicates.push(key);
+  if(conflict)conflicts.push(key);
+  const selected=canonical[0]||entries[0];
+  rows.push({id:selected.id,checked:conflict?null:selected.checked,canonical:selected.canonical,occurrences:entries.length,conflict});
+ }
+ return {rawTotal:raw.length,rawUnchecked:raw.filter(x=>!x.checked).length,
+  rawChecked:raw.filter(x=>x.checked).length,distinctTotal:rows.length,
+  distinctUnchecked:rows.filter(x=>x.checked===false).length,
+  distinctChecked:rows.filter(x=>x.checked===true).length,
+  unkeyed:rows.filter(x=>!x.id).length,duplicateIds:duplicates,conflictIds:conflicts,
+  rows,authority:'READ_ONLY_INVENTORY_NOT_EXECUTION_OR_ACCEPTANCE'};
 }
 // Does NOT acquire a lease, mutate GitHub, attest evidence content or authorize DONE.
 export function workOrderChecklistGate(issue,{stepId='',expectedEvidenceUrl='',requireAll=true}={}){
