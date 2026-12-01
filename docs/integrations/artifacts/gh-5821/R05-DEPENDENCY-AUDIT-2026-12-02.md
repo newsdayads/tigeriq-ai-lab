@@ -1,0 +1,61 @@
+# GH-5821 — R05 dependency and extraction audit update
+Date: 2026-12-02
+Scope: read-only review of the exact HyperFrames CLI 0.9.106 release and its locked dependency closure.
+Disposition: evidence update only; no package install, extraction, execution, lock mutation, runtime activation, payment or Production action.
+
+This report supersedes earlier checkpoint statements that the 0.9.106 tarball bytes, cryptographic provenance verification, or transitive archive intake were still missing. It does not supersede the outstanding Windows/Bun/license/runtime gates.
+
+## 1. Exact published artifact
+
+- Target: `hyperframes@0.9.106`; upstream source commit `c740a5048dc3764bfa0baf5e761d12786a198e54`.
+- Official npm metadata and exact 8,759,250-byte tarball acquired in bounded memory.
+- SHA-1: `eee9f72355bd3477ced03c974fe40e0b4e0f3ee8`.
+- SHA-256: `eabb115d6f1f21446b4a0e2d3d7246f223532e972f465183f91c584027fb1e44`.
+- SHA-512 SRI: `sha512-94MmU3aHP2qJz0PzEKg6NYUoyFCtVlOPpA7o0Zq0wrNCUEHiy+ceyNU5rlEbxy0LTSMBWg/BBzaK20+nSHFvYw==`.
+- Exact main auditor `verify_npm_tarball.py`, blob `ebc439600447adf7c3ae6080842ffdc56536afad`, ran against those actual bytes in memory with only the disk-input adapter replaced. Result: 764 members, 26,829,613 unpacked bytes, Apache-2.0 manifest, 18 direct dependencies plus optional `sharp`, no top-level `preinstall`/`install`/`postinstall`/`prepare` hooks. No extraction, install or package execution occurred.
+
+## 2. Provenance
+
+- npm publish and SLSA attestations: both DSSE signatures and Rekor inclusion checks PASS using the installed npm Sigstore verifier and its embedded trust root.
+- Both statements bind `pkg:npm/hyperframes@0.9.106` to the verified tarball SHA-512. SLSA source commit and workflow identity match the pinned source.
+- Trust-root freshness, fresh TUF metadata and independent provenance of the installed verifier remain NOT VERIFIED. Record this as cryptographic verification relative to the installed embedded trust root, not full trust-root freshness acceptance.
+
+## 3. Transitive package-byte and lifecycle audit
+
+- Exact lock closure: 125 package records / 146 dependency edges. All 125 actual registry tarballs were fetched and SHA-512 verified against exact lock entries: 234,110,421 compressed bytes, 4,942 members, 590,726,411 summed member bytes.
+- All 125 package identities, license metadata and selected lifecycle fields match registry metadata. No package was extracted or executed.
+- Lifecycle inventory: 19 packages have selected lifecycle hooks; `esbuild@0.28.2` has `postinstall=node install.js`; 18 packages have `prepare`, `prepublish` or `prepublishOnly` hooks. No lifecycle hook was run. This is an inventory, not a code-level proof that every hook is harmless.
+- License metadata: MIT 82; Apache-2.0 19; LGPL-3.0-or-later 10; Apache-2.0 AND LGPL-3.0-or-later AND MIT 1; Apache-2.0 AND LGPL-3.0-or-later 3; ISC 6; BSD-3-Clause 2; CC0-1.0 1; 0BSD 1.
+- Forty-one archives had no top-level `LICENSE`/`COPYING`/`NOTICE` filename matching the detector. This does not prove license text is absent elsewhere. LGPL obligations and redistribution compliance remain OPEN.
+
+## 4. Newly identified HIGH advisory: ws
+
+- The pinned lock contains `ws@8.22.1`, affected by HIGH advisory [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr): memory-exhaustion DoS via unbounded automatic pong responses; affected range `>=8.0.0 <8.23.0`.
+- Candidate `ws@8.23.0` tarball independently fetched and SHA-512 verified: 35,696 bytes; SRI `sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==`.
+- Candidate satisfies all three parent lock ranges, including runtime `puppeteer-core@25.13.0` `^8.21.3`.
+- Candidate only: upstream `bun.lock` remains pinned to 8.22.1. No dependency or lock mutation has been made. Do not activate with the affected version.
+
+## 5. adm-zip advisory reachability review
+
+- `adm-zip@0.6.1` remains advisory-present under CVE-2026-116137 / GHSA-MV5W-H6HM-QCP7; no fixed version is listed.
+- Exact pinned source review narrows direct reachability:
+  - `lottieValidation.ts` blob `eb2e0c4f7c7dab2e288543ffe484ebed2855731b` uses bounded raw-name preflight (`lottieArchivePreflight.ts` blob `e4c4ec2ea14ac4b47dfced81bb741834f4c0f764`), `getEntries()` and `getData()` in memory.
+  - `publishProject.ts` blob `b0dbac15ca668b8d7717e09f3a9c5761265dc40e` uses `addFile()` to create archives.
+  - No `extractAllTo()` or `extractEntryTo()` sink was found in these reviewed call paths.
+- Disposition: `ADVISORY_PRESENT|DIRECT_SINK_NOT_FOUND_IN_REVIEWED_CALLSITES|REACHABILITY_REDUCED_NOT_DISMISSED`. Do not mark clean/not-affected.
+
+## 6. Windows browser extraction remains the decisive security gate
+
+- Exact upstream `@puppeteer/browsers` `fileUtil.ts` blobs: 3.2.4 `576395864b7443b85e2852a890ea734ab0313555`; 3.2.5 `e529ad0a67d48f0fc9fad3b6d399eb223b75d80`; 3.3.0 `66873e064701bf5e9d944538b7c7fcfcf7752973`.
+- The 3.2.5 component-wise `lstat`/symlink-chain hardening is in `extractZipWithYauzl`. Exact 3.3.0 source still selects `[extractZipWithCli, extractZipWithYauzl]` in that order.
+- On Windows, the CLI path invokes `%SystemRoot%\\System32\\tar.exe`, then PowerShell `Expand-Archive`, then `pwsh.exe`; the Yauzl guard is reached only when native archivers are unavailable. Upgrading to 3.2.5 or 3.3.0 alone does not prove the normal Windows path safe.
+- Actual adversarial tests of native Windows tar/PowerShell, NTFS reparse points/junctions, ACL behavior and OS-level outbound denial remain NOT RUN. Require tests against the actual native path or a separately reviewed fail-closed route before runtime activation.
+
+## 7. Remaining acceptance gates
+
+- Bun 1.4.4 is absent from the available runner; `bun install --frozen-lockfile --dry-run` remains NOT RUN. Bun 1.4.5 was published 2026-11-19 as a separate security release, but it does not replace the explicit 1.4.4 compatibility test; assess 1.4.5 separately before adoption.
+- Offline Evidence Viewer post-label-correction Chromium rerun and native Windows `file://` open acceptance remain NOT RUN. Actual historical delivered ZIP replay remains NOT RUN.
+- Full LGPL/license-obligation review, fresh TUF/trust-root freshness validation, Bun frozen dry-run, actual Windows native extraction/NTFS/ACL/egress acceptance and viewer native Windows acceptance remain OPEN.
+- No package install/execution, lifecycle scripts, GitHub Actions, telemetry, external upload, payment/checkout, credential/security mutation or runtime activation occurred.
+
+`TRANSITIVE_TARBALLS=125_OF_125_SRI_PASS|LIFECYCLE_INVENTORY=125_OF_125|LICENSE_OBLIGATIONS=OPEN|WS_8_22_1=HIGH_ADVISORY|WS_8_23_0=CANDIDATE_VERIFIED_NOT_LOCKED|ADM_ZIP=ADVISORY_PRESENT_DIRECT_SINK_NOT_FOUND_IN_REVIEWED_CALLSITES|PROVENANCE_SIGNATURES=2_OF_2_PASS_EMBEDDED_TRUST|FRESH_TUF=NOT_VERIFIED|BUN_1_4_4=NOT_RUN|WINDOWS_NATIVE_ACL_EGRESS=NOT_RUN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
