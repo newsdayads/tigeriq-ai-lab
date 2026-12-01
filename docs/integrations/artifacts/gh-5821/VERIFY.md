@@ -70,3 +70,24 @@ Verifier source change: PR #5897, branch `fix/gh5821-offline-verifier-active-con
 - Exact full-file compile/self-test is not claimed: this runner cannot resolve `raw.githubusercontent.com` to retrieve the branch file. GitHub Actions remain RETIRED_DEFAULT_DENY.
 
 This is verifier-only hardening. It does not test HyperFrames, adm-zip, Windows extraction, or the R05 external acceptance gates. HyperFrames remains `DEFAULT_DENY`; `TIGERIQ_EXECUTABLE=false`; `DONE=false`.
+
+
+## Embedded-content and URL-scheme hardening — 2026-12-02
+
+Verifier source: PR #5897, branch `fix/gh5821-offline-verifier-active-content-20261202`.
+Current verifier blob: `8349188086fa0ab8351dc9dfc3d45fbd0b1d8d3c`.
+
+Additional checks now reject:
+- Inline SVG and active embedded HTML tags (`iframe`, `object`, `embed`, `applet`, `portal`, `frame`, `frameset`).
+- `srcdoc`, object `data`, HTML meta refresh, and HTML import links.
+- Any explicit URL scheme (including `file:`, `data:`, `javascript:`, and `blob:`) in checked HTML URL attributes and CSS URL references.
+- SVG CSS `url()` references with explicit schemes, including `file:`.
+
+New self-test fixtures cover inline SVG, iframe srcdoc, object data, file-scheme HTML URL, meta refresh, and file-scheme SVG CSS. They are part of the source test suite but have **not** been run as a full exact-branch suite in this session.
+
+Isolated scanner-logic tests run in this session:
+- HTML parser: 1 benign fixture accepted; 8 active/embedded/scheme fixtures rejected.
+- SVG parser/CSS checks: 1 benign fixture accepted; 5 active/scheme fixtures rejected.
+- These tests exercise the scanner logic in isolation. They do **not** constitute `python -m py_compile verify_bundle.py` or `python verify_bundle.py --self-test` against the exact GitHub branch file.
+
+PR #5897 remains Draft pending exact-source full-suite execution and independent review. No package execution, HyperFrames runtime activation, Windows extraction, network canary, merge, or publication is claimed.
