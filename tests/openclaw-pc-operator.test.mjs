@@ -1304,6 +1304,15 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
     });
     expect(evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(valid) }).status)
       .toBe('COMPLETE');
+
+    const mixedPrecisionValid = payload();
+    Object.assign(mixedPrecisionValid.stores[0].certificates[0], {
+      notBefore: '2026-01-01T00:00:00.000000Z',
+      notAfter: '2026-01-01T00:00:00.0000001Z',
+    });
+    expect(evaluateAuthenticodeSignerInventory({
+      exitCode: 0, stdout: JSON.stringify(mixedPrecisionValid),
+    }).status).toBe('COMPLETE');
   });
 
   it('fails closed for wrong store order, malformed certificates, extra secret fields and invalid JSON', () => {
