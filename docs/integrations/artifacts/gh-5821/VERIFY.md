@@ -146,3 +146,17 @@ Added self-test fixtures: duplicate `http-equiv` attributes, escaped CSS `url()`
 - This remains verifier-only synthetic evidence; package extraction and R05 runtime gates remain untested.
 
 `SOURCE_BLOB=d3c05d30067737b24649215b49ea89960b754030|PY_COMPILE=PASS|SELF_TEST=39_OF_39|INDEPENDENT_REVIEW=NOT_YET|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|DONE=false`
+
+
+## SVG presentation-attribute CSS escape hardening — 2026-12-02
+
+- Root cause: the SVG verifier applied CSS URL/escape checks to `style=` and `<style>` content, but SVG presentation attributes such as `fill`, `filter`, `clip-path`, `mask`, and `marker-*` can also carry CSS `url()` references.
+- RED reproduction against the exact pre-fix main source blob `d3c05d30067737b24649215b49ea89960b754030`: a valid synthetic bundle containing `fill="url(\\68ttps://attacker.invalid/x)"` was incorrectly accepted (`verify()` returned PASS).
+- Fix: apply the existing conservative `css_reference_errors()` policy to every SVG attribute value, retaining fragment-only CSS references and rejecting escapes/imports/non-fragment URL references.
+- Added exact regression fixture `svg_presentation_css_escape`.
+- Exact patched source Git blob: `b66c72873690da8904242d50fc32cfce36b7f71e`; matches the local byte-for-byte file.
+- Python 3.13.5: `py_compile PASS`; full verifier self-test `40/40 PASS`; valid synthetic positive fixture accepted. The new hostile fixture is rejected as expected.
+- This closes the SVG presentation-attribute CSS gap only. The separate static-review finding about arbitrary inline JavaScript regex denylisting remains OPEN; no browser execution or arbitrary-script safety claim is made.
+- No package install/execution, extraction, network, GitHub Actions, runtime activation, credentials, billing, or Production action.
+
+`SVG_PRESENTATION_CSS=RED_REPRODUCED_THEN_REJECTED|SOURCE_BLOB=b66c72873690da8904242d50fc32cfce36b7f71e|PY_COMPILE=PASS|SELF_TEST=40_OF_40|INLINE_JS_STATIC_REVIEW=OPEN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`

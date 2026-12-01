@@ -187,10 +187,11 @@ def verify(path, require_ffprobe=False):
                 if key.endswith("}base"): raise Reject(f"SVG xml:base is forbidden: {n}")
                 if key=="href" or key.endswith("}href"):
                     if value.strip() and not value.strip().startswith("#"): raise Reject(f"non-fragment SVG href: {n}")
-                if key=="style":
-                    errors=css_reference_errors(value)
-                    if errors: raise Reject(f"unsafe SVG CSS style: {n}: {errors}")
-                if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)",value): raise Reject(f"remote SVG style: {n}")
+                # SVG presentation attributes (fill, filter, clip-path, mask, marker-*, etc.)
+                # can carry CSS url() references just like style=. Apply the same strict
+                # fragment-only CSS policy to every attribute, not only style=.
+                errors=css_reference_errors(value)
+                if errors: raise Reject(f"unsafe SVG attribute content: {n}:{key}: {errors}")
             if tag_name == "style" and el.text:
                 errors=css_reference_errors(el.text)
                 if errors: raise Reject(f"unsafe SVG CSS style block: {n}: {errors}")
@@ -300,6 +301,7 @@ def self_test():
             ("svg_xml_stylesheet",mutated("svg_xml_stylesheet",change=lambda x:x.update({"scene-02.svg":b'<?xml-stylesheet type="text/css" href="file:///etc/passwd"?>\\n<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'}),refresh=True),"stylesheet processing instruction"),
             ("svg_relative_href",mutated("svg_relative_href",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><image href="../outside.png"/></svg>'}),refresh=True),"non-fragment SVG href"),
             ("svg_css_relative_url",mutated("svg_css_relative_url",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><style>.x{fill:url(../outside.svg)}</style></svg>'}),refresh=True),"non-fragment CSS URL"),
+            ("svg_presentation_css_escape",mutated("svg_presentation_css_escape",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><rect fill="url(\\68ttps://attacker.invalid/x)"/></svg>'}),refresh=True),"CSS escapes are forbidden"),
             ("svg_doctype_entity",mutated("svg_doctype_entity",change=lambda x:x.update({"scene-02.svg":b'<!DOCTYPE svg [<!ENTITY x "x">]><svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'}),refresh=True),"DTD/entity/stylesheet"),
             ("svg_wrong_root_name",mutated("svg_wrong_root_name",change=lambda x:x.update({"scene-02.svg":b'<notsvg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'}),refresh=True),"invalid SVG namespace/root/dimensions"),
             ("svg_xml_base",mutated("svg_xml_base",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xml="http://www.w3.org/XML/1998/namespace" width="960" height="540"><image xml:base="file:///etc/" href="#local"/></svg>'}),refresh=True),"xml:base is forbidden"),
