@@ -2,7 +2,7 @@
 
 Date: 2026-12-02
 Artifact: `index.html`
-Current SHA-256: `f8172d11d6e3547003fbbd1affcf0e36e835cdcf984853f8347667c92f1e3727`
+Current SHA-256: `7bf7170e69a7b5a1e46df16bd08e096e1ade9bbc7a82530d0a61539c471c1dad`
 Current size: 23609 bytes
 
 Behavioral test source SHA-256: `55ad7c3abac905e1507e6d7a12ebdc8307113fabfb750305c6b2a3fd00a0c7ba` (23,634 bytes; pre-label-correction test artifact)
