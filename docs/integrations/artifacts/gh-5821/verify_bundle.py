@@ -183,7 +183,8 @@ def verify(path, require_ffprobe=False):
     if not probe and require_ffprobe: raise Reject("ffprobe required but unavailable")
     media="header-only (ffprobe unavailable)"
     if probe:
-        with tempfile.NamedTemporaryFile(suffix=".mp4") as f:            f.write(mp4); f.flush()
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+            f.write(mp4); f.flush()
             try: raw=subprocess.check_output([probe,"-v","error","-select_streams","v:0","-show_entries","stream=codec_name,width,height,r_frame_rate,nb_frames:format=duration","-of","json",f.name],stderr=subprocess.STDOUT,timeout=15)
             except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as e: raise Reject(f"ffprobe failed: {e}")
         try: obj=json.loads(raw); s=obj["streams"][0]; duration=float(obj["format"]["duration"])
