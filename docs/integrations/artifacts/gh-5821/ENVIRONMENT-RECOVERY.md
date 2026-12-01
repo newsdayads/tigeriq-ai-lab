@@ -20,7 +20,7 @@ The pinned lock graph remains statically verified: 125 reachable package records
 
 ## Public release and security retest
 
-- npm's live [HyperFrames versions page](https://www.npmjs.com/package/hyperframes?activeTab=versions) still lists **0.9.104** as latest; the pinned source manifest says 0.9.105. No matching public 0.9.105 tarball, SRI or npm provenance is evidenced. Do not substitute 0.9.104.
+- The exact Work Order target is HyperFrames CLI **0.9.106** at upstream source commit `c740a5048dc3764bfa0baf5e761d12786a198e54`. Read-only upstream logs confirm build/publish, an 8,759,250-byte `hyperframes-0.9.106.tgz`, npm SHA-1 `eee9f72355bd3477ced03c974fe40e0b4e0f3ee8`, and Sigstore entry `4171491342`. The live npm versions page now lists `0.10.4` as latest and `0.9.106` in version history; do not substitute `0.10.4` for the pinned target.
 - Puppeteer's [browser package changelog](https://github.com/puppeteer/puppeteer/blob/main/packages/browsers/CHANGELOG.md) records ZIP symlink-chain and buildId path-traversal hardening in 3.2.5. The pilot lock still pins 3.2.4. A newer release is not a safe drop-in without compatibility, lock/SRI and adversarial extraction tests; no blind dependency update was made.
 - [CVE-2026-116137 / GHSA-MV5W-H6HM-QCP7](https://github.com/advisories/GHSA-MV5W-H6HM-QCP7) affects adm-zip through 0.6.1 via canonically equivalent duplicate ZIP entry names bypassing validation. Static call-site reachability review reduces exposure confidence but does not clear the vulnerability or replace adversarial tests.
 
@@ -33,6 +33,6 @@ No PC01/RDC OAuth MCP, authenticated Windows runner, or approved device/shell to
 - HyperFrames remains `DEFAULT_DENY`; `TIGERIQ_EXECUTABLE=false`.
 - No npm/Bun install, package execution, telemetry, browser download, external upload, payment/checkout, credential/security mutation, GitHub Actions, merge, or runtime activation.
 - Environment blocker is DNS/no approved authenticated runner, not a demonstrated lockfile failure.
-- Remaining R05 gates: Bun 1.4.4 frozen dry-run; exact HyperFrames 0.9.105 release artifact/SRI/provenance; complete package-byte/lifecycle/advisory/license audit; actual-package adversarial ZIP tests; authenticated Windows runtime and outbound-deny canary.
+- Remaining R05 gates: exact `0.9.106.tgz` bytes + full authoritative SHA-512 SRI/attestation (still missing); Bun 1.4.4 frozen dry-run; complete package-byte/lifecycle/advisory/license audit; actual-package adversarial ZIP tests; authenticated Windows/NTFS runtime and outbound-deny canary. The 549,583,398-byte release-bundle exceeds the connector's 536,870,912-byte limit; no separate CLI tarball artifact exists.
 
 **Result:** environment discovery and safe recovery attempts completed; required toolchain/runtime gates remain unverified. Work Order #5821 stays open; PR #5822 stays Draft.
