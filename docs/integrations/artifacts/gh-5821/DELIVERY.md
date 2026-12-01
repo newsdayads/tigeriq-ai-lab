@@ -48,7 +48,7 @@ Full per-file checksums are in `SHA256SUMS` inside the handoff bundle.
 
 ## Remaining R05 gates — NOT PASS
 
-1. Exact public HyperFrames 0.9.105 tarball/SRI/provenance.
+1. Exact HyperFrames 0.9.106 tarball bytes + full official npm SHA-512 SRI/provenance (upstream publish confirmed; bytes/SRI still missing).
 2. Bun 1.4.4 frozen-lockfile dry-run.
 3. Full transitive package-byte, lifecycle, advisory and license audit.
 4. Adversarial archive tests against actual package extraction code.
