@@ -2,8 +2,8 @@
 
 Date: 2026-12-02
 Artifact: `index.html`
-Current SHA-256: `8c8b1213c8c080e3843965fcfbd47fe02685b89d2955e7dd9cca646126b418e3`
-Current size: 24038 bytes
+Current SHA-256: `216dbf67e18b45d7ae93db424cfc6ccafdb4c76756b78efdda6284c4dd48fba0`
+Current size: 24081 bytes
 
 Behavioral test source SHA-256: `55ad7c3abac905e1507e6d7a12ebdc8307113fabfb750305c6b2a3fd00a0c7ba` (23,634 bytes; pre-label-correction test artifact)
 
@@ -40,4 +40,6 @@ The readiness view's package label and scene caption were corrected from the sup
 
 The footer link now opens the authoritative Work Order #5821 rather than the already-merged static-pilot PR; the source list includes the current evidence-correction PR #5887. Visible-text/link-only update; no application logic changed and no new Chromium run is claimed.
 
-R05 security-path correction — exact 0.9.106 source audit confirms the Windows install path invokes `@puppeteer/browsers@3.2.4` default unpack; the non-Windows custom `unzip` fallback does not protect Windows. Viewer notice/gate and exported report were updated to name the required >=3.2.5 hardening. Text-only UI/report update; no JavaScript control flow changed and no new Chromium run is claimed.
+R05 security-path correction — exact 0.9.106 source audit confirms the Windows install path invokes `@puppeteer/browsers@3.2.4` default unpack; the non-Windows custom `unzip` fallback does not protect Windows. Viewer notice/gate and exported report were updated to name the required >=3.2.7 hardening. Text-only UI/report update; no JavaScript control flow changed and no new Chromium run is claimed.
+
+The minimum dependency hardening floor was raised to 3.2.7: 3.2.5 introduced the initial fix, while 3.2.7 is the source-confirmed release with component-wise `lstat` checks. This is a text-only correction; no executable behavior changed.
