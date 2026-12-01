@@ -1,4 +1,9 @@
 import {backlogAssignedExecutor,bodyValue,effectiveBacklogPriority,exactBodyFlag,isReviewOnlySpec} from './github-backlog-policy.mjs';
+import {isRetiredCloudApi} from '../shared/legacy-cloud-api-retirement.mjs';
+
+const archivedEmployee=id=>id==='NV01'||id==='NV05'||isRetiredCloudApi(id);
+const directOnlyEmployee=id=>id==='NV21';
+const excludedCoreEmployee=id=>archivedEmployee(id)||directOnlyEmployee(id);
 
 export const UI_ROLE_WORKERS=Object.freeze(['NV02','NV03','NV04']);
 export const CORE_ROUTED_UI_WORKERS=Object.freeze(['NV03','NV04']);
@@ -31,7 +36,7 @@ function nv04SecondOpinionRoute(priority,surface,requestedReviewer=''){
 
 function reviewSpecialistRoute(body,workerId){
   const id=employee(workerId);
-  if(!id)return {allowed:false,reason:'REVIEWER_INVALID'};
+  if(!id||excludedCoreEmployee(id))return {allowed:false,reason:'REVIEWER_INVALID_OR_UNAVAILABLE'};
   const specialty=String(bodyValue(body,'REVIEW_SPECIALTY')||'').trim().toUpperCase();
   const ownerReviewer=employee(bodyValue(body,'OWNER_REVIEWER'));
   const fallbackEmployee=employee(bodyValue(body,'REVIEW_FALLBACK_EMPLOYEE'));
@@ -92,6 +97,10 @@ export function classifyWorkOrder(body){
   if(surface==='MOBILE_WORKER'||cap==='mobile_worker'){
     return {...priority,capability:'mobile_worker',surface:'MOBILE_WORKER',assignedExecutor:'',preferredEmployee:preferred,route:'MOBILE_WORKER',workerId:null,autonomous:true};
   }
+  if(assigned&&excludedCoreEmployee(assigned)){
+    // Explicit assignments require an authorized handoff, never a silent reassignment.
+    return {...priority,capability:cap,surface,assignedExecutor:'',preferredEmployee:'',route:'HOLD_OWNER',workerId:null,autonomous:false,requestedEmployee:assigned,routingReason:directOnlyEmployee(assigned)?'NV21_DIRECT_MCP_ONLY':'EMPLOYEE_ARCHIVED_REASSIGN_REQUIRED'};
+  }
   if(assigned){
     if(assigned==='NV06')return {...priority,capability:cap,surface,assignedExecutor:assigned,preferredEmployee:preferred,route:'OPENCLAW',workerId:assigned,autonomous:true};
     if(assigned==='NV09')return {...priority,capability:cap,surface,assignedExecutor:assigned,preferredEmployee:preferred,route:'CODING',workerId:assigned,autonomous:true};
@@ -123,7 +132,7 @@ export function classifyWorkOrder(body){
     return primaryReviewRoute(priority,cap);
   }
   if(cap==='research'||cap==='deep_research'||surface==='RESEARCH'){
-    if(preferred){
+    if(preferred&&!excludedCoreEmployee(preferred)){
       if(UI_ROLE_WORKERS.includes(preferred))return {...priority,capability:'research',surface,assignedExecutor:'',preferredEmployee:preferred,route:'UI',workerId:preferred,autonomous:CORE_ROUTED_UI_WORKERS.includes(preferred)};
       return {...priority,capability:'research',surface,assignedExecutor:'',preferredEmployee:preferred,route:'CORE_REASONING',workerId:preferred,autonomous:true};
     }
@@ -136,7 +145,7 @@ export function classifyWorkOrder(body){
   if(cap==='general'||cap==='ui'){
     return {...priority,capability:'general',surface,assignedExecutor:'',preferredEmployee:preferred,route:'CORE_REASONING',workerId:null,autonomous:true};
   }
-  return {...priority,capability:cap||'reasoning',surface,assignedExecutor:'',preferredEmployee:preferred,route:'CORE_REASONING',workerId:preferred||null,autonomous:true};
+  return {...priority,capability:cap||'reasoning',surface,assignedExecutor:'',preferredEmployee:preferred,route:'CORE_REASONING',workerId:excludedCoreEmployee(preferred)?null:preferred||null,autonomous:true};
 }
 
 export function roleCanPull(_workerId,_classification){
@@ -203,11 +212,11 @@ export function activeRoleClaim(comments=[],nowMs=Date.now()){
 }
 
 export const QUOTA_FAILOVER_CHAINS = Object.freeze({
-  coding: ['NV02', 'NV09', 'NV06'],
+  coding: ['NV02', 'NV09', 'NV03'],
   review: ['NV03', 'NV04', 'NV09'],
-  research: ['NV04', 'NV03', 'NV08'],
-  api_doctor: ['NV10', 'NV08'],
-  general: ['NV02', 'NV09', 'NV08', 'NV06'],
+  research: ['NV04', 'NV03'],
+  api_doctor: ['NV10'],
+  general: ['NV02', 'NV03'],
 });
 
 export const QUOTA_OR_BLOCK_REASONS = Object.freeze([
