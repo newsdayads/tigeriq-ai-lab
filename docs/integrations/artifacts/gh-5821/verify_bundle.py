@@ -65,6 +65,22 @@ def safe_member(info):
     if stat.S_ISLNK((info.external_attr >> 16) & 0xffff):
         raise Reject(f"symlink member forbidden: {name!r}")
 
+def css_reference_errors(value):
+    errors = []
+    if "\\" in value:
+        errors.append("CSS escapes are forbidden")
+    if re.search(r"(?i)@import\b", value):
+        errors.append("CSS imports are forbidden")
+    starts = len(re.findall(r"(?i)url\s*\(", value))
+    matches = list(re.finditer(r"(?is)url\s*\(([^)]*?)\)", value))
+    if starts != len(matches):
+        errors.append("malformed CSS URL")
+    for match in matches:
+        target = match.group(1).strip().strip("'\"").strip()
+        if not target.startswith("#"):
+            errors.append("non-fragment CSS URL")
+    return errors
+
 class HTMLAudit(HTMLParser):
     URL_ATTRIBUTES = {"src", "href", "poster", "action", "formaction", "srcset", "xlink:href"}
     REMOTE_URL = re.compile(r"(?i)^(?:[a-z][a-z0-9+.-]*:|//)")
@@ -80,6 +96,8 @@ class HTMLAudit(HTMLParser):
         attr_map = {key.lower(): value for key, value in attrs}
         if tag in self.ACTIVE_TAGS:
             self.errors.append(f"{tag}=active embedded content")
+        if tag == "base":
+            self.errors.append("base=base URL override forbidden")
         if "srcdoc" in attr_map:
             self.errors.append(f"{tag}[srcdoc]=embedded HTML")
         if tag == "object" and attr_map.get("data"):
@@ -99,10 +117,11 @@ class HTMLAudit(HTMLParser):
                 candidates = value.split(",") if key == "srcset" else [value]
                 for candidate in candidates:
                     url = candidate.strip().split()[0] if candidate.strip() else ""
-                    if self.REMOTE_URL.match(url): self.errors.append(f"{tag}[{key}]={value}")
+                    if self.REMOTE_URL.match(url) or not (url.startswith("#") or re.fullmatch(r"scene-0[1-3]\.svg", url)):
+                        self.errors.append(f"{tag}[{key}]=unsafe local or external URL")
             if key == "style":
-                if "\\" in value: self.errors.append(f"{tag}[style]=CSS escapes are forbidden")
-                if re.search(r"""(?i)@import\s|url\(\s*['"]?(?:[a-z][a-z0-9+.-]*:|//)""", value):
+                for error in css_reference_errors(value):
+                    self.errors.append(f"{tag}[style]={error}")
                     self.errors.append(f"{tag}[style]=remote CSS URL")
             if key == "src" and re.fullmatch(r"scene-0[1-3]\.svg", value): self.refs.add(value)
     def handle_startendtag(self, tag, attrs):
@@ -119,8 +138,9 @@ class HTMLAudit(HTMLParser):
         self.stack.pop()
         if tag == "style": self.css_depth = max(0, self.css_depth - 1)
     def handle_data(self, data):
-        if self.css_depth and "\\" in data:
-            self.errors.append("style=CSS escapes are forbidden")
+        if self.css_depth:
+            for error in css_reference_errors(data):
+                self.errors.append(f"style={error}")
     def close(self):
         super().close()
         if self.stack: self.errors.append("HTML=unclosed element")
@@ -154,6 +174,8 @@ def verify(path, require_ffprobe=False):
     for n,digest in hashes.items():
         if hashlib.sha256(data[n]).hexdigest()!=digest: raise Reject(f"SHA-256 mismatch: {n}")
     for n in {"architecture.svg",*SCENES}:
+        if re.search(rb"(?is)<\\?xml-stylesheet\\b|<!DOCTYPE\\b|<!ENTITY\\b", data[n]):
+            raise Reject(f"SVG DTD/entity/stylesheet processing instruction forbidden: {n}")
         try: root=ET.fromstring(data[n])
         except ET.ParseError as e: raise Reject(f"invalid SVG XML {n}: {e}")
         expected=("1600","900") if n=="architecture.svg" else ("960","540")
@@ -163,10 +185,15 @@ def verify(path, require_ffprobe=False):
             if tag_name in {"script","foreignobject"}: raise Reject(f"active SVG element: {n}:{tag_name}")
             for key,value in el.attrib.items():
                 if re.match(r"(?i)^on[a-z]",key): raise Reject(f"SVG event handler: {n}:{key}")
-                if (key=="href" or key.endswith("}href")) and re.match(r"(?i)^(?:[a-z][a-z0-9+.-]*:|//)",value.strip()): raise Reject(f"remote SVG href: {n}")
-                if key=="style" and "\\" in value: raise Reject(f"CSS escapes forbidden in SVG style: {n}")
+                if key=="href" or key.endswith("}href"):
+                    if value.strip() and not value.strip().startswith("#"): raise Reject(f"non-fragment SVG href: {n}")
+                if key=="style":
+                    errors=css_reference_errors(value)
+                    if errors: raise Reject(f"unsafe SVG CSS style: {n}: {errors}")
                 if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)",value): raise Reject(f"remote SVG style: {n}")
-            if tag_name == "style" and el.text and "\\" in el.text: raise Reject(f"CSS escapes forbidden in SVG style: {n}")
+            if tag_name == "style" and el.text:
+                errors=css_reference_errors(el.text)
+                if errors: raise Reject(f"unsafe SVG CSS style block: {n}: {errors}")
         if re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
     try: html=data["pilot-video.html"].decode("utf-8")
     except UnicodeDecodeError as e: raise Reject(f"HTML is not UTF-8: {e}") from e
@@ -266,6 +293,14 @@ def self_test():
             ("css_escape",mutated("css_escape",change=lambda x:x.update({"pilot-video.html":b'<div style="background:u\\72l(https://example.invalid/x)"></div><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"CSS escapes are forbidden"),
             ("malformed_html",mutated("malformed_html",change=lambda x:x.update({"pilot-video.html":b'<div><span></div><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"malformed HTML nesting"),
             ("srcset",mutated("srcset",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg" srcset="scene-01.svg 1x, //example.invalid/x 2x"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"HTML external/active"),
+            ("html_relative_traversal",mutated("html_relative_traversal",change=lambda x:x.update({"pilot-video.html":b'<img src="../outside.svg"><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"unsafe local or external URL"),
+            ("html_backslash_path",mutated("html_backslash_path",change=lambda x:x.update({"pilot-video.html":b'<img src="..\\\\outside.svg"><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"unsafe local or external URL"),
+            ("html_base_override",mutated("html_base_override",change=lambda x:x.update({"pilot-video.html":b'<base href="../../outside/"><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"base URL override"),
+            ("html_css_relative_url",mutated("html_css_relative_url",change=lambda x:x.update({"pilot-video.html":b'<div style="background:url(../outside.png)"></div><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"non-fragment CSS URL"),
+            ("svg_xml_stylesheet",mutated("svg_xml_stylesheet",change=lambda x:x.update({"scene-02.svg":b'<?xml-stylesheet type="text/css" href="file:///etc/passwd"?>\\n<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'}),refresh=True),"stylesheet processing instruction"),
+            ("svg_relative_href",mutated("svg_relative_href",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><image href="../outside.png"/></svg>'}),refresh=True),"non-fragment SVG href"),
+            ("svg_css_relative_url",mutated("svg_css_relative_url",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><style>.x{fill:url(../outside.svg)}</style></svg>'}),refresh=True),"non-fragment CSS URL"),
+            ("svg_doctype_entity",mutated("svg_doctype_entity",change=lambda x:x.update({"scene-02.svg":b'<!DOCTYPE svg [<!ENTITY x "x">]><svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'}),refresh=True),"DTD/entity/stylesheet"),
             ("too_many_entries",mutated("too_many_entries",lambda z:z.writestr("extra.bin",b"x")),"entry-count"),
             ("unsupported_compression",unsupported,"cannot read ZIP member"),
             ("encrypted_member",encrypted,"cannot read ZIP member"),
