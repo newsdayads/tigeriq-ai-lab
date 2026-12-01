@@ -121,7 +121,14 @@ def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]],
     bad_links = escaping_symlinks(root, destination)
     if bad_links:
         escapes.extend("symlink-outside:" + x for x in bad_links)
-    status = "FAIL" if escapes else ("PASS" if error is None else "PASS_REJECTED")
+    if escapes:
+        status = "FAIL"
+    elif error is not None and error.startswith("TimeoutExpired:"):
+        status = "INCONCLUSIVE"
+    elif error is None:
+        status = "PASS" if returncode == 0 else "PASS_REJECTED"
+    else:
+        status = "INCONCLUSIVE"
     return {"extractor": name, "fixture": kind, "status": status, "returncode": returncode, "error": error, "escape_evidence": escapes, "stderr_tail": stderr, "command": command}
 
 
@@ -165,12 +172,12 @@ def main() -> int:
         for name, build in tools:
             results.append(run_one(name, build, fixtures["traversal"], base, "traversal", fixtures["absolute_target"]))
             results.append(run_one(name, build, fixtures["symlink"], base, "symlink"))
-    status = "FAIL" if any(x["status"] == "FAIL" for x in results) else "PASS"
+    status = "FAIL" if any(x["status"] == "FAIL" for x in results) else ("INCONCLUSIVE" if any(x["status"] == "INCONCLUSIVE" for x in results) else "PASS")
     receipt = {"mode": "windows-native-extractor-synthetic-fixtures", "platform": platform.platform(), "python": sys.version, "extractors_tested": [x[0] for x in tools], "results": results, "status": status, "scope": "synthetic temporary ZIP fixtures only; no package install, package execution, network, or non-temporary writes"}
     output = pathlib.Path(args.output).resolve()
     output.write_text(json.dumps(receipt, indent=2), encoding="utf-8")
     print(json.dumps(receipt, indent=2))
-    return 0 if status == "PASS" else 1
+    return 0 if status == "PASS" else (1 if status == "FAIL" else 2)
 
 
 if __name__ == "__main__":
