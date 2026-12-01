@@ -103,3 +103,11 @@ Three additional fail-closed checks and regression fixtures were added to the Dr
 - Require balanced, correctly nested HTML start/end tags and reject unclosed elements. This is a strict accepted-markup subset check using Python HTMLParser; it is not a WHATWG HTML5 parser and does not claim full browser-equivalent parsing.
 
 Added self-test fixtures: duplicate `http-equiv` attributes, escaped CSS `url()`, and malformed HTML nesting. The source test suite now contains 26 adversarial cases by static count. **The exact-source `py_compile` and full `--self-test` have NOT been run in this session**, so no PASS is claimed. These changes remain pending local exact-source execution and independent review.
+
+
+## Self-closing HTML compatibility correction — 2026-12-02
+
+- Follow-up static review found that Python HTMLParser routes self-closing tags through start/end callbacks. The strict nesting guard now handles self-closing tags explicitly and does not misclassify valid void elements as malformed.
+- The positive synthetic fixture now uses a self-closing `img` element to cover this path.
+- Updated verifier blob: `284a51753cb96a10c12bb067c523ba5c7a3dc6f3`.
+- This correction has only been statically read back; exact-source compile and full self-test remain NOT RUN.
