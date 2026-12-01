@@ -85,11 +85,14 @@ def _decompress_tar(raw: bytes, limit: int = MAX_UNCOMPRESSED_TAR_BYTES) -> byte
         raise Reject(f"invalid gzip stream: {exc}") from exc
     return bytes(output)
 
-def _validate_tar_end_marker(unpacked_tar: bytes) -> None:
-    if len(unpacked_tar) % 512 != 0:
-        raise Reject("tar stream is not aligned to 512-byte blocks")
-    if len(unpacked_tar) < 1024 or not unpacked_tar.endswith(b"\\0" * 1024):
+def _validate_tar_end_marker(unpacked_tar: bytes, end_offset: int) -> None:
+    if end_offset % 512 != 0:
+        raise Reject("tar end offset is not aligned to 512-byte blocks")
+    marker_end = end_offset + 1024
+    if marker_end > len(unpacked_tar) or unpacked_tar[end_offset:marker_end] != b"\\0" * 1024:
         raise Reject("tar end-of-archive marker is missing or truncated")
+    if any(unpacked_tar[marker_end:]):
+        raise Reject("non-zero data follows tar end-of-archive marker")
 
 
 def _read_member_payload(archive: tarfile.TarFile, member: tarfile.TarInfo,
@@ -114,7 +117,6 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
     raw = _read_archive(path)
     digests = _verify_integrity(raw, expected_sri, expected_shasum)
     unpacked_tar = _decompress_tar(raw)
-    _validate_tar_end_marker(unpacked_tar)
     try:
         archive = tarfile.open(fileobj=io.BytesIO(unpacked_tar), mode="r|")
     except (tarfile.TarError, OSError, EOFError) as exc:
@@ -154,6 +156,7 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
                     raise Reject(f"invalid package.json: {exc}") from exc
             elif member.isfile():
                 _read_member_payload(archive, member, name)
+        _validate_tar_end_marker(unpacked_tar, archive.offset)
         if member_count == 0:
             raise Reject("empty tar archive")
         if package_json is None:
@@ -282,12 +285,16 @@ def self_test() -> dict:
         complete = build(payload_path, [("package/package.json", pkg, "file"),
                                         ("package/late.bin", b"Z" * 5000, "file")])
         complete_tar = gzip.decompress(complete)
-        with tarfile.open(fileobj=io.BytesIO(complete_tar), mode="r:") as check_tar:
-            late_member = check_tar.getmember("package/late.bin")
+        with tarfile.open(fileobj=io.BytesIO(complete_tar), mode="r|") as check_tar:
+            late_member = None
+            for checked_member in check_tar:
+                if checked_member.name == "package/late.bin":
+                    late_member = checked_member
+            end_offset = check_tar.offset
         truncated_payload = complete_tar[:late_member.offset_data + late_member.size - 100]
         reject_raw_archive("truncated_member_payload", gzip.compress(truncated_payload))
-        reject_raw_archive("missing_tar_end_marker", gzip.compress(complete_tar[:-1024]))
-        reject_raw_archive("single_tar_end_marker", gzip.compress(complete_tar[:-512]))
+        reject_raw_archive("missing_tar_end_marker", gzip.compress(complete_tar[:end_offset]))
+        reject_raw_archive("single_tar_end_marker", gzip.compress(complete_tar[:end_offset + 512]))
         return {"result":"PASS","valid_fixture":"PASS","rejected_cases":cases,
                 "case_count":len(cases),"scope":"synthetic-tarballs-only; no package installation or filesystem extraction"}
 
