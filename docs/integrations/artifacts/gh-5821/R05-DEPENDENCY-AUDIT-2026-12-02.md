@@ -113,10 +113,10 @@ The effective recipe/patch mapping at the pinned build-win64-mxe tree is:
 | Component | Effective version source | Build-specific patch files found | Build behavior relevant to the artifact |
 |---|---|---|---|
 | fribidi | `build/overrides.mk`, 1.0.17 + SHA-256 | none matching the configured `fribidi-[0-9]*.patch` glob | Meson build, tests/docs disabled |
-| glib | MXE pinned recipe, 2.90.0 + SHA-256 | four: `glib-2-dllexport-static`, `glib-2-fixes`, `glib-2-without-gregex`, `glib-2-without-win32appinfo` | custom Meson build; explicitly enables network for WrapDB `gvdb` |
+| glib | MXE pinned recipe, 2.90.0 + SHA-256 | four: `glib-2-dllexport-static`, `glib-2-fixes`, `glib-2-without-gregex`, `glib-2-without-win32appinfo` | custom Meson build; sets `MXE_ENABLE_NETWORK=1` for WrapDB `gvdb` |
 | libexif | `build/overrides.mk`, 0.6.26 + SHA-256 | none matching configured `libexif-[0-9]*.patch` glob | custom configure build; NLS disabled |
 | libheif | `build/libheif.mk`, 1.23.5 + SHA-256 | one: `libheif-1-fixes.patch` | plugin loading/tests/examples disabled; HEVC dependencies not enabled by default |
-| librsvg | `build/overrides.mk`, 2.63.2 + SHA-256 | one file, `librsvg-2-fixes.patch` (contains five patch sections) | Rust/Meson build; explicitly enables network during build |
+| librsvg | `build/overrides.mk`, 2.63.2 + SHA-256 | one file, `librsvg-2-fixes.patch` (contains five patch sections) | Rust/Meson build; sets `MXE_ENABLE_NETWORK=1` during build |
 | libvips | `build/vips.mk`, 8.18.7 + SHA-256 | no matching `vips-[0-9]*.patch` in the pinned tree | shared-library build; web-deps plugin disables numerous optional loaders/features |
 | pango | MXE pinned recipe, 1.58.2 + SHA-256 | none matching configured `pango-[0-9]*.patch` glob | custom Meson build disables docs/tests/examples/introspection and removes utils subdirectory |
 | proxy-libintl | pinned plugin recipe, 0.5 + SHA-256 | one: `proxy-libintl-1-fixes.patch` | static dummy gettext replacement; gettext build disabled and GLib dependency redirected |
