@@ -48,3 +48,25 @@ test('stale API allowlist targets cannot re-admit archived or direct-only identi
   assert.equal(githubAutoworkZeroCostResource(j,{cost_tier:'LOCAL'}),true);
   assert.equal(isRetiredCloudApi('NV21'),false);
 });
+
+
+test('NV07 independent CLI QA: paused and incompatible specialist assignments hold, valid roles pass',()=>{
+  const cases=[['NV07','coding','HOLD'],['NV08','coding','HOLD'],['NV06','review','HOLD'],['NV17','research','HOLD'],['NV21','coding','HOLD'],['NV09','coding','ALLOW'],['NV03','review','ALLOW'],['NV04','research','ALLOW'],['NV06','pc_operator','ALLOW'],['NV08','manager','ALLOW']];
+  for(const [id,cap,expected] of cases){
+    const r=classifyWorkOrder('PRIORITY=P1\nTARGET_EMPLOYEE='+id+'\nCAPABILITY='+cap);
+    if(expected==='HOLD'){
+      assert.equal(r.route,'HOLD_OWNER',id+':'+cap);
+      assert.equal(r.workerId,null);assert.equal(r.autonomous,false);
+    }else assert.equal(r.workerId,id,id+':'+cap);
+  }
+});
+test('paused or mismatched specialists cannot be selected through review and research preferences',()=>{
+  for(const id of ['NV06','NV07','NV08']){
+    let r=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=review\nPREFERRED_REVIEWER='+id+'\nOWNER_REVIEWER='+id);
+    assert.equal(r.workerId,'NV03',id);
+    r=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=research\nPREFERRED_REVIEWER='+id);
+    assert.equal(r.workerId,'NV04',id);
+    r=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=reasoning\nPREFERRED_REVIEWER='+id);
+    assert.equal(r.workerId,null,id);
+  }
+});
