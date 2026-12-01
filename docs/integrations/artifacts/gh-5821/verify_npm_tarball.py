@@ -303,7 +303,7 @@ def self_test() -> dict:
         reject_raw_archive("truncated_member_payload", gzip.compress(truncated_payload))
         reject_raw_archive("missing_tar_end_marker", gzip.compress(complete_tar[:end_offset]))
         reject_raw_archive("single_tar_end_marker", gzip.compress(complete_tar[:end_offset + 512]))
-        reject_raw_archive("misaligned_zero_padding", gzip.compress(complete_tar + b"\\0"))
+        reject_raw_archive("misaligned_zero_padding", gzip.compress(complete_tar + b"\0"))
         reject_raw_archive("nonzero_after_tar_end_marker", gzip.compress(complete_tar + b"junk"))
         return {"result":"PASS","valid_fixture":"PASS","rejected_cases":cases,
                 "case_count":len(cases),"scope":"synthetic-tarballs-only; no package installation or filesystem extraction"}
