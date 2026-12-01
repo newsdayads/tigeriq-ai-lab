@@ -1,3 +1,4 @@
+import { retireIdleCloudApiResources, isRetiredCloudApi } from '../shared/legacy-cloud-api-retirement.mjs';
 import { evaluateGithubAutoworkOutput, reinforceGithubAutoworkPrompt, githubAutoworkAcceptanceRetryEligible, githubAutoworkAcceptanceRetryPrompt } from './github-autowork-acceptance.mjs';
 import {installedLabVersion} from './installed-lab-version.mjs';
 import { createServer } from 'node:http';
@@ -99,7 +100,7 @@ const OLLAMA_EMPLOYEE_ID = 'NV10';
 // NV08 is manager-only. NV10 remains the local API Doctor; approved zero-cost
 // GitHub coordination may also use provisioned FREE NV11/NV12 when LOCAL is
 // not an explicit Work Order constraint. The router rejects paid resources.
-const CORE_AUTOWORK_EMPLOYEES = Object.freeze([OLLAMA_EMPLOYEE_ID,'NV11','NV12']);
+const CORE_AUTOWORK_EMPLOYEES = Object.freeze([OLLAMA_EMPLOYEE_ID,'NV11','NV12'].filter(id=>!isRetiredCloudApi(id)));
 const NV09_TIMEOUT_MS = Math.max(30000, Number(process.env.TIGERIQ_NV09_TIMEOUT_MS || 240000));
 const OPENCLAW_GATEWAY_HEALTH_URL = process.env.TIGERIQ_OPENCLAW_GATEWAY_HEALTH_URL?.trim() || 'http://127.0.0.1:18789/health';
 const OPENCLAW_ACTIVATION_FILE = process.env.TIGERIQ_OPENCLAW_ACTIVATION_FILE?.trim() || 'D:\\TigerIQ\\State\\openclaw-core-resource-enabled.json';
@@ -198,7 +199,7 @@ const resources = [
   R('NV18','Watsonx','watsonx',process.env.WATSONX_MODEL_ID || 'configured-model',[['WATSONX_API_KEY'],['WATSONX_PROJECT_ID'],['WATSONX_MODEL_ID'],['TIGERIQ_WATSONX_LITE_CONFIRMED','true']],55),
   R('NV19','Cohere','cohere','command-a-plus-05-2026',[['COHERE_API_KEY'],['TIGERIQ_COHERE_TRIAL_CONFIRMED','true']],60),
   R('NV20','NVIDIA','nvidia','nvidia/nemotron-3-super-120b-a12b',[['NVIDIA_API_KEY'],['TIGERIQ_NVIDIA_FREE_DEV_CONFIRMED','true']],65),
-];
+].filter(r=>!isRetiredCloudApi(r.id));
 const nowIso = () => new Date().toISOString();
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const credentialEnvByProvider = { groq:['GROQ_API_KEY'], gemini:['GEMINI_API_KEY'], openrouter:['OPENROUTER_API_KEY'], mistral:['MISTRAL_API_KEY'], cloudflare:['CLOUDFLARE_AUTH_TOKEN'], huggingface:['HF_TOKEN'], inception:['INCEPTION_API_KEY'], watsonx:['WATSONX_API_KEY'], cohere:['COHERE_API_KEY'], nvidia:['NVIDIA_API_KEY'] };
@@ -670,6 +671,8 @@ async function releaseManagerOutputContractFailure(r,jobId,error){
   return {kind:'manager_output_contract',health:'UNCHANGED',policy:{stop:false}};
 }
 async function refreshResources() {
+  const retired=await retireIdleCloudApiResources(pool);
+  for(const row of retired)await event('LEGACY_CLOUD_API_ARCHIVED',{employeeId:row.employee_id,resourceId:row.resource_id,reason:'OWNER_RETIREMENT_20261201'});
   const staleOllama=(await pool.query("select employee_id,current_job_id from tigeriq_resources where provider='ollama' and employee_id not in ($1,$2,$3)",[CORE_MANAGER_EMPLOYEE_ID,NV09_EMPLOYEE_ID,OLLAMA_EMPLOYEE_ID])).rows;
   if(staleOllama.some(x=>x.current_job_id))throw new Error('STALE_OLLAMA_IDENTITY_BUSY');
   for(const stale of staleOllama){await pool.query("delete from tigeriq_resources where employee_id=$1 and provider='ollama'",[stale.employee_id]);await event('RESOURCE_IDENTITY_MIGRATED',{fromEmployeeId:stale.employee_id,allowedEmployeeIds:[CORE_MANAGER_EMPLOYEE_ID,NV09_EMPLOYEE_ID,OLLAMA_EMPLOYEE_ID],provider:'ollama'});}
@@ -1128,7 +1131,7 @@ function withFunctionalRoutingEvidence(resource,evidence){
 }
 
 async function candidates(capability='general',options={}){
-  const q=await pool.query(`select * from tigeriq_ai_resources where enabled=true and credential_state in ('LOCAL','READY') and health_state in ('READY','ONLINE') and current_job_id is null`);
+  const q=await pool.query(`select * from tigeriq_ai_resources where enabled=true and employee_id not in ('NV11','NV12','NV13','NV14','NV15','NV16','NV17','NV18','NV19','NV20') and credential_state in ('LOCAL','READY') and health_state in ('READY','ONLINE') and current_job_id is null`);
   const taskKind=String(options.taskKind||'general');
   const [stats,functionalEvidence]=await Promise.all([taskPerformance(taskKind),routingFunctionalEvidence()]);
   const rows=q.rows
@@ -1140,7 +1143,7 @@ async function claimResource(capability,jobId,excluded=[],options={}){
   const taskKind=String(options.taskKind||'general'),profile=deriveRoutingProfile({requested:options.profile,taskKind,capability});
   // Never lease NV08 outside an actual Core Manager decision.
   if(capability==='manager'&&(taskKind!=='manager'||!String(jobId).startsWith('MGR-')))return null;
-  const q=await pool.query(`select * from tigeriq_ai_resources where enabled=true and credential_state in ('LOCAL','READY') and health_state in ('READY','ONLINE') and current_job_id is null`);
+  const q=await pool.query(`select * from tigeriq_ai_resources where enabled=true and employee_id not in ('NV11','NV12','NV13','NV14','NV15','NV16','NV17','NV18','NV19','NV20') and credential_state in ('LOCAL','READY') and health_state in ('READY','ONLINE') and current_job_id is null`);
   const [stats,initialFunctionalEvidence]=await Promise.all([taskPerformance(taskKind),routingFunctionalEvidence()]);
   const preferredEmployeeId=String(options.preferredEmployeeId||'').trim().toUpperCase();
   const employeeAllowlist=new Set((Array.isArray(options.employeeAllowlist)?options.employeeAllowlist:[]).map((id)=>String(id||'').trim().toUpperCase()).filter(Boolean));
