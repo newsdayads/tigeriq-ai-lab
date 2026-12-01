@@ -1,9 +1,9 @@
 # Biên nhận kiểm thử — TigerIQ Offline Evidence Viewer
 
-Date: 2026-11-29
+Date: 2026-12-02
 Artifact: `index.html`
-Current SHA-256: `87e3dd2f757e1a9cea5fda6a98f5c199cdb21153f04bb5eaebc098752d3452a0`
-Current size: 23,593 bytes
+Current SHA-256: `f8172d11d6e3547003fbbd1affcf0e36e835cdcf984853f8347667c92f1e3727`
+Current size: 23609 bytes
 
 Behavioral test source SHA-256: `55ad7c3abac905e1507e6d7a12ebdc8307113fabfb750305c6b2a3fd00a0c7ba` (23,634 bytes; pre-label-correction test artifact)
 
@@ -33,3 +33,7 @@ The host browser policy rejects direct `file://` navigation with `ERR_BLOCKED_BY
 
 ## Security boundary
 Single HTML file; embedded CSS, SVG and JavaScript; no third-party packages, remote fonts, external scripts, service workers, telemetry, network API, credentials, background scheduler or repair loop. HyperFrames remains `DEFAULT_DENY`; OpenSRE runtime is not imported or invoked.
+
+## R05 version-label correction — 2026-12-02
+
+The readiness view's package label and scene caption were corrected from the superseded `0.9.105` reference to the current Work Order target `0.9.106`. The footer snapshot date and source list were refreshed. This is a visible-text-only change: no JavaScript, CSS, navigation, scene interaction, or report-export logic changed. The previously recorded Chromium interaction evidence still applies to the unchanged behavior; the exact post-correction bytes were not rerun in Chromium. Native Windows file-open and PC01 acceptance remain pending.
