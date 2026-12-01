@@ -111,3 +111,11 @@ Added self-test fixtures: duplicate `http-equiv` attributes, escaped CSS `url()`
 - The positive synthetic fixture now uses a self-closing `img` element to cover this path.
 - Updated verifier blob: `284a51753cb96a10c12bb067c523ba5c7a3dc6f3`.
 - This correction has only been statically read back; exact-source compile and full self-test remain NOT RUN.
+
+
+## Self-test source-boundary repair — 2026-12-02
+
+- Static review of the exact branch readback found a missing newline between `write(base,blobs)` and the following `with zipfile.ZipFile(...)` statement in the self-test setup.
+- Corrected the statement boundary on this branch. Current verifier blob: `9137b8b7d0b2fddf8517120a6bc72a319dca409f`.
+- GitHub readback confirms the corrected newline and the prior malformed join is absent.
+- Exact-source `py_compile` and `--self-test` have **NOT RUN** after this correction; no automated test pass is claimed. Keep PR Draft and do not merge until exact-source tests reach 100%.
