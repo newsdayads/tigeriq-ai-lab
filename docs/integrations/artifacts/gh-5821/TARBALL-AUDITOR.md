@@ -27,10 +27,6 @@ python .\verify_npm_tarball.py .\hyperframes-0.9.106.tgz --integrity $dist.integ
 Get-FileHash .\hyperframes-0.9.106.tgz -Algorithm SHA256
 ```
 
-```powershell
-python .\verify_npm_tarball.py --self-test
-python .\verify_npm_tarball.py .\hyperframes-0.9.106.tgz --integrity "<official npm dist.integrity>" --shasum "eee9f72355bd3477ced03c974fe40e0b4e0f3ee8" --name hyperframes --version 0.9.106
-```
 
 Four independent consumer lockfiles now corroborate this exact npm registry URL and SRI: `sha512-94MmU3aHP2qJz0PzEKg6NYUoyFCtVlOPpA7o0Zq0wrNCUEHiy+ceyNU5rlEbxy0LTSMBWg/BBzaK20+nSHFvYw==`; the prefix/suffix also match the upstream publish log's truncated SRI. This is cross-corroboration, not a direct npm metadata response. The PC01 command above fails closed unless live `npm view` returns the same SRI and upstream SHA-1, then verifies the downloaded tarball bytes. Do not replace these digests with a third-party SHA-256 report.
 
