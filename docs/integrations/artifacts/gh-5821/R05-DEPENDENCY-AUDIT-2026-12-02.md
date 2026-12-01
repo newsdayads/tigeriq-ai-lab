@@ -79,3 +79,61 @@ This report supersedes earlier checkpoint statements that the 0.9.106 tarball by
 
 
 `TRANSITIVE_TARBALLS=125_OF_125_SRI_PASS|LIFECYCLE_INVENTORY=125_OF_125|LICENSE_OBLIGATIONS=OPEN|WS_8_22_1=HIGH_ADVISORY|WS_8_23_0=CANDIDATE_VERIFIED_NOT_LOCKED|ADM_ZIP=ADVISORY_PRESENT_DIRECT_SINK_NOT_FOUND_IN_REVIEWED_CALLSITES|PROVENANCE_SIGNATURES=2_OF_2_PASS|FRESH_TUF=PASS_RELATIVE_INSTALLED_TRUST_ANCHOR|INDEPENDENT_VERIFIER_PROVENANCE=NOT_VERIFIED|BUN_1_4_4=NOT_RUN|WINDOWS_NATIVE_ACL_EGRESS=NOT_RUN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
+
+
+## 10. Corresponding-source license text and Windows x64 build-input audit — NV03/NV02, 2026-12-02
+
+### Source archive license-text candidates — 8/8 identified
+
+NV02 inspected the eight SHA-256-matched source archives listed in the preceding source-archive receipt. Seven archives contain direct regular-file license text candidates; GLib's root `COPYING` is a symlink, so its target member `LICENSES/LGPL-2.1-or-later.txt` was read directly from the archive without extracting the link. The candidate texts and hashes are:
+
+| Component | Version | Archive member | License marker | SHA-256 |
+|---|---:|---|---|---|
+| fribidi | 1.0.17 | `COPYING` | LGPL 2.1 | `20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95` |
+| glib | 2.90.0 | `LICENSES/LGPL-2.1-or-later.txt` | LGPL 2.1 or later | `fa6f36630bb1e0c571d34b2bbdf188d08495c9dbf58f28cac112f303fc1f58fb` |
+| libexif | 0.6.26 | `COPYING` | LGPL 2.1 | `36b6d3fa47916943fd5fec313c584784946047ec1337a78b440e5992cb595f89` |
+| libheif | 1.23.5 | `COPYING` | LGPL 3 | `fa81ce652315b013359d6e8e4744335f31a50c7c192907176d3632f78a3b4596` |
+| librsvg | 2.63.2 | `COPYING.LIB` | LGPL 2.1 | `dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551` |
+| libvips | 8.18.7 | `LICENSE` | LGPL 2.1 | `dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551` |
+| pango | 1.58.2 | `COPYING` | GNU Library GPL 2 | `d245807f90032872d1438d741ed21e2490e1175dc8aa3afa5ddb6c8e529b58e5` |
+| proxy-libintl | 0.5 | `COPYING` | GNU Library GPL 2 | `d245807f90032872d1438d741ed21e2490e1175dc8aa3afa5ddb6c8e529b58e5` |
+
+This is archive-member evidence, not a legal conclusion that every component's complete corresponding-source, notice, relinking or distribution obligations have been satisfied. The upstream `sharp-libvips` third-party notice identifies these libraries as LGPLv3 and states its later-version notice; retain the component-level license texts above and obtain qualified legal review for the actual distribution model.
+
+### Exact Windows x64 build-source mapping
+
+Pinned source references inspected read-only:
+
+- `lovell/sharp-libvips` commit `ebb95f8add54eee8bed840e3fb587e4cbec857d7`: `versions.properties` blob `c1fbc154d9ea9fece19f3a08a335709c18b3ca5e`, `build/win.sh` blob `a92043f73d342c76722065378a9f800b1769414f`, third-party notice blob `e6e343ff638ba6d444e1b5b2d66098bf0e9df098`.
+- `libvips/build-win64-mxe` commit `ef19ca09af2453d127453d677c849ccb37cf5694`: build overrides blob `e25d7d0749f63dae8b55b950ccb52bd51d5d00f0`; `build/libheif.mk` blob `a91bae55d5c899d0f369604bc676bf263968966c`; `build/vips.mk` blob `cfb0098181e98a8bd36a4dcea87beee2196b2bdb`; proxy-libintl recipe blob `d1104817084bb3094a0da4160da0e6cd3d901be1`; build script blob `b10ea5320d61fdddebadad48ff8c6d92ff8dabc8`; packaging script blob `41d74b41b07def298b95905f448f521af600ceaf`.
+- MXE branch `llvm-mingw-20260924` was resolved in the earlier receipt to commit `c36160b231e66e1cbe032ed54aef7617e8b259da`; relevant base recipe blobs: GLib `a62a1f7a24a58713f011618bbd8f3ed2b988470b`, Pango `f53e4fcdb2235f550ee0b41d27d1e57f75b06af5`, FriBidi `de6d79f7e09b9734d74f598dbda33226a987318c`, libexif `0f777e15994a53086b8e11772ab4915d978351b9`, librsvg `1b85cb9c592bbbf8b30ed4f9593edc64838015d0`.
+
+The effective recipe/patch mapping at the pinned build-win64-mxe tree is:
+
+| Component | Effective version source | Build-specific patch files found | Build behavior relevant to the artifact |
+|---|---|---|---|
+| fribidi | `build/overrides.mk`, 1.0.17 + SHA-256 | none matching the configured `fribidi-[0-9]*.patch` glob | Meson build, tests/docs disabled |
+| glib | MXE pinned recipe, 2.90.0 + SHA-256 | four: `glib-2-dllexport-static`, `glib-2-fixes`, `glib-2-without-gregex`, `glib-2-without-win32appinfo` | custom Meson build; explicitly enables network for WrapDB `gvdb` |
+| libexif | `build/overrides.mk`, 0.6.26 + SHA-256 | none matching configured `libexif-[0-9]*.patch` glob | custom configure build; NLS disabled |
+| libheif | `build/libheif.mk`, 1.23.5 + SHA-256 | one: `libheif-1-fixes.patch` | plugin loading/tests/examples disabled; HEVC dependencies not enabled by default |
+| librsvg | `build/overrides.mk`, 2.63.2 + SHA-256 | one file, `librsvg-2-fixes.patch` (contains five patch sections) | Rust/Meson build; explicitly enables network during build |
+| libvips | `build/vips.mk`, 8.18.7 + SHA-256 | no matching `vips-[0-9]*.patch` in the pinned tree | shared-library build; web-deps plugin disables numerous optional loaders/features |
+| pango | MXE pinned recipe, 1.58.2 + SHA-256 | none matching configured `pango-[0-9]*.patch` glob | custom Meson build disables docs/tests/examples/introspection and removes utils subdirectory |
+| proxy-libintl | pinned plugin recipe, 0.5 + SHA-256 | one: `proxy-libintl-1-fixes.patch` | static dummy gettext replacement; gettext build disabled and GLib dependency redirected |
+
+The Windows packaging script consumes the `vips-dev-x64-web-8.18.7-static.zip` asset, copies DLLs into the package layout and includes `THIRD-PARTY-NOTICES.md`. The pinned sharp build script removes `libvips-cpp-42.dll` and downloads that notice file from the floating `lovell/sharp-libvips/main` URL. The exact notice blob reviewed for this source snapshot is recorded above, but the build script does not pin that notice URL to the commit.
+
+### Reproducibility and completeness result — still OPEN
+
+The component source versions, checksums, license-text candidates, primary recipes and visible patch sets are now mapped for all eight LGPL components. This materially narrows the source-chain gap, but it is **not** a complete reproducible-build or legal-compliance proof:
+
+1. `container/base.Dockerfile` starts from floating `buildpack-deps:trixie`, installs unversioned apt packages, and clones MXE by branch name rather than immutable commit.
+2. The build uses `ghcr.io/libvips/build-win64-mxe:latest`; the OCI publish workflow updates that mutable tag.
+3. GLib and librsvg recipes explicitly enable network during build (WrapDB/Cargo-related inputs); those fetched inputs are not all independently pinned and hashed in this source-chain pass.
+4. The sharp packaging script fetches `THIRD-PARTY-NOTICES.md` from floating `main`, rather than the reviewed pinned blob.
+5. The C++ DLL is a separate build product; the source-to-binary reproduction is not complete for it.
+6. Corresponding-source completeness, source-offer/relinking duties, exact distribution/linking model and legal approval remain OPEN.
+
+No source/lock mutation, package extraction/install/execution, runtime activation, telemetry, external upload, Actions, cost or security change was performed. Maintain `HYPERFRAMES=DEFAULT_DENY`, `TIGERIQ_EXECUTABLE=false`, `R05=OPEN`, `DONE=false`.
+
+`SOURCE_LICENSE_TEXT_CANDIDATES=8_OF_8|SOURCE_RECIPE_MAPPING=8_OF_8|PATCH_SET_INVENTORY=8_OF_8|REPRODUCIBLE_BUILD=OPEN_FLOATING_BASE_AND_NETWORK_INPUTS|CPP_DLL=NOT_REPRODUCED|DISTRIBUTION_LEGAL_REVIEW=OPEN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|DONE=false`
