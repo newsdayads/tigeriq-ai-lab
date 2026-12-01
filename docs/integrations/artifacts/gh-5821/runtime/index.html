@@ -97,7 +97,7 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
     </section>
   </main>
 </div>
-<footer class="foot"><span>Snapshot bằng chứng: 02/12/2026 · Nguồn: GitHub #5820 / #5821 / #5822 / #5848 / #5886 / #5887</span><span><a href="https://github.com/newsdayads/tigeriq-ai-lab/issues/5821" target="_blank" rel="noopener">Mở Work Order #5821 ↗</a> · Bản xem ngoại tuyến v1.0</span></footer>
+<footer class="foot"><span>Snapshot bằng chứng: 02/12/2026 · Nguồn: GitHub #5820 / #5821 / #5822 / #5848 / #5886 / #5887 / #5888</span><span><a href="https://github.com/newsdayads/tigeriq-ai-lab/issues/5821" target="_blank" rel="noopener">Mở Work Order #5821 ↗</a> · Bản xem ngoại tuyến v1.0</span></footer>
 </div>
 <script>
 (() => {
@@ -118,7 +118,7 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
   function showScene(i){const s=scenes[i];graphic.innerHTML=s.svg;graphic.setAttribute('aria-label',s.aria);title.textContent=s.title;text.textContent=s.text;count.textContent=(i+1)+' / 3';sceneButtons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));}
   sceneButtons.forEach(b=>b.addEventListener('click',()=>showScene(Number(b.dataset.scene))));
   document.getElementById('exportReport').addEventListener('click',()=>{
-    const report='# TigerIQ — Trình xem bằng chứng vận hành — Báo cáo ngoại tuyến\n\n- Phiên bản: 1.0\n- Ngày snapshot: 02/12/2026\n- Phạm vi: sơ đồ kiến trúc, bằng chứng #5820, dòng thời gian và cổng R05.\n- HyperFrames: DEFAULT_DENY; chưa cài/chạy.\n- OpenSRE: chỉ dùng phương pháp tài liệu; không chạy daemon/vòng tự sửa.\n- Kết luận sự cố: hai lần liệt kê 20 và 22 cửa sổ; chưa xác định nguyên nhân gốc.\n- Trình xem: HTML/CSS/SVG/JavaScript nhúng, không phụ thuộc ngoài.\n\nNguồn:\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5820\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5821\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5822\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5848\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5886\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5887\n';
+    const report='# TigerIQ — Trình xem bằng chứng vận hành — Báo cáo ngoại tuyến\n\n- Phiên bản: 1.0\n- Ngày snapshot: 02/12/2026\n- Phạm vi: sơ đồ kiến trúc, bằng chứng #5820, dòng thời gian và cổng R05.\n- HyperFrames: DEFAULT_DENY; chưa cài/chạy.\n- OpenSRE: chỉ dùng phương pháp tài liệu; không chạy daemon/vòng tự sửa.\n- Kết luận sự cố: hai lần liệt kê 20 và 22 cửa sổ; chưa xác định nguyên nhân gốc.\n- Trình xem: HTML/CSS/SVG/JavaScript nhúng, không phụ thuộc ngoài.\n\nNguồn:\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5820\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5821\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5822\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5848\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5886\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5887\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5888\n';
     const blob=new Blob([report],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tigeriq-sre-pilot-report.md';a.click();URL.revokeObjectURL(url);
   });
   document.getElementById('offlineStatus').textContent='● Chạy cục bộ · Không cần dịch vụ ngoài';
