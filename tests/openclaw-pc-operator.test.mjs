@@ -1197,16 +1197,18 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
     expect(spec.shell).toBe(false);
     expect(spec.userInputAccepted).toBe(false);
     expect(spec.readsPrivateKeyMaterial).toBe(false);
-    expect(spec.args.slice(0, 4)).toEqual(['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned']);
-    expect(spec.args[4]).toBe('-Command');
-    expect(spec.args[5]).toContain('Cert:\\CurrentUser\\My');
-    expect(spec.args[5]).toContain('Cert:\\LocalMachine\\My');
-    expect(spec.args[5]).toContain('2.5.29.37');
-    expect(spec.args[5]).toContain('1.3.6.1.5.5.7.3.3');
-    expect(spec.args[5]).toContain('X509EnhancedKeyUsageExtension');
-    expect(spec.args[5]).toContain('CopyFrom');
-    expect(spec.args[5]).toContain('EnhancedKeyUsages');
-    expect(spec.args[5]).not.toMatch(/Export-PfxCertificate|Export-Certificate|Export-Clixml|Get-Content.*password/i);
+    expect(spec.args.slice(0, 2)).toEqual(['-NoProfile', '-NonInteractive']);
+    expect(spec.args).not.toContain('-ExecutionPolicy');
+    expect(spec.args).not.toContain('RemoteSigned');
+    expect(spec.args[2]).toBe('-Command');
+    expect(spec.args[3]).toContain('Cert:\\\\CurrentUser\\\\My');
+    expect(spec.args[3]).toContain('Cert:\\\\LocalMachine\\\\My');
+    expect(spec.args[3]).toContain('2.5.29.37');
+    expect(spec.args[3]).toContain('1.3.6.1.5.5.7.3.3');
+    expect(spec.args[3]).toContain('X509EnhancedKeyUsageExtension');
+    expect(spec.args[3]).toContain('CopyFrom');
+    expect(spec.args[3]).toContain('EnhancedKeyUsages');
+    expect(spec.args[3]).not.toMatch(/Export-PfxCertificate|Export-Certificate|Export-Clixml|Get-Content.*password/i);
   });
 
   it('accepts exact public metadata and reports complete inventory without exporting key material', () => {
