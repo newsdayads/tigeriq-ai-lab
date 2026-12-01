@@ -119,3 +119,18 @@ Added self-test fixtures: duplicate `http-equiv` attributes, escaped CSS `url()`
 - Corrected the statement boundary on this branch. Current verifier blob: `9137b8b7d0b2fddf8517120a6bc72a319dca409f`.
 - GitHub readback confirms the corrected newline and the prior malformed join is absent.
 - Exact-source `py_compile` and `--self-test` have **NOT RUN** after this correction; no automated test pass is claimed. Keep PR Draft and do not merge until exact-source tests reach 100%.
+
+
+## Exact-source verifier acceptance retest — 2026-12-02
+
+- Exact source was retrieved through the GitHub connector and materialized byte-for-byte in the local Python runner. Git object hash computed from the local bytes matches the current GitHub source blob exactly: `361f4a489c90ce10e1c0b5ef19b15ab5409b70b6`.
+- Runtime: Python 3.13.5, Linux x86_64; standard-library-only execution with `-S` (site startup disabled).
+- `python -S -m py_compile verify_bundle.py`: **PASS**.
+- `python -S verify_bundle.py --self-test`: **PASS**, 36/36 adversarial archive cases rejected as expected; positive synthetic bundle accepted. Positive control includes local fragment-only CSS references in HTML and SVG.
+- New regressions cover relative/backslash HTML paths, `<base>` URL override, relative CSS URLs, SVG XML stylesheet processing instruction, relative SVG href, relative SVG CSS URL, DTD/entity declarations, non-SVG root names, and `xml:base`.
+- During this exact-source run, earlier defects were found and corrected: missing `__main__` entrypoint (previous invocation exited 0 without executing tests), malformed `ffprobe` block indentation, and scanner gaps for local path/stylesheet resolution. This retest supersedes prior statements that the exact-source suite was not run.
+- The only self-test stderr is Python's expected `zipfile.UserWarning: Duplicate name: 'README.md'` while constructing the duplicate-member adversarial fixture; process exit is 0 and the duplicate archive is rejected as expected.
+- This verifies the TigerIQ offline bundle verifier and synthetic fixtures only. It does **not** verify the actual HyperFrames package, `adm-zip` extraction, the delivered ZIP bytes, Bun dependency resolution, Windows/NTFS/ACL behavior, or the OS-level outbound-network-deny canary.
+- No npm install, package execution, Windows runtime activation, network request, GitHub Actions, merge, or publication occurred.
+
+`SOURCE_BLOB=361f4a489c90ce10e1c0b5ef19b15ab5409b70b6|PY_COMPILE=PASS|SELF_TEST=36_OF_36|INDEPENDENT_REVIEW=NOT_YET|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
