@@ -36,4 +36,4 @@ No PC01/RDC OAuth MCP, authenticated Windows runner, or approved device/shell to
 - Environment blocker is DNS/no approved authenticated runner, not a demonstrated lockfile failure.
 - Remaining R05 gates: exact `0.9.106.tgz` bytes + full authoritative SHA-512 SRI/attestation (still missing); Bun 1.4.4 frozen dry-run; complete package-byte/lifecycle/advisory/license audit; actual-package adversarial ZIP tests; authenticated Windows/NTFS runtime and outbound-deny canary. The 549,583,398-byte release-bundle exceeds the connector's 536,870,912-byte limit; no separate CLI tarball artifact exists.
 
-**Result:** environment discovery and safe recovery attempts completed; required toolchain/runtime gates remain unverified. Work Order #5821 stays open; PR #5822 stays Draft.
+**Result:** environment discovery and safe recovery attempts completed; required toolchain/runtime gates remain unverified. Work Order #5821 stays open; PR #5822 is merged for the static pilot only; PR #5887 carries this documentation/UI correction.
