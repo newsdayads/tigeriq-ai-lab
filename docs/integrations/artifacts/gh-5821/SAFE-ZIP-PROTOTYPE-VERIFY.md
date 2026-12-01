@@ -20,7 +20,9 @@ SHA-256: `54da3a2692e4cdefbdc5eeaa57e89010540eec8aed2253ac350ec73a7b53caa7`
   6. Archive-provided symlink rejected.
   7. Duplicate/dot-segment alias rejected.
   8. File/directory collision rejected.
-  9. Path-depth limit rejected.\n  10. Archive member-count limit rejected.\n  11. Pre-existing destination file rejected without overwriting original bytes.
+  9. Path-depth limit rejected.
+  10. Archive member-count limit rejected.
+  11. Pre-existing destination file rejected without overwriting original bytes.
 - Implementation uses directory file descriptors, `O_NOFOLLOW`, exclusive file creation, and private-stage ownership/mode checks.
 
 ## Scope and limits
