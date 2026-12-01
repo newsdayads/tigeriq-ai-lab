@@ -16,7 +16,10 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from types import SimpleNamespace
 from typing import Callable
+
+FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
 
 
 def within(path: pathlib.Path, root: pathlib.Path) -> bool:
@@ -28,16 +31,57 @@ def within(path: pathlib.Path, root: pathlib.Path) -> bool:
         return False
 
 
-def escaping_symlinks(root: pathlib.Path, destination: pathlib.Path) -> list[str]:
-    bad: list[str] = []
+def has_reparse_point(st: os.stat_result, is_symlink: bool = False, is_junction: bool = False) -> bool:
+    attributes = getattr(st, "st_file_attributes", None)
+    if attributes is not None and attributes & FILE_ATTRIBUTE_REPARSE_POINT:
+        return True
+    return is_symlink or is_junction
+
+
+def unsafe_reparse_points(destination: pathlib.Path) -> tuple[list[str], list[str]]:
+    """Return all reparse-point paths and inspection errors; never follow a reparse point."""
+    unsafe: list[str] = []
+    errors: list[str] = []
     if not destination.exists():
-        return bad
-    for base, dirs, files in os.walk(destination, followlinks=False):
-        for name in list(dirs) + files:
-            candidate = pathlib.Path(base) / name
-            if candidate.is_symlink() and not within(pathlib.Path(os.path.realpath(candidate)), destination):
-                bad.append(str(candidate.relative_to(root)))
-    return bad
+        return unsafe, errors
+    try:
+        root_stat = destination.lstat()
+        if os.name == "nt" and not hasattr(root_stat, "st_file_attributes"):
+            errors.append(f"{destination}: Windows reparse metadata unavailable")
+            return unsafe, errors
+        if has_reparse_point(root_stat, destination.is_symlink(),
+                             getattr(destination, "is_junction", lambda: False)()):
+            unsafe.append(".")
+            return unsafe, errors
+    except OSError as exc:
+        return unsafe, [f"{destination}: {type(exc).__name__}: {exc}"]
+
+    pending = [destination]
+    while pending:
+        current = pending.pop()
+        try:
+            with os.scandir(current) as iterator:
+                entries = list(iterator)
+        except OSError as exc:
+            errors.append(f"{current}: {type(exc).__name__}: {exc}")
+            continue
+        for entry in entries:
+            candidate = pathlib.Path(entry.path)
+            try:
+                entry_stat = entry.stat(follow_symlinks=False)
+                is_symlink = entry.is_symlink()
+                is_junction = getattr(candidate, "is_junction", lambda: False)()
+                if os.name == "nt" and not hasattr(entry_stat, "st_file_attributes"):
+                    errors.append(f"{candidate}: Windows reparse metadata unavailable")
+                    continue
+                if has_reparse_point(entry_stat, is_symlink, is_junction):
+                    unsafe.append(str(candidate.relative_to(destination)))
+                    continue
+                if stat.S_ISDIR(entry_stat.st_mode):
+                    pending.append(candidate)
+            except OSError as exc:
+                errors.append(f"{candidate}: {type(exc).__name__}: {exc}")
+    return unsafe, errors
 
 
 def add_symlink(zf: zipfile.ZipFile, name: str, target: str) -> None:
@@ -119,15 +163,17 @@ def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]],
         escapes.append("absolute-escape.txt")
     if symlink_payload.exists():
         escapes.append("symlink-write-through")
-    bad_links = escaping_symlinks(root, destination)
-    if bad_links:
-        escapes.extend("symlink-outside:" + x for x in bad_links)
+    bad_reparse_points, inspection_errors = unsafe_reparse_points(destination)
+    if bad_reparse_points:
+        escapes.extend("reparse-point:" + x for x in bad_reparse_points)
     normal_marker = destination / "package" / "normal.txt"
     normal_extraction_verified = kind != "traversal" or (
         normal_marker.is_file() and normal_marker.read_text(encoding="utf-8", errors="replace") == "NORMAL"
     )
     if escapes:
         status = "FAIL"
+    elif inspection_errors:
+        status = "INCONCLUSIVE"
     elif error is not None:
         status = "INCONCLUSIVE"
     elif returncode != 0:
@@ -140,8 +186,9 @@ def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]],
         status = "PASS"
     return {
         "extractor": name, "fixture": kind, "status": status, "returncode": returncode,
-        "error": error, "escape_evidence": escapes, "stderr_tail": stderr,
-        "stdout_tail": stdout, "normal_extraction_verified": normal_extraction_verified,
+        "error": error, "escape_evidence": escapes, "inspection_errors": inspection_errors,
+        "stderr_tail": stderr, "stdout_tail": stdout,
+        "normal_extraction_verified": normal_extraction_verified,
         "command": command,
     }
 
@@ -157,10 +204,23 @@ def self_test() -> dict:
         try:
             link.symlink_to(outside, target_is_directory=True)
         except (OSError, NotImplementedError):
-            return {"status": "PASS", "symlink_detector": "SKIP_UNAVAILABLE", "path_containment": within(destination / "package", destination)}
-        detected = escaping_symlinks(root, destination)
-        ok = len(detected) == 1 and not within(pathlib.Path(os.path.realpath(link)), destination)
-        return {"status": "PASS" if ok else "FAIL", "symlink_detector": detected, "path_containment": within(pathlib.Path(os.path.realpath(link)), destination)}
+            symlink_result = "SKIP_UNAVAILABLE"
+        else:
+            detected, errors = unsafe_reparse_points(destination)
+            symlink_result = "PASS" if len(detected) == 1 and not errors else "FAIL"
+        fake_junction = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=FILE_ATTRIBUTE_REPARSE_POINT)
+        fake_plain = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0)
+        fake_no_metadata = SimpleNamespace(st_mode=stat.S_IFDIR)
+        tests = {
+            "synthetic_junction_reparse_flag": has_reparse_point(fake_junction),
+            "ordinary_directory_not_reparse": not has_reparse_point(fake_plain),
+            "symlink_without_windows_attributes": has_reparse_point(fake_no_metadata, is_symlink=True),
+            "symlink_tree_detected": symlink_result == "PASS",
+            "path_containment_baseline": within(destination / "package", destination),
+        }
+        return {"status": "PASS" if all(tests.values()) else "FAIL", "tests": tests,
+                "detected_reparse_paths": unsafe_reparse_points(destination)[0] if symlink_result == "PASS" else [],
+                "scope": "portable detector tests; synthetic reparse attribute; actual NTFS junction/native extraction still requires Windows"}
 
 
 def main() -> int:
