@@ -1,9 +1,8 @@
 // Owner 2026-12-01: archive failed/expired legacy cloud API roster NV11-NV20.
 // Do not re-enable automatically; new provider cohort requires explicit fresh acceptance.
 // Existing DB rows, event/job history, model definitions and protected credentials are retained.
-export const RETIRED_CLOUD_API_IDS=Object.freeze(['NV11','NV12','NV13','NV14','NV15','NV16','NV17','NV18','NV19','NV20']);
-export function isRetiredCloudApi(id){return RETIRED_CLOUD_API_IDS.includes(String(id||'').toUpperCase());}
-export function activeCloudApiRoster(rows=[]){return rows.filter(r=>!isRetiredCloudApi(r?.employee_id||r?.id));}
+import {RETIRED_CLOUD_API_IDS} from '../tigeriq-core/workforce-registry.mjs';
+export {RETIRED_CLOUD_API_IDS,isRetiredCloudApi,activeCloudApiRoster} from '../tigeriq-core/workforce-registry.mjs';
 // Disable only idle rows, under the same row-lock boundary as shared lease
 // acquisition. Never clear a running job, revoke a credential or delete history.
 export async function retireIdleCloudApiResources(db){
