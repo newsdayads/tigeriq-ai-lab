@@ -42,10 +42,13 @@ def unsafe_reparse_points(destination: pathlib.Path) -> tuple[list[str], list[st
     """Return all reparse-point paths and inspection errors; never follow a reparse point."""
     unsafe: list[str] = []
     errors: list[str] = []
-    if not destination.exists():
-        return unsafe, errors
     try:
         root_stat = destination.lstat()
+    except FileNotFoundError:
+        return unsafe, errors
+    except OSError as exc:
+        return unsafe, [f"{destination}: {type(exc).__name__}: {exc}"]
+    try:
         if os.name == "nt" and not hasattr(root_stat, "st_file_attributes"):
             errors.append(f"{destination}: Windows reparse metadata unavailable")
             return unsafe, errors
@@ -53,6 +56,8 @@ def unsafe_reparse_points(destination: pathlib.Path) -> tuple[list[str], list[st
                              getattr(destination, "is_junction", lambda: False)()):
             unsafe.append(".")
             return unsafe, errors
+        if not stat.S_ISDIR(root_stat.st_mode):
+            return unsafe, [f"{destination}: extraction root is not a directory"]
     except OSError as exc:
         return unsafe, [f"{destination}: {type(exc).__name__}: {exc}"]
 
@@ -85,8 +90,25 @@ def unsafe_reparse_points(destination: pathlib.Path) -> tuple[list[str], list[st
 
 
 def benign_extraction_verified(destination: pathlib.Path) -> bool:
+    # Inspect each component without following links; only read the small,
+    # regular sentinel after all ancestors have passed the metadata checks.
     marker = destination / "package" / "normal.txt"
-    return marker.is_file() and marker.read_text(encoding="utf-8", errors="replace") == "NORMAL"
+    try:
+        for path in (destination, destination / "package", marker):
+            st = path.lstat()
+            if os.name == "nt" and not hasattr(st, "st_file_attributes"):
+                return False
+            if has_reparse_point(st, stat.S_ISLNK(st.st_mode)):
+                return False
+            if path == marker:
+                if not stat.S_ISREG(st.st_mode) or st.st_size != len(b"NORMAL"):
+                    return False
+            elif not stat.S_ISDIR(st.st_mode):
+                return False
+        with marker.open("rb") as stream:
+            return stream.read(len(b"NORMAL") + 1) == b"NORMAL"
+    except OSError:
+        return False
 
 
 def add_symlink(zf: zipfile.ZipFile, name: str, target: str) -> None:
@@ -172,7 +194,9 @@ def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]],
     bad_reparse_points, inspection_errors = unsafe_reparse_points(destination)
     if bad_reparse_points:
         escapes.extend("reparse-point:" + x for x in bad_reparse_points)
-    normal_extraction_verified = benign_extraction_verified(destination)
+    normal_extraction_verified = (
+        not escapes and not inspection_errors and benign_extraction_verified(destination)
+    )
     if escapes:
         status = "FAIL"
     elif inspection_errors:
@@ -228,6 +252,46 @@ def self_test() -> dict:
         tests["valid_benign_sentinel_accepted"] = benign_extraction_verified(sentinel_root)
         (sentinel_root / "package" / "normal.txt").write_text("WRONG", encoding="utf-8")
         tests["wrong_benign_sentinel_rejected"] = not benign_extraction_verified(sentinel_root)
+        # Deterministic mocks also cover the Windows metadata path on hosts
+        # that do not grant creation of real symlinks or junctions.
+        from unittest.mock import MagicMock, patch
+
+        dangling = MagicMock(spec=pathlib.Path)
+        dangling.exists.return_value = False
+        dangling.lstat.return_value = SimpleNamespace(
+            st_mode=stat.S_IFLNK, st_file_attributes=FILE_ATTRIBUTE_REPARSE_POINT
+        )
+        dangling.is_symlink.return_value = True
+        tests["dangling_root_reparse_detected"] = unsafe_reparse_points(dangling) == (["."], [])
+        tests["dangling_root_does_not_follow_exists"] = not dangling.exists.called
+
+        regular_dir = SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0)
+        regular_file = SimpleNamespace(st_mode=stat.S_IFREG, st_file_attributes=0, st_size=6)
+        for bad_component in (0, 1, 2):
+            parent = MagicMock(spec=pathlib.Path)
+            package = MagicMock(spec=pathlib.Path)
+            marker = MagicMock(spec=pathlib.Path)
+            parent.__truediv__.return_value = package
+            package.__truediv__.return_value = marker
+            parts = (parent, package, marker)
+            for part, metadata in zip(parts, (regular_dir, regular_dir, regular_file)):
+                part.lstat.return_value = metadata
+            parts[bad_component].lstat.return_value = fake_junction
+            tests[f"sentinel_reparse_component_{bad_component}_rejected_without_open"] = (
+                not benign_extraction_verified(parent) and not marker.open.called
+            )
+
+        with patch(__name__ + ".unsafe_reparse_points", return_value=(["package/link"], [])), \
+             patch(__name__ + ".benign_extraction_verified") as read_marker, \
+             patch(__name__ + ".subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")):
+            receipt = run_one("mock", lambda a, d: ["mock"], root / "unused.zip", root, "reparse")
+            tests["unsafe_tree_never_reads_marker"] = receipt["status"] == "FAIL" and not read_marker.called
+        with patch(__name__ + ".unsafe_reparse_points", return_value=([], ["inspection failed"])), \
+             patch(__name__ + ".benign_extraction_verified") as read_marker, \
+             patch(__name__ + ".subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")):
+            receipt = run_one("mock", lambda a, d: ["mock"], root / "unused.zip", root, "inspection")
+            tests["inspection_error_never_reads_marker"] = receipt["status"] == "INCONCLUSIVE" and not read_marker.called
+
         return {"status": "PASS" if all(tests.values()) else "FAIL", "tests": tests,
                 "detected_reparse_paths": unsafe_reparse_points(destination)[0] if symlink_result == "PASS" else [],
                 "scope": "portable detector tests; synthetic reparse attribute; actual NTFS junction/native extraction still requires Windows"}
