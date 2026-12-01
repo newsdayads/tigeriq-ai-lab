@@ -69,9 +69,14 @@ class HTMLAudit(HTMLParser):
     URL_ATTRIBUTES = {"src", "href", "poster", "action", "formaction", "srcset", "xlink:href"}
     REMOTE_URL = re.compile(r"(?i)^(?:[a-z][a-z0-9+.-]*:|//)")
     ACTIVE_TAGS = {"svg", "iframe", "object", "embed", "applet", "portal", "frame", "frameset"}
-    def __init__(self): super().__init__(); self.errors=[]; self.refs=set()
+    VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+    def __init__(self):
+        super().__init__(); self.errors=[]; self.refs=set(); self.stack=[]; self.css_depth=0
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
+        keys = [key.lower() for key, _ in attrs]
+        if len(keys) != len(set(keys)):
+            self.errors.append(f"{tag}=duplicate HTML attribute")
         attr_map = {key.lower(): value for key, value in attrs}
         if tag in self.ACTIVE_TAGS:
             self.errors.append(f"{tag}=active embedded content")
@@ -83,7 +88,10 @@ class HTMLAudit(HTMLParser):
             self.errors.append("meta[http-equiv]=refresh navigation")
         if tag == "link" and "import" in attr_map.get("rel", "").lower().split():
             self.errors.append("link[rel]=HTML import")
+        if tag == "style": self.css_depth += 1
+        if tag not in self.VOID_TAGS: self.stack.append(tag)
         for key, value in attrs:
+            key = key.lower()
             if re.match(r"(?i)^on[a-z]", key):
                 self.errors.append(f"{tag}[{key}]=active event handler")
             if not value: continue
@@ -92,9 +100,24 @@ class HTMLAudit(HTMLParser):
                 for candidate in candidates:
                     url = candidate.strip().split()[0] if candidate.strip() else ""
                     if self.REMOTE_URL.match(url): self.errors.append(f"{tag}[{key}]={value}")
-            if key == "style" and re.search(r"""(?i)@import\s|url\(\s*['"]?(?:[a-z][a-z0-9+.-]*:|//)""", value):
-                self.errors.append(f"{tag}[style]=remote CSS URL")
+            if key == "style":
+                if "\\" in value: self.errors.append(f"{tag}[style]=CSS escapes are forbidden")
+                if re.search(r"""(?i)@import\s|url\(\s*['"]?(?:[a-z][a-z0-9+.-]*:|//)""", value):
+                    self.errors.append(f"{tag}[style]=remote CSS URL")
             if key == "src" and re.fullmatch(r"scene-0[1-3]\.svg", value): self.refs.add(value)
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if not self.stack or self.stack[-1] != tag:
+            self.errors.append(f"{tag}=malformed HTML nesting")
+            return
+        self.stack.pop()
+        if tag == "style": self.css_depth = max(0, self.css_depth - 1)
+    def handle_data(self, data):
+        if self.css_depth and "\\" in data:
+            self.errors.append("style=CSS escapes are forbidden")
+    def close(self):
+        super().close()
+        if self.stack: self.errors.append("HTML=unclosed element")
 
 def verify(path, require_ffprobe=False):
     preflight_archive(path)
@@ -135,7 +158,9 @@ def verify(path, require_ffprobe=False):
             for key,value in el.attrib.items():
                 if re.match(r"(?i)^on[a-z]",key): raise Reject(f"SVG event handler: {n}:{key}")
                 if (key=="href" or key.endswith("}href")) and re.match(r"(?i)^(?:[a-z][a-z0-9+.-]*:|//)",value.strip()): raise Reject(f"remote SVG href: {n}")
+                if key=="style" and "\\" in value: raise Reject(f"CSS escapes forbidden in SVG style: {n}")
                 if key=="style" and re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)",value): raise Reject(f"remote SVG style: {n}")
+            if tag_name == "style" and el.text and "\\" in el.text: raise Reject(f"CSS escapes forbidden in SVG style: {n}")
         if re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
     try: html=data["pilot-video.html"].decode("utf-8")
     except UnicodeDecodeError as e: raise Reject(f"HTML is not UTF-8: {e}") from e
@@ -177,8 +202,7 @@ def self_test():
             vals["SHA256SUMS"]="".join(f"{hashlib.sha256(v).hexdigest()}  {k}\n" for k,v in sorted(vals.items())).encode()
             with zipfile.ZipFile(path,"w") as out:
                 for n,v in vals.items(): out.writestr(n,v)
-        write(base,blobs)
-        with zipfile.ZipFile(base) as seed:
+        write(base,blobs)        with zipfile.ZipFile(base) as seed:
             full_blobs={n:seed.read(n) for n in seed.namelist()}
         from unittest.mock import patch
         with patch("shutil.which", return_value=None): assert verify(base)["result"]=="PASS"
@@ -231,6 +255,9 @@ def self_test():
             ("object_data",mutated("object_data",change=lambda x:x.update({"pilot-video.html":b'<object data="data:text/html,boom"></object><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"active embedded content"),
             ("file_scheme_url",mutated("file_scheme_url",change=lambda x:x.update({"pilot-video.html":b'<img src="file:///etc/passwd"><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"HTML external/active"),
             ("meta_refresh",mutated("meta_refresh",change=lambda x:x.update({"pilot-video.html":b'<meta http-equiv="refresh" content="0;url=https://example.invalid"><img src="scene-01.svg"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"refresh navigation"),
+            ("duplicate_attribute",mutated("duplicate_attribute",change=lambda x:x.update({"pilot-video.html":b'<meta http-equiv="refresh" http-equiv="default"><img src="scene-01.svg"><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"duplicate HTML attribute"),
+            ("css_escape",mutated("css_escape",change=lambda x:x.update({"pilot-video.html":b'<div style="background:u\\72l(https://example.invalid/x)"></div><img src="scene-01.svg"><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"CSS escapes are forbidden"),
+            ("malformed_html",mutated("malformed_html",change=lambda x:x.update({"pilot-video.html":b'<div><span></div><img src="scene-01.svg"><script>img.src=\`scene-0\${n}.svg\`</script>'}),refresh=True),"malformed HTML nesting"),
             ("srcset",mutated("srcset",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg" srcset="scene-01.svg 1x, //example.invalid/x 2x"><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"HTML external/active"),
             ("too_many_entries",mutated("too_many_entries",lambda z:z.writestr("extra.bin",b"x")),"entry-count"),
             ("unsupported_compression",unsupported,"cannot read ZIP member"),
