@@ -4,6 +4,13 @@ import {isRetiredCloudApi} from '../shared/legacy-cloud-api-retirement.mjs';
 const archivedEmployee=id=>id==='NV01'||id==='NV05'||isRetiredCloudApi(id);
 const directOnlyEmployee=id=>id==='NV21';
 const excludedCoreEmployee=id=>archivedEmployee(id)||directOnlyEmployee(id);
+// NV07 canaries remain an isolated, authorized path; ordinary Work Orders must not re-enable it.
+function specialistAssignmentBlock(id,cap){
+  if(id==='NV07')return 'NV07_PAUSED_CANARY_ONLY';
+  if(id==='NV08'&&cap!=='manager')return 'NV08_MANAGER_ONLY';
+  if(id==='NV06'&&cap!=='pc_operator')return 'NV06_OPERATOR_ONLY';
+  return '';
+}
 
 export const UI_ROLE_WORKERS=Object.freeze(['NV02','NV03','NV04']);
 export const CORE_ROUTED_UI_WORKERS=Object.freeze(['NV03','NV04']);
@@ -36,7 +43,7 @@ function nv04SecondOpinionRoute(priority,surface,requestedReviewer=''){
 
 function reviewSpecialistRoute(body,workerId){
   const id=employee(workerId);
-  if(!id||excludedCoreEmployee(id))return {allowed:false,reason:'REVIEWER_INVALID_OR_UNAVAILABLE'};
+  if(!id||excludedCoreEmployee(id)||specialistAssignmentBlock(id,'review'))return {allowed:false,reason:'REVIEWER_INVALID_OR_UNAVAILABLE'};
   const specialty=String(bodyValue(body,'REVIEW_SPECIALTY')||'').trim().toUpperCase();
   const ownerReviewer=employee(bodyValue(body,'OWNER_REVIEWER'));
   const fallbackEmployee=employee(bodyValue(body,'REVIEW_FALLBACK_EMPLOYEE'));
@@ -101,6 +108,10 @@ export function classifyWorkOrder(body){
     // Explicit assignments require an authorized handoff, never a silent reassignment.
     return {...priority,capability:cap,surface,assignedExecutor:'',preferredEmployee:'',route:'HOLD_OWNER',workerId:null,autonomous:false,requestedEmployee:assigned,routingReason:directOnlyEmployee(assigned)?'NV21_DIRECT_MCP_ONLY':'EMPLOYEE_ARCHIVED_REASSIGN_REQUIRED'};
   }
+  const roleBlock=assigned?specialistAssignmentBlock(assigned,cap):'';
+  if(roleBlock){
+    return {...priority,capability:cap,surface,assignedExecutor:'',preferredEmployee:'',route:'HOLD_OWNER',workerId:null,autonomous:false,requestedEmployee:assigned,routingReason:roleBlock};
+  }
   if(assigned){
     if(assigned==='NV06')return {...priority,capability:cap,surface,assignedExecutor:assigned,preferredEmployee:preferred,route:'OPENCLAW',workerId:assigned,autonomous:true};
     if(assigned==='NV09')return {...priority,capability:cap,surface,assignedExecutor:assigned,preferredEmployee:preferred,route:'CODING',workerId:assigned,autonomous:true};
@@ -132,7 +143,7 @@ export function classifyWorkOrder(body){
     return primaryReviewRoute(priority,cap);
   }
   if(cap==='research'||cap==='deep_research'||surface==='RESEARCH'){
-    if(preferred&&!excludedCoreEmployee(preferred)){
+    if(preferred&&!excludedCoreEmployee(preferred)&&!specialistAssignmentBlock(preferred,'research')){
       if(UI_ROLE_WORKERS.includes(preferred))return {...priority,capability:'research',surface,assignedExecutor:'',preferredEmployee:preferred,route:'UI',workerId:preferred,autonomous:CORE_ROUTED_UI_WORKERS.includes(preferred)};
       return {...priority,capability:'research',surface,assignedExecutor:'',preferredEmployee:preferred,route:'CORE_REASONING',workerId:preferred,autonomous:true};
     }
@@ -145,7 +156,7 @@ export function classifyWorkOrder(body){
   if(cap==='general'||cap==='ui'){
     return {...priority,capability:'general',surface,assignedExecutor:'',preferredEmployee:preferred,route:'CORE_REASONING',workerId:null,autonomous:true};
   }
-  return {...priority,capability:cap||'reasoning',surface,assignedExecutor:'',preferredEmployee:preferred,route:'CORE_REASONING',workerId:excludedCoreEmployee(preferred)?null:preferred||null,autonomous:true};
+  return {...priority,capability:cap||'reasoning',surface,assignedExecutor:'',preferredEmployee:preferred,route:'CORE_REASONING',workerId:excludedCoreEmployee(preferred)||specialistAssignmentBlock(preferred,cap)?null:preferred||null,autonomous:true};
 }
 
 export function roleCanPull(_workerId,_classification){
