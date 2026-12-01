@@ -141,7 +141,7 @@ def self_test() -> dict:
             raise AssertionError("pre-existing symlink unexpectedly accepted")
         assert not (outside / "pwn.txt").exists()
 
-        def must_reject(key, filename, entries):
+        def must_reject(key, filename, entries, destination=None):
             archive_path = root / filename
             with zipfile.ZipFile(archive_path, "w") as archive:
                 for entry in entries:
@@ -149,8 +149,9 @@ def self_test() -> dict:
                         archive.writestr(*entry)
                     else:
                         archive.writestr(entry[0], entry[1])
-            destination = root / (key + "-out")
-            destination.mkdir(mode=0o700)
+            destination = destination or (root / (key + "-out"))
+            if not destination.exists():
+                destination.mkdir(mode=0o700)
             try:
                 extract_zip_safe(str(archive_path), str(destination))
             except (Reject, zipfile.BadZipFile):
@@ -166,7 +167,7 @@ def self_test() -> dict:
         existing = root / "existing-out"
         existing.mkdir(mode=0o700)
         (existing / "taken.txt").write_text("original")
-        must_reject("preexisting_file", "existing.zip", [("taken.txt", "overwrite")])
+        must_reject("preexisting_file", "existing.zip", [("taken.txt", "overwrite")], destination=existing)
         assert (existing / "taken.txt").read_text() == "original"
     return {"result": "PASS", "cases": outcomes, "case_count": len(outcomes),
             "scope": "synthetic ZIPs; POSIX only; standalone prototype; not HyperFrames runtime"}
