@@ -517,12 +517,12 @@ def self_test() -> dict:
             0, False, False, 5
         )
         tests["windows_final_child_parent_match"] = windows_final_path_is_direct_child(
-            "\\\\\\\\?\\\\C:\\\\root\\\\package",
-            "\\\\\\\\?\\\\C:\\\\root",
+            r"\\?\C:\root\package",
+            r"\\?\C:\root",
         )
         tests["windows_final_child_escape_rejected"] = not windows_final_path_is_direct_child(
-            "\\\\\\\\?\\\\C:\\\\root-evil\\\\package",
-            "\\\\\\\\?\\\\C:\\\\root",
+            r"\\?\C:\root-evil\package",
+            r"\\?\C:\root",
         )
 
         with patch(__name__ + ".unsafe_reparse_points", return_value=(["package/link"], [])), \
