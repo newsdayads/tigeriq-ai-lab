@@ -228,7 +228,7 @@ def self_test():
         blobs={n:b"fixture" for n in FILES-{"SHA256SUMS"}}
         blobs["architecture.svg"]=b'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"/>'
         for n in SCENES: blobs[n]=b'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><defs><linearGradient id="local"/></defs><rect style="fill:url(#local)"/></svg>'
-        blobs["pilot-video.html"]=b'<div style="background:url(#local)"></div><img src="scene-01.svg"/><script>img.src=`scene-0\${n}.svg`</script>'
+        blobs["pilot-video.html"]=b'<div style="background:url(#local)"></div><img src="scene-01.svg"/><script>img.src=`scene-0${n}.svg`</script>'
         blobs["pilot-video.mp4"]=bytes.fromhex("00000018667479706d7034320000000069736f6d")
         def write(path,items):
             vals=dict(items); vals.pop("SHA256SUMS",None)
