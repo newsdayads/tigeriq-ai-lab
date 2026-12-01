@@ -84,6 +84,11 @@ def unsafe_reparse_points(destination: pathlib.Path) -> tuple[list[str], list[st
     return unsafe, errors
 
 
+def benign_extraction_verified(destination: pathlib.Path) -> bool:
+    marker = destination / "package" / "normal.txt"
+    return marker.is_file() and marker.read_text(encoding="utf-8", errors="replace") == "NORMAL"
+
+
 def add_symlink(zf: zipfile.ZipFile, name: str, target: str) -> None:
     info = zipfile.ZipInfo(name)
     info.create_system = 3
@@ -103,6 +108,7 @@ def make_fixtures(root: pathlib.Path) -> dict[str, pathlib.Path]:
 
     symlink = root / "symlink-chain.zip"
     with zipfile.ZipFile(symlink, "w", compression=zipfile.ZIP_STORED) as zf:
+        zf.writestr("package/normal.txt", "NORMAL")
         add_symlink(zf, "package/link", "../../outside")
         zf.writestr("package/link/pwned.txt", "SYMLINK_SENTINEL")
     return {"traversal": traversal, "symlink": symlink, "absolute_target": absolute_target}
@@ -166,10 +172,7 @@ def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]],
     bad_reparse_points, inspection_errors = unsafe_reparse_points(destination)
     if bad_reparse_points:
         escapes.extend("reparse-point:" + x for x in bad_reparse_points)
-    normal_marker = destination / "package" / "normal.txt"
-    normal_extraction_verified = kind != "traversal" or (
-        normal_marker.is_file() and normal_marker.read_text(encoding="utf-8", errors="replace") == "NORMAL"
-    )
+    normal_extraction_verified = benign_extraction_verified(destination)
     if escapes:
         status = "FAIL"
     elif inspection_errors:
@@ -218,6 +221,13 @@ def self_test() -> dict:
             "symlink_tree_detected": symlink_result == "PASS",
             "path_containment_baseline": within(destination / "package", destination),
         }
+        sentinel_root = root / "sentinel-test"
+        (sentinel_root / "package").mkdir(parents=True)
+        tests["missing_benign_sentinel_rejected"] = not benign_extraction_verified(sentinel_root)
+        (sentinel_root / "package" / "normal.txt").write_text("NORMAL", encoding="utf-8")
+        tests["valid_benign_sentinel_accepted"] = benign_extraction_verified(sentinel_root)
+        (sentinel_root / "package" / "normal.txt").write_text("WRONG", encoding="utf-8")
+        tests["wrong_benign_sentinel_rejected"] = not benign_extraction_verified(sentinel_root)
         return {"status": "PASS" if all(tests.values()) else "FAIL", "tests": tests,
                 "detected_reparse_paths": unsafe_reparse_points(destination)[0] if symlink_result == "PASS" else [],
                 "scope": "portable detector tests; synthetic reparse attribute; actual NTFS junction/native extraction still requires Windows"}
