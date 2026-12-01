@@ -148,7 +148,7 @@ def audit(path: str, expected_sri: str, expected_name: str, expected_version: st
             raise Reject(f"package.json scripts.{script_name} must be a string")
     for field in ("dependencies", "optionalDependencies"):
         values = package_json.get(field)
-        if values is not None and not isinstance(values, dict):
+        if field in package_json and not isinstance(values, dict):
             raise Reject(f"package.json {field} must be an object")
         if isinstance(values, dict):
             for dependency, version_range in values.items():
@@ -221,6 +221,12 @@ def self_test() -> dict:
         reject_manifest("dependency_version_wrong_type", malformed_dependencies)
         malformed_optional = b'{"name":"hyperframes","version":"0.9.106","optionalDependencies":[]}'
         reject_manifest("optional_dependencies_wrong_type", malformed_optional)
+        null_dependencies = b'{"name":"hyperframes","version":"0.9.106","dependencies":null}'
+        reject_manifest("dependencies_null", null_dependencies)
+        null_optional = b'{"name":"hyperframes","version":"0.9.106","optionalDependencies":null}'
+        reject_manifest("optional_dependencies_null", null_optional)
+        empty_dependency_range = b'{"name":"hyperframes","version":"0.9.106","dependencies":{"left-pad":""}}'
+        reject_manifest("dependency_version_empty", empty_dependency_range)
         duplicate_keys = b'{"name":"hyperframes","version":"0.9.106","scripts":{},"scripts":{"install":"node hidden.js"}}'
         reject_manifest("duplicate_package_json_key", duplicate_keys)
         bomb_path = os.path.join(tmp, "gzip-bomb.tgz")
