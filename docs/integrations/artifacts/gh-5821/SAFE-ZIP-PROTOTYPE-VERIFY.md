@@ -3,15 +3,15 @@
 Date: 2026-12-02
 Branch: `tigeriq/vy/gh-5821-safe-zip-prototype-v1`
 Source: `docs/integrations/artifacts/gh-5821/verify_safe_zip_extractor.py`
-Git blob: `59076f1a313c224dd47145eae82a3a56ef8dbc29`
-SHA-256: `54da3a2692e4cdefbdc5eeaa57e89010540eec8aed2253ac350ec73a7b53caa7`
+Git blob: `cddf2afd9a1e623b7943d36b315baa7febc7032a`
+SHA-256: `79911e0ee45aa09d5387334dab9df6552b16e4ebdf652c70bdf87f29019122e3`
 
 ## Exact-source local execution
 
 - Environment: Python 3.13.5, Linux x86_64; system Info-ZIP 6.00.
 - Recomputed Git blob SHA-1 from the executed local source equals the GitHub source blob exactly.
 - `python -m py_compile`: PASS.
-- `python verify_safe_zip_extractor.py --self-test`: PASS, 11/11 cases:
+- `python verify_safe_zip_extractor.py --self-test`: PASS, 14/14 cases:
   1. Valid nested ZIP extracted with expected bytes.
   2. Pre-existing same-UID symlink rejected; no outside write.
   3. The actual system Info-ZIP 6.00 reproduced the same-UID symlink write-through.
@@ -22,8 +22,11 @@ SHA-256: `54da3a2692e4cdefbdc5eeaa57e89010540eec8aed2253ac350ec73a7b53caa7`
   8. File/directory collision rejected.
   9. Path-depth limit rejected.
   10. Archive member-count limit rejected.
-  11. Pre-existing destination file rejected without overwriting original bytes.
-- Implementation uses directory file descriptors, `O_NOFOLLOW`, exclusive file creation, and private-stage ownership/mode checks.
+  11. Directory-mode entry without a directory path rejected.
+  12. Regular-file mode with a directory path rejected.
+  13. Compressed archive larger than 128 MiB rejected before central-directory parsing.
+  14. Pre-existing destination file rejected without overwriting original bytes.
+- Implementation uses directory file descriptors, `O_NOFOLLOW`, exclusive file creation, private-stage ownership/mode checks, a bounded 128 MiB archive snapshot before ZIP central-directory parsing, and consistent ZIP file-type/path metadata.
 
 ## Scope and limits
 
