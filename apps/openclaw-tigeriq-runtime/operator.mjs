@@ -266,6 +266,16 @@ function exactObjectKeys(value, expected) {
     && Object.keys(value).sort().join(',') === [...expected].sort().join(',');
 }
 
+function canonicalAuthenticodeUtcTimestamp(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,7}))?Z$/.exec(value);
+  if (!match || match[1].startsWith('0000-')) return null;
+  const fraction = (match[2] || '').padEnd(7, '0');
+  const date = new Date(match[1] + '.' + fraction.slice(0, 3) + 'Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 19) !== match[1]) return null;
+  return match[1] + '.' + fraction + 'Z';
+}
+
 export function evaluateAuthenticodeSignerInventory({ exitCode, timedOut = false, stdout = '' } = {}) {
   if (timedOut) throw new Error('AUTHENTICODE_INVENTORY_TIMEOUT');
   if (exitCode !== 0) throw new Error('AUTHENTICODE_INVENTORY_FAILED');
@@ -295,13 +305,13 @@ export function evaluateAuthenticodeSignerInventory({ exitCode, timedOut = false
       throw new Error('AUTHENTICODE_INVENTORY_STORE_INVALID');
     }
     const certificates = store.certificates.map((certificate) => {
+      const notBefore = canonicalAuthenticodeUtcTimestamp(certificate?.notBefore);
+      const notAfter = canonicalAuthenticodeUtcTimestamp(certificate?.notAfter);
       if (!exactObjectKeys(certificate, ['thumbprint', 'subject', 'issuer', 'notBefore', 'notAfter', 'currentlyValid', 'hasPrivateKey'])
         || typeof certificate.thumbprint !== 'string' || !/^[A-Fa-f0-9]{40}$/.test(certificate.thumbprint)
         || typeof certificate.subject !== 'string' || certificate.subject.length > 512
         || typeof certificate.issuer !== 'string' || certificate.issuer.length > 512
-        || typeof certificate.notBefore !== 'string' || !Number.isFinite(Date.parse(certificate.notBefore))
-        || typeof certificate.notAfter !== 'string' || !Number.isFinite(Date.parse(certificate.notAfter))
-        || Date.parse(certificate.notAfter) < Date.parse(certificate.notBefore)
+        || notBefore === null || notAfter === null || notAfter < notBefore
         || typeof certificate.currentlyValid !== 'boolean'
         || typeof certificate.hasPrivateKey !== 'boolean') {
         throw new Error('AUTHENTICODE_INVENTORY_CERTIFICATE_INVALID');

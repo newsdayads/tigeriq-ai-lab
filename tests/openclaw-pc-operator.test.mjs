@@ -1282,6 +1282,28 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
       .toThrow('AUTHENTICODE_INVENTORY_CERTIFICATE_INVALID');
   });
 
+  it('rejects invalid UTC calendar timestamps and reversed sub-millisecond intervals', () => {
+    const cases = [
+      ['1', '2027-01-01T00:00:00.000Z'],
+      ['2026-02-30T00:00:00.000Z', '2027-01-01T00:00:00.000Z'],
+      ['2026-01-01T24:00:00.000Z', '2027-01-01T00:00:00.000Z'],
+      ['2026-01-01T00:00:00.0000002Z', '2026-01-01T00:00:00.0000001Z'],
+    ];
+    for (const [notBefore, notAfter] of cases) {
+      const value = payload();
+      Object.assign(value.stores[0].certificates[0], { notBefore, notAfter });
+      expect(() => evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(value) }))
+        .toThrow('AUTHENTICODE_INVENTORY_CERTIFICATE_INVALID');
+    }
+    const valid = payload();
+    Object.assign(valid.stores[0].certificates[0], {
+      notBefore: '2024-02-29T00:00:00.0000001Z',
+      notAfter: '2027-01-01T00:00:00.0000000Z',
+    });
+    expect(evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(valid) }).status)
+      .toBe('COMPLETE');
+  });
+
   it('fails closed for wrong store order, malformed certificates, extra secret fields and invalid JSON', () => {
     const wrongStore = payload();
     wrongStore.stores.reverse();
