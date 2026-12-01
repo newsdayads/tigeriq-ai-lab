@@ -89,7 +89,7 @@ def _validate_tar_end_marker(unpacked_tar: bytes, end_offset: int) -> None:
     if end_offset % 512 != 0:
         raise Reject("tar end offset is not aligned to 512-byte blocks")
     marker_end = end_offset + 1024
-    if marker_end > len(unpacked_tar) or unpacked_tar[end_offset:marker_end] != b"\\0" * 1024:
+    if marker_end > len(unpacked_tar) or unpacked_tar[end_offset:marker_end] != b"\0" * 1024:
         raise Reject("tar end-of-archive marker is missing or truncated")
     if any(unpacked_tar[marker_end:]):
         raise Reject("non-zero data follows tar end-of-archive marker")
