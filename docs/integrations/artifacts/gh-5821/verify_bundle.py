@@ -201,7 +201,7 @@ def verify(path, require_ffprobe=False):
     if audit.errors: raise Reject("HTML external/active references: "+"; ".join(audit.errors))
     if audit.refs!={"scene-01.svg"} or "scene-0${n}.svg" not in html: raise Reject("HTML scene references mismatch")
     script_blocks=re.findall(r"(?is)<script\b[^>]*>(.*?)</script\s*>",html)
-    network_api=re.compile(r"(?i)\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b|navigator\s*\.\s*serviceWorker|new\s+(?:Worker|SharedWorker)\b|\bimport\s*\(")
+    network_api=re.compile(r"(?i)\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts|import|export)\b|navigator\s*\.\s*serviceWorker|new\s+(?:Worker|SharedWorker|Image|Audio)\b|window\s*\.\s*open\b|(?:window\s*\.\s*)?location\b|document\s*\.\s*location|(?:https?|file|data|javascript|blob|ftp)\s*:")
     if any(network_api.search(block) for block in script_blocks): raise Reject("HTML inline script contains network/worker API")
     if re.search(r"""(?i)@import\s|url\(\s*['"]?(?:[a-z][a-z0-9+.-]*:|//)|fonts\.googleapis\.com|fonts\.gstatic\.com|<script\b[^>]*\bsrc\s*=""",html): raise Reject("HTML remote CSS/font/script reference")
     mp4=data["pilot-video.mp4"]
@@ -303,6 +303,9 @@ def self_test():
             ("svg_doctype_entity",mutated("svg_doctype_entity",change=lambda x:x.update({"scene-02.svg":b'<!DOCTYPE svg [<!ENTITY x "x">]><svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'}),refresh=True),"DTD/entity/stylesheet"),
             ("svg_wrong_root_name",mutated("svg_wrong_root_name",change=lambda x:x.update({"scene-02.svg":b'<notsvg xmlns="http://www.w3.org/2000/svg" width="960" height="540"/>'}),refresh=True),"invalid SVG namespace/root/dimensions"),
             ("svg_xml_base",mutated("svg_xml_base",change=lambda x:x.update({"scene-02.svg":b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xml="http://www.w3.org/XML/1998/namespace" width="960" height="540"><image xml:base="file:///etc/" href="#local"/></svg>'}),refresh=True),"xml:base is forbidden"),
+            ("inline_module_import",mutated("inline_module_import",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>import "https://example.invalid/x";</script><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"network/worker API"),
+            ("inline_new_image",mutated("inline_new_image",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>const image = new Image(); image.src = "https://example.invalid/x";</script><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"network/worker API"),
+            ("inline_location_navigation",mutated("inline_location_navigation",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>window.location.href = "https://example.invalid";</script><script>img.src=`scene-0${n}.svg`</script>'}),refresh=True),"network/worker API"),
             ("too_many_entries",mutated("too_many_entries",lambda z:z.writestr("extra.bin",b"x")),"entry-count"),
             ("unsupported_compression",unsupported,"cannot read ZIP member"),
             ("encrypted_member",encrypted,"cannot read ZIP member"),
