@@ -291,7 +291,7 @@ def self_test():
             ("svg_double_bom_latin1_decl",b"\xef\xbb\xbf\xef\xbb\xbf<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>"+svg_utf8,"SVG contains repeated UTF-8 BOM"),
             ("svg_triple_bom",b"\xef\xbb\xbf\xef\xbb\xbf\xef\xbb\xbf"+svg_utf8,"SVG contains repeated UTF-8 BOM"),
             ("svg_utf16",svg_sample.encode("utf-16"),"SVG is not UTF-8"),
-            ("svg_utf16le",svg_sample.encode("utf-16le"),"SVG contains NUL"),
+            ("svg_utf16le",svg_sample.replace("é","e").encode("utf-16le"),"SVG contains NUL"),
             ("svg_utf32",svg_sample.encode("utf-32"),"SVG is not UTF-8"),
             ("svg_invalid_utf8",svg_utf8.replace("é".encode("utf-8"),b"\xff"),"SVG is not UTF-8"),
             ("svg_embedded_nul",svg_utf8.replace(b"<text>",b"<text>\x00"),"SVG contains NUL"),
