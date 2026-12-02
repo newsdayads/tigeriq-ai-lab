@@ -8,13 +8,18 @@ const guardUrl=new URL('../scripts/tigeriq-core/pc01-release-guard.ps1',import.m
 const source=readFileSync(updaterUrl,'utf8');
 const guard=readFileSync(guardUrl,'utf8');
 
-it('preserves single updater loop and small isolated release gate',()=>{
+it('preserves single updater loop and isolated local release gate',()=>{
   expect(source.match(/function Gates-Pass/g)).toHaveLength(1);
   expect(source.match(/function Get-Impact/g)).toHaveLength(1);
   expect(source.match(/while\(\$true\)\{/g)).toHaveLength(1);
   expect(guard.match(/function Get-ReleaseApproval/g)).toHaveLength(1);
   expect(guard.match(/function Save-ReleaseAttempt/g)).toHaveLength(1);
-  expect(source.replace(/\r\n/g,'\n').length).toBeLessThan(68000); // Bounded growth for supervised MCP Funnel lifecycle reconciliation.
+  // Bound the isolated gate, not unrelated lifecycle features in the updater.
+  const gate=source.slice(source.indexOf('function Gates-Pass('),source.indexOf('function Resolve-GateSha('));
+  expect(gate.replace(/\r\n/g,'\n').length).toBeLessThan(4500);
+  expect(gate).toContain("rev-parse origin/main");
+  expect(gate).toContain("'worktree','add','--detach'");
+  expect(gate).not.toContain('Invoke-GithubApiJson');
 });
 it('fails closed when local release guard or approval is missing',()=>{
   const guardLoad=source.indexOf('. $releaseGuardScript');
