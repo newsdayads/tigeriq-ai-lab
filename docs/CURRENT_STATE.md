@@ -1,3 +1,11 @@
+# LIVE STATE CHECKPOINT — 2026-12-02 — PC01 CORE RELEASE & AGENT DISPATCH (#280 / #5814)
+
+- PR #5921 merged to `main` (`ac15264e88a97b5363b80044ef0b4ff9e0294636`).
+- PC01 Core release attempt `OWNER-PROJECT-ac15264e88a97b5363b80044ef0b4ff9e0294636` recovered cleanly to `ROLLED_BACK` (`CoreSource HEAD` = `d883728a01f835a5191d07b9a0599af39b006ffe`).
+- Advancing `main` head for clean `OWNER_PROJECT_AUTONOMY_V2` PC01 release and live agent canary verification.
+
+------
+
 # LIVE STATE OVERRIDE — 2026-11-30 — TIGERIQ SHOWCASE LIVE / TECHNICAL ACCEPTANCE COMPLETE
 
 Authority: Work Order #5662, source PR #5869, merge commit `329612010803899ffcedbb60eb350d977026106f`, PC01 release receipt #7277654012.
