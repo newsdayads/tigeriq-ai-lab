@@ -177,7 +177,7 @@ def verify(path, require_ffprobe=False):
         # Inspect and parse the same strict UTF-8 representation.
         try: svg_text=data[n].decode("utf-8-sig")
         except UnicodeDecodeError as e: raise Reject(f"SVG is not UTF-8: {n}") from e
-        if "\\x00" in svg_text:
+        if "\x00" in svg_text:
             raise Reject(f"SVG contains NUL: {n}")
         declaration_encoding = re.match(r"""\A<\?xml\s+[^?]*?\bencoding\s*=\s*(['"])([^'"]+)\1""", svg_text, re.I)
         if declaration_encoding and declaration_encoding.group(2).lower() != "utf-8":
@@ -270,9 +270,9 @@ def self_test():
         svg_utf8=svg_sample.encode("utf-8")
         svg_good={
             "svg_utf8":svg_utf8,
-            "svg_utf8_bom":b"\\xef\\xbb\\xbf"+svg_utf8,
+            "svg_utf8_bom":b"\xef\xbb\xbf"+svg_utf8,
             "svg_utf8_decl":b'<?xml version="1.0" encoding="UTF-8"?>'+svg_utf8,
-            "svg_utf8_bom_decl":b'\\xef\\xbb\\xbf<?xml version="1.0" encoding="utf-8"?>'+svg_utf8,
+            "svg_utf8_bom_decl":b'\xef\xbb\xbf<?xml version="1.0" encoding="utf-8"?>'+svg_utf8,
         }
         for name,body in svg_good.items():
             path=mutated(name,change=lambda x,body=body:x.update({"scene-02.svg":body}),refresh=True)
@@ -282,8 +282,8 @@ def self_test():
             ("svg_utf16",svg_sample.encode("utf-16"),"SVG is not UTF-8"),
             ("svg_utf16le",svg_sample.encode("utf-16le"),"SVG contains NUL"),
             ("svg_utf32",svg_sample.encode("utf-32"),"SVG is not UTF-8"),
-            ("svg_invalid_utf8",svg_utf8.replace("é".encode("utf-8"),b"\\xff"),"SVG is not UTF-8"),
-            ("svg_embedded_nul",svg_utf8.replace(b"<text>",b"<text>\\x00"),"SVG contains NUL"),
+            ("svg_invalid_utf8",svg_utf8.replace("é".encode("utf-8"),b"\xff"),"SVG is not UTF-8"),
+            ("svg_embedded_nul",svg_utf8.replace(b"<text>",b"<text>\x00"),"SVG contains NUL"),
             ("svg_decl_latin1",b'<?xml version="1.0" encoding="ISO-8859-1"?>'+svg_utf8,"SVG encoding declaration must be UTF-8"),
             ("svg_decl_ascii",b'<?xml version="1.0" encoding="US-ASCII"?>'+svg_utf8,"SVG encoding declaration must be UTF-8"),
             ("svg_decl_utf16",b'<?xml version="1.0" encoding="UTF-16"?>'+svg_utf8,"SVG encoding declaration must be UTF-8"),
