@@ -159,8 +159,20 @@ export function selectDispatch({
     return ['healthy','ready','online'].includes(health)&&!text(resource.current_work||resource.currentWork);
   });
 
+  // Proposal fencing only: authoritative dispatch must still acquire its atomic lease.
+  const activeScopes=new Set();
+  for(const key of (Array.isArray(activeDispatchKeys)?activeDispatchKeys:[])){
+    const scope=text(text(key).split('|').slice(2).join('|'));
+    if(scope)activeScopes.add(scope);
+  }
+  const busyTaskIds=new Set(resourceRows.map(resource=>text(resource.current_work||resource.currentWork)).filter(Boolean));
+  for(const task of taskRows){
+    const scope=text(task.resource_scope||task.resourceScope);
+    if(scope&&(leaseActive(task,nowMs)||busyTaskIds.has(text(task.id))||state(task.state)==='dispatching'))activeScopes.add(scope);
+  }
   const candidates=[];
   for(const task of taskRows){
+    if(activeScopes.has(text(task.resource_scope||task.resourceScope)))continue;
     if(!RUNNABLE_STATES.has(state(task.state)))continue;
     if(priorityRank(task.priority)===Number.POSITIVE_INFINITY)continue;
     if(bool(task.owner_hold??task.ownerHold)||bool(task.hard_gate??task.hardGate))continue;
