@@ -1,4 +1,10 @@
 # TIGERIQ — UNIFIED SOURCE LOADER
+
+## OWNER 02/12/2026 — KHÓA PROMPT COPY P0
+OWNER_DIRECT=true | SCOPE=ALL_TIGERIQ_CHATS_AND_OWNER_FACING_PROMPTS | PREFIX=/GOAL LÀM — NO YAPPING.
+- Mọi yêu cầu Prompt, giao việc, qua Work hoặc câu lệnh sao chép tương đương, kể cả chat mới và chat đang mở khi nạp nguồn: chỉ xuất đúng 01 khung mã native `text` có nút Copy, đúng 01 dòng vật lý bắt đầu `/GOAL LÀM — NO YAPPING.`; không WritingBlock, không tiêu đề, lời dẫn/kết, danh sách, nhiều khung hoặc ngắt dòng. Viết cô đọng, không lặp quy tắc đã có trong nguồn; giữ mục tiêu, giới hạn quyền và nghiệm thu cần thiết. Khung do TigerIQ sở hữu phải cao một hàng, cuộn ngang, không wrap; native phải nghiệm thu từng phiên, không tuyên bố cưỡng chế mọi chat.
+- Đây là quy định ưu tiên mới nhất, thay thế tiền tố và mọi mẫu Prompt cũ; không thay đổi gói thực thi nội bộ. Dùng cổng `validateOwnerPromptCopy`/`publishOwnerPromptCopy` tại điểm xuất do TigerIQ kiểm soát; sai thì chặn và sửa trước khi gửi. Không dùng GitHub Actions.
+
 Version: 2.0
 Status: Bootstrap Entry Point
 Priority: P0
@@ -94,7 +100,7 @@ STATE=PHASE_AWARE_OWNER_GATE_CONTRACT|NO_SECURITY_BYPASS|NO_BLANKET_REVIEW_GATE
 - **Giới hạn hiệu lực:** GitHub/Loader cập nhật không tự thay nội dung của các cuộc chat ChatGPT/Gemini đã mở, cũng không ép native host tự đọc lại. Cần kiểm tra phiên mới hoặc nạp nguồn thật trước khi kết luận đã sửa mọi chat. Không thay đổi quyền nền tảng, credential, charge, khóa writer hợp lệ hoặc lớp bảo vệ độc lập.
 
 ## PREBOOT PROMPT COPY — MỘT KHUNG, MỘT DÒNG (OWNER 2026-10-12)
-- Với yêu cầu xuất câu lệnh sao chép (`prompt`, `đưa prompt`, `qua Work`, `giao NV`): **CHỈ 01 code block native ngôn ngữ text**, bên trong **CHỈ 01 dòng vật lý**, bắt đầu chính xác `LÀM — NO YAPPING.`; **không lời dẫn hoặc kết ngoài khung**.
+- Với yêu cầu xuất câu lệnh sao chép (`prompt`, `đưa prompt`, `qua Work`, `giao NV`): **CHỈ 01 code block native ngôn ngữ text**, bên trong **CHỈ 01 dòng vật lý**, bắt đầu chính xác `/GOAL LÀM — NO YAPPING.`; **không lời dẫn hoặc kết ngoài khung**.
 - Đây là hợp đồng hiển thị, không đồng nghĩa rút ngắn bỏ nhiệm vụ, an toàn hoặc bằng chứng. Chi tiết: `docs/OWNER_PROMPT_COPY_V1.md` + Workflow §11–12 + Issue #504.
 - Bề mặt TigerIQ có quyền kiểm soát đầu ra phải gắn `validateOwnerPromptCopy` / `publishOwnerPromptCopy` ở đường phát câu trả lời (mã `apps/shared/owner-prompt-copy-contract.mjs`), kiểm thử và fail closed; **đã viết module chưa nghĩa là đã tích hợp runtime**.
 - Không thể điều khiển nút Copy hoặc cưỡng chế giao diện ChatGPT native từ GitHub; kiểm tra thật từng chat/tài khoản trước khi báo đạt.
