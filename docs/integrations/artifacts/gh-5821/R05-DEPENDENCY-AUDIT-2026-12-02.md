@@ -182,3 +182,18 @@ No dependency/lock mutation, package extraction/install/execution, runtime activ
 - Required before reconsideration: upstream maintainer fixes the null-identity defect; tests cover zero/missing inode identity and exact behavior on NTFS plus async and single-entry extraction; a released artifact is independently SRI-verified; then TigerIQ tests the exact locked package and re-reads the resulting dependency graph. Do not change the lock based on an open PR branch.
 
 `ADM_ZIP_PR588=OPEN_UNRELEASED|UPSTREAM_REVIEW_FALSE_POSITIVE=CONFIRMED_REPORT|ASYNC_AND_SINGLE_ENTRY_GAPS=OPEN|VENDOR_PATCH_ACCEPTED=false|ADM_ZIP_ADVISORY=OPEN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
+
+
+## 13. `ws@8.23.1` release and SRI corroboration — NV03, 2026-12-02
+
+- Fresh public npm version history identifies `ws@8.23.1` as the latest 8.x release, published 2026-11-27; its release notes include stricter RFC 7692 window-bits and RFC 6455 WebSocket-Version validation. The prior verified `8.23.0` candidate remains the first fixed 8.x release for GHSA-37g9-w4hg-h9qr; `8.23.1` is a newer candidate that includes the later protocol-validation changes.
+- Exact registry tarball URL corroborated in two independently maintained public lockfiles:
+  - Leaflet `package-lock.json`, commit `5ae575c8110fa2b2599fd5d76f893f0027668a7e`, Git blob `a48776cd63e570a269a61951af2f6cc50065ed34`.
+  - Logseq `codemirror-upstream-npm-lock.json`, commit `4417595351738975b5ca301670cff81d53ca652f`, Git blob `abd9d0a3f29a87d0a24a078e792d61ad6ce135b6`.
+- Both independently record:
+  - Tarball: `https://registry.npmjs.org/ws/-/ws-8.23.1.tgz`
+  - SRI: `sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==`
+- This materially improves candidate integrity corroboration beyond the prior 8.23.0-only receipt. It is still **not** direct acquisition/hash verification of the 8.23.1 tarball bytes, nor publisher provenance, nor a Bun 1.4.4 frozen-lockfile result.
+- `8.23.1` satisfies the previously audited HyperFrames parent range `^8.21.3`, but the upstream HyperFrames lock remains unchanged at `8.22.1`. Do not edit the dependency lock until exact artifact bytes/provenance and the authorized Bun 1.4.4 frozen dry-run are available; then read back the resolved graph and rerun exact-scope tests.
+
+`WS_8_23_1=PUBLIC_RELEASE|SRI_CORROBORATED_2_LOCKFILES|TARBALL_BYTES=NOT_ACQUIRED|PROVENANCE=NOT_VERIFIED|HYPERFRAMES_LOCK=8.22.1_UNCHANGED|BUN_1_4_4_DRY_RUN=NOT_RUN|WS_REMEDIATED=false|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
