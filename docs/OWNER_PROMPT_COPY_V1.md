@@ -1,6 +1,7 @@
 # TIGERIQ — CHUẨN CỐ ĐỊNH PROMPT COPY MỘT DÒNG V1
 
 ## OWNER 02/12/2026 — KHÓA PROMPT COPY P0
+- Nhận cả `prompt`, `promt`, `promtp`, không phân biệt hoa/thường, có khoảng trắng đầu/cuối; yêu cầu câu lệnh sao chép phải định tuyến trước chế độ soạn văn bản. Không dùng WritingBlock ngay cả khi lệnh viết sai chính tả. Với chat native chưa nạp nguồn hoặc Project Instructions cũ, phải sửa chỉ dẫn Project tại host và nghiệm thu riêng; không tuyên bố nguồn GitHub tự sửa host.
 OWNER_DIRECT=true | SCOPE=ALL_TIGERIQ_CHATS_AND_OWNER_FACING_PROMPTS | PREFIX=/GOAL LÀM — NO YAPPING.
 - Mọi yêu cầu Prompt, giao việc, qua Work hoặc câu lệnh sao chép tương đương, kể cả chat mới và chat đang mở khi nạp nguồn: chỉ xuất đúng 01 khung mã native `text` có nút Copy, đúng 01 dòng vật lý bắt đầu `/GOAL LÀM — NO YAPPING.`; không WritingBlock, không tiêu đề, lời dẫn/kết, danh sách, nhiều khung hoặc ngắt dòng. Viết cô đọng, không lặp quy tắc đã có trong nguồn; giữ mục tiêu, giới hạn quyền và nghiệm thu cần thiết. Khung do TigerIQ sở hữu phải cao một hàng, cuộn ngang, không wrap; native phải nghiệm thu từng phiên, không tuyên bố cưỡng chế mọi chat.
 - Đây là quy định ưu tiên mới nhất, thay thế tiền tố và mọi mẫu Prompt cũ; không thay đổi gói thực thi nội bộ. Dùng cổng `validateOwnerPromptCopy`/`publishOwnerPromptCopy` tại điểm xuất do TigerIQ kiểm soát; sai thì chặn và sửa trước khi gửi. Không dùng GitHub Actions.

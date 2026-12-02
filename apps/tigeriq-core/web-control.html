@@ -194,7 +194,7 @@ function renderOwnerApprovalCards(d){
     copy.onclick=async()=>{
       try{
         if(!navigator.clipboard?.writeText)throw Error('NO_CLIPBOARD');
-        await navigator.clipboard.writeText('LÀM — NO YAPPING. '+a.approvalText);
+        await navigator.clipboard.writeText(('/GOAL LÀM — NO YAPPING. '+a.approvalText).replace(/[\r\n\t\u0085\u2028\u2029]+/gu,' ').replace(/```/g,'').trim());
         note.textContent='ĐÃ SAO CHÉP. CHƯA PHÊ DUYỆT — CẦN XÁC NHẬN QUA KÊNH HỢP LỆ.';
       }catch{note.textContent='KHÔNG SAO CHÉP ĐƯỢC. MỞ HỒ SƠ ĐỂ XÁC NHẬN.';}
     };
