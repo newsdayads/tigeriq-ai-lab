@@ -843,23 +843,54 @@ describe('Owner project updater — exact CI and reversible guard sync',()=>{
       return JSON.parse(r.stdout.trim().split(/\r?\n/).filter(Boolean).at(-1));
     }finally{rmSync(dir,{recursive:true,force:true});}
   }
-  const ciNames=['CI','WO-014 Queue Hygiene'];
-  const runs=()=>ciNames.map((name,i)=>({name,id:i+1,head_sha:sha,event:'push',head_branch:'main',status:'completed',conclusion:'success'}));
-  async function check(r){
-    return execute(extract('function Gates-Pass(','function Resolve-GateSha(')+
-      "\nfunction Invoke-GithubApiJson {param([string]$uri); return ('"+esc(JSON.stringify({workflow_runs:r}))+"'|ConvertFrom-Json)}\n"+
-      "$v=Gates-Pass '"+sha+"' -ExactMain\n$v|ConvertTo-Json -Compress\n");
+  // Actions were retired. Exercise the actual local exact-main gate using a
+  // disposable Git repository and real npm.cmd scripts, never the live updater.
+  async function checkLocalGate({mismatch=false,failAt=''}={}){
+    const root=mkdtempSync(join(tmpdir(),'tigeriq-local-gate-'));
+    try{
+      const repo=join(root,'source'),temp=join(root,'worktrees');
+      const trace=join(root,'trace.txt'),diag=join(root,'diagnostic.txt');
+      mkdirSync(repo);mkdirSync(temp);
+      git(repo,'init');git(repo,'config','user.name','PC01 Isolated Test');
+      git(repo,'config','user.email','pc01-test@tigeriq.local');
+      writeFileSync(join(repo,'package.json'),JSON.stringify({
+        private:true,scripts:{typecheck:'node gate-check.cjs typecheck',build:'node gate-check.cjs build'}
+      }));
+      writeFileSync(join(repo,'gate-check.cjs'),
+        "const fs=require('node:fs');const step=process.argv[2];fs.appendFileSync(process.env.TIGERIQ_GATE_TEST_TRACE,step+'\\n');if(process.env.TIGERIQ_GATE_TEST_FAIL===step)process.exit(1);");
+      git(repo,'add','package.json','gate-check.cjs');git(repo,'commit','-m','isolated gate fixture');
+      const target=git(repo,'rev-parse','HEAD');
+      if(mismatch)git(repo,'commit','--allow-empty','-m','advance exact main');
+      const main=git(repo,'rev-parse','HEAD');
+      git(repo,'update-ref','refs/remotes/origin/main',main);
+      const original=extract('function Gates-Pass(','function Resolve-GateSha(');
+      const diagnosticPath='D:\\TigerIQ\\State\\last-gate-error.txt';
+      expect(original).toContain(diagnosticPath);
+      const isolated=original.replaceAll(diagnosticPath,esc(diag));
+      const result=await execute(isolated+
+        "\n$runtimeRepo='"+esc(repo)+"'\n$env:TEMP='"+esc(temp)+"'\n"+
+        "$env:TIGERIQ_GATE_TEST_TRACE='"+esc(trace)+"'\n"+
+        "$env:TIGERIQ_GATE_TEST_FAIL='"+esc(failAt)+"'\n"+
+        "$v=Gates-Pass '"+target+"' -ExactMain\n$v|ConvertTo-Json -Compress\n");
+      const readOptional=p=>{try{return readFileSync(p,'utf8').trim()}catch(e){if(e.code==='ENOENT')return '';throw e}};
+      expect(git(repo,'rev-parse','HEAD')).toBe(main);
+      expect(git(repo,'status','--porcelain')).toBe('');
+      expect(git(repo,'worktree','list','--porcelain').match(/^worktree /gm)).toHaveLength(1);
+      return {result,trace:readOptional(trace),diagnostic:readOptional(diag),target};
+    }finally{rmSync(root,{recursive:true,force:true});}
   }
-  it.skipIf(!pwshPresent)('accepts both required runtime main-push runs on the exact candidate without a hosting dependency',async()=>{
-    expect(await check(runs())).toBe(true);
-    expect(await check(runs().slice(0,1))).toBe(false);
+  const windowsLocalGate=!pwshPresent||process.platform!=='win32';
+  it.skipIf(windowsLocalGate)('accepts exact main only after actual local typecheck and build, without Actions',async()=>{
+    const r=await checkLocalGate();
+    expect(r).toMatchObject({result:true,trace:'typecheck\nbuild',diagnostic:''});
   },30000);
-  it.skipIf(!pwshPresent)('rejects stale success when a newer run fails/pends, PR-only evidence, and another revision',async()=>{
-    expect(await check([...runs(),{...runs()[0],id:100,status:'in_progress',conclusion:null}])).toBe(false);
-    expect(await check([...runs(),{...runs()[0],id:100,conclusion:'failure'}])).toBe(false);
-    expect(await check(runs().map(r=>({...r,event:'pull_request'})))).toBe(false);
-    expect(await check(runs().map(r=>({...r,head_sha:previous})))).toBe(false);
-  },30000);
+  it.skipIf(windowsLocalGate)('rejects a non-main SHA without running scripts, and fails closed on either local check',async()=>{
+    expect(await checkLocalGate({mismatch:true})).toMatchObject({result:false,trace:'',diagnostic:''});
+    const a=await checkLocalGate({failAt:'typecheck'});
+    expect(a).toMatchObject({result:false,trace:'typecheck',diagnostic:'TYPECHECK_FAIL:'+a.target});
+    const b=await checkLocalGate({failAt:'build'});
+    expect(b).toMatchObject({result:false,trace:'typecheck\nbuild',diagnostic:'BUILD_FAIL:'+b.target});
+  },60000);
   async function syncCase({invalid=false}={}){
     const dir=mkdtempSync(join(tmpdir(),'tigeriq-owner-guard-sync-'));
     try{
