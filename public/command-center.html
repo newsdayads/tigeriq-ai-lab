@@ -2197,7 +2197,7 @@ document.querySelectorAll('.filter').forEach(button=>button.addEventListener('cl
 $('drawerClose').addEventListener('click',closeDrawer);
 $('drawerCloseBottom').addEventListener('click',closeDrawer);
 function buildVyHandoffPrompt(row){
-  return 'LÀM — NO YAPPING. Trao đổi công việc #'+row.number+' — '+displayTitle(row.title)+'. Đọc trạng thái mới nhất trên GitHub, tóm tắt ngắn và hỗ trợ tôi xử lý vấn đề này.';
+  return ('/GOAL LÀM — NO YAPPING. Trao đổi công việc #'+row.number+' — '+displayTitle(row.title)+'. Đọc trạng thái mới nhất trên GitHub, tóm tắt ngắn và hỗ trợ tôi xử lý vấn đề này.').replace(/[\r\n\t\u0085\u2028\u2029]+/gu,' ').replace(/```/g,'').trim();
 }
 function openChatGptHandoff(url,prompt){
   if(navigator.clipboard?.writeText)navigator.clipboard.writeText(prompt).catch(()=>{});
