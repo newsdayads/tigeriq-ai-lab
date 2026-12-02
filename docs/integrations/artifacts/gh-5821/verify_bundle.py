@@ -174,9 +174,17 @@ def verify(path, require_ffprobe=False):
     for n,digest in hashes.items():
         if hashlib.sha256(data[n]).hexdigest()!=digest: raise Reject(f"SHA-256 mismatch: {n}")
     for n in {"architecture.svg",*SCENES}:
-        if re.search(rb"(?is)<\?xml-stylesheet\b|<!DOCTYPE\b|<!ENTITY\b", data[n]):
+        # Inspect and parse the same strict UTF-8 representation.
+        try: svg_text=data[n].decode("utf-8-sig")
+        except UnicodeDecodeError as e: raise Reject(f"SVG is not UTF-8: {n}") from e
+        if "\\x00" in svg_text:
+            raise Reject(f"SVG contains NUL: {n}")
+        declaration_encoding = re.match(r"""\A<\?xml\s+[^?]*?\bencoding\s*=\s*(['"])([^'"]+)\1""", svg_text, re.I)
+        if declaration_encoding and declaration_encoding.group(2).lower() != "utf-8":
+            raise Reject(f"SVG encoding declaration must be UTF-8: {n}")
+        if re.search(r"(?is)<\?xml-stylesheet\b|<!DOCTYPE\b|<!ENTITY\b", svg_text):
             raise Reject(f"SVG DTD/entity/stylesheet processing instruction forbidden: {n}")
-        try: root=ET.fromstring(data[n])
+        try: root=ET.fromstring(svg_text)
         except ET.ParseError as e: raise Reject(f"invalid SVG XML {n}: {e}")
         expected=("1600","900") if n=="architecture.svg" else ("960","540")
         if root.tag != "{http://www.w3.org/2000/svg}svg" or (root.attrib.get("width"),root.attrib.get("height"))!=expected: raise Reject(f"invalid SVG namespace/root/dimensions: {n}")
@@ -196,7 +204,7 @@ def verify(path, require_ffprobe=False):
             if tag_name == "style" and el.text:
                 errors=css_reference_errors(el.text)
                 if errors: raise Reject(f"unsafe SVG CSS style block: {n}: {errors}")
-        if re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)|fonts\.googleapis\.com|fonts\.gstatic\.com",data[n].decode("utf-8","replace")): raise Reject(f"remote SVG style/font: {n}")
+        if re.search(r"(?i)@import\s|url\(\s*['\"]?(?:[a-z][a-z0-9+.-]*:|//)|fonts\.googleapis\.com|fonts\.gstatic\.com",svg_text): raise Reject(f"remote SVG style/font: {n}")
     try: html=data["pilot-video.html"].decode("utf-8")
     except UnicodeDecodeError as e: raise Reject(f"HTML is not UTF-8: {e}") from e
     audit=HTMLAudit(); audit.feed(html); audit.close()
@@ -257,6 +265,37 @@ def self_test():
                 for n,v in items.items(): out.writestr(n,v)
                 if extra: extra(out)
             return path
+        # Archive-level SVG encoding regressions; refresh SHA256SUMS to reach parser.
+        svg_sample='<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><text>é</text></svg>'
+        svg_utf8=svg_sample.encode("utf-8")
+        svg_good={
+            "svg_utf8":svg_utf8,
+            "svg_utf8_bom":b"\\xef\\xbb\\xbf"+svg_utf8,
+            "svg_utf8_decl":b'<?xml version="1.0" encoding="UTF-8"?>'+svg_utf8,
+            "svg_utf8_bom_decl":b'\\xef\\xbb\\xbf<?xml version="1.0" encoding="utf-8"?>'+svg_utf8,
+        }
+        for name,body in svg_good.items():
+            path=mutated(name,change=lambda x,body=body:x.update({"scene-02.svg":body}),refresh=True)
+            with patch("shutil.which", return_value=None):
+                assert verify(path)["result"]=="PASS", name
+        svg_bad=[
+            ("svg_utf16",svg_sample.encode("utf-16"),"SVG is not UTF-8"),
+            ("svg_utf16le",svg_sample.encode("utf-16le"),"SVG contains NUL"),
+            ("svg_utf32",svg_sample.encode("utf-32"),"SVG is not UTF-8"),
+            ("svg_invalid_utf8",svg_utf8.replace("é".encode("utf-8"),b"\\xff"),"SVG is not UTF-8"),
+            ("svg_embedded_nul",svg_utf8.replace(b"<text>",b"<text>\\x00"),"SVG contains NUL"),
+            ("svg_decl_latin1",b'<?xml version="1.0" encoding="ISO-8859-1"?>'+svg_utf8,"SVG encoding declaration must be UTF-8"),
+            ("svg_decl_ascii",b'<?xml version="1.0" encoding="US-ASCII"?>'+svg_utf8,"SVG encoding declaration must be UTF-8"),
+            ("svg_decl_utf16",b'<?xml version="1.0" encoding="UTF-16"?>'+svg_utf8,"SVG encoding declaration must be UTF-8"),
+            ("svg_malformed_xml",svg_utf8.replace(b"</text>",b"</wrong>"),"invalid SVG XML"),
+        ]
+        for name,body,needle in svg_bad:
+            path=mutated(name,change=lambda x,body=body:x.update({"scene-02.svg":body}),refresh=True)
+            try: verify(path)
+            except Reject as e:
+                if needle not in str(e): raise AssertionError(f"{name}: wrong rejection: {e}")
+            else: raise AssertionError(f"{name}: invalid SVG unexpectedly accepted")
+
         def patch_central(path, member, field_offset, fmt, value):
             raw=bytearray(open(path,"rb").read()); pos=0; found=False
             while True:
