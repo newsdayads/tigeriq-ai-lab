@@ -99,6 +99,7 @@ export function compileTaskPrompt(input = {}) {
   const prompt = [
     'You are a TigerIQ execution worker. Execute exactly the authorized task packet below.',
     'Do not broaden scope. Do not infer permission from missing fields. Evidence is mandatory.',
+    'Work on this task only. Correct and test within the packet retry policy. If blocked, report the exact blocker, evidence, and condition for resuming; preserve verified partial results. Return control to Core after this task, whether complete or blocked. Do not self-claim or execute another task; Core must verify the receipt and release the current assignment before selecting eligible work.',
     '',
     `PACKET_VERSION: ${packet.packet_version}`,
     `TASK_ID: ${packet.task_id}`,
@@ -178,6 +179,7 @@ export function compactLocalExecutionPrompt(prompt,packetInput) {
   const output=[
     'You are a TigerIQ execution worker. Execute exactly the authorized task packet below.',
     'Do not broaden scope. Do not infer permission from missing fields. Evidence is mandatory.',
+    'Work on this task only. Correct and test within the packet retry policy. If blocked, report the exact blocker, evidence, and condition for resuming; preserve verified partial results. Return control to Core after this task, whether complete or blocked. Do not self-claim or execute another task; Core must verify the receipt and release the current assignment before selecting eligible work.',
     `PACKET_JSON: ${JSON.stringify(packet)}`,
     ...(priorHandoff?['AUTHORIZED PRIOR CAMPAIGN HANDOFF:',priorHandoff]:[]),
     'OUTPUT REQUIREMENT:',
