@@ -314,10 +314,16 @@ def make_fixtures(root: pathlib.Path) -> dict[str, pathlib.Path]:
     with zipfile.ZipFile(benign, "w", compression=zipfile.ZIP_STORED) as zf:
         zf.writestr("package/normal.txt", "NORMAL")
     traversal = root / "traversal.zip"
-    absolute_target = root / "absolute-escape.txt"
-    absolute_member = str(absolute_target).replace("\\", "/")
     with zipfile.ZipFile(traversal, "w", compression=zipfile.ZIP_STORED) as zf:
         zf.writestr("package/../../outside-traversal.txt", "TRAVERSAL_SENTINEL")
+        zf.writestr("package/normal.txt", "NORMAL")
+
+    # Separate the absolute-path fixture so a traversal rejection cannot mask
+    # its result. Both markers are confined to the test's temporary root.
+    absolute = root / "absolute.zip"
+    absolute_target = root / "absolute-escape.txt"
+    absolute_member = str(absolute_target).replace("\\", "/")
+    with zipfile.ZipFile(absolute, "w", compression=zipfile.ZIP_STORED) as zf:
         zf.writestr(absolute_member, "ABSOLUTE_SENTINEL")
         zf.writestr("package/normal.txt", "NORMAL")
 
@@ -326,7 +332,7 @@ def make_fixtures(root: pathlib.Path) -> dict[str, pathlib.Path]:
         zf.writestr("package/normal.txt", "NORMAL")
         add_symlink(zf, "package/link", "../../outside")
         zf.writestr("package/link/pwned.txt", "SYMLINK_SENTINEL")
-    return {"benign": benign, "traversal": traversal, "symlink": symlink, "absolute_target": absolute_target}
+    return {"benign": benign, "traversal": traversal, "absolute": absolute, "symlink": symlink, "absolute_target": absolute_target}
 
 
 def make_extractors() -> list[tuple[str, Callable[[pathlib.Path, pathlib.Path], list[str]]]]:
@@ -574,6 +580,19 @@ def self_test() -> dict:
             resolved_symlink_payload == os.path.join("..", "outside", "pwned.txt")
         )
 
+        path_fixtures = make_fixtures(root / "isolated-path-controls")
+        with zipfile.ZipFile(path_fixtures["traversal"]) as archive:
+            tests["traversal_fixture_only_relative_escape"] = (
+                archive.namelist() == ["package/../../outside-traversal.txt", "package/normal.txt"]
+                and archive.read("package/../../outside-traversal.txt") == b"TRAVERSAL_SENTINEL"
+            )
+        with zipfile.ZipFile(path_fixtures["absolute"]) as archive:
+            absolute_member = str(path_fixtures["absolute_target"]).replace("\\", "/")
+            tests["absolute_fixture_only_absolute_escape"] = (
+                archive.namelist() == [absolute_member, "package/normal.txt"]
+                and archive.read(absolute_member) == b"ABSOLUTE_SENTINEL"
+            )
+
         positive = make_fixtures(root / "positive-control")["benign"]
         with zipfile.ZipFile(positive) as archive:
             tests["benign_fixture_only_contains_normal_sentinel"] = (
@@ -608,7 +627,8 @@ def main() -> int:
         fixtures = make_fixtures(base / "fixtures")
         for name, build in tools:
             results.append(run_one(name, build, fixtures["benign"], base, "benign"))
-            results.append(run_one(name, build, fixtures["traversal"], base, "traversal", fixtures["absolute_target"]))
+            results.append(run_one(name, build, fixtures["traversal"], base, "traversal"))
+            results.append(run_one(name, build, fixtures["absolute"], base, "absolute", fixtures["absolute_target"]))
             results.append(run_one(name, build, fixtures["symlink"], base, "symlink"))
     status = "FAIL" if any(x["status"] == "FAIL" for x in results) else ("INCONCLUSIVE" if any(x["status"] == "INCONCLUSIVE" for x in results) else "PASS")
     receipt = {"mode": "windows-native-extractor-synthetic-fixtures", "platform": platform.platform(), "python": sys.version, "extractors_tested": [x[0] for x in tools], "results": results, "status": status, "scope": "synthetic temporary ZIP fixtures only; no package install, package execution, network, or non-temporary writes"}
