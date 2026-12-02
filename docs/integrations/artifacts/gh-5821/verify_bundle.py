@@ -177,6 +177,8 @@ def verify(path, require_ffprobe=False):
         # Inspect and parse the same strict UTF-8 representation.
         try: svg_text=data[n].decode("utf-8-sig")
         except UnicodeDecodeError as e: raise Reject(f"SVG is not UTF-8: {n}") from e
+        if svg_text.startswith("\ufeff"):
+            raise Reject(f"SVG contains repeated UTF-8 BOM: {n}")
         if "\x00" in svg_text:
             raise Reject(f"SVG contains NUL: {n}")
         declaration_encoding = re.match(r"""\A<\?xml\s+[^?]*?\bencoding\s*=\s*(['"])([^'"]+)\1""", svg_text, re.I)
@@ -284,6 +286,10 @@ def self_test():
                 raise AssertionError(f"{name}: expected PASS, got {outcome!r}")
             results[name]="ACCEPTED_AS_EXPECTED"
         svg_bad=[
+            ("svg_double_bom",b"\xef\xbb\xbf\xef\xbb\xbf"+svg_utf8,"SVG contains repeated UTF-8 BOM"),
+            ("svg_double_bom_utf8_decl",b"\xef\xbb\xbf\xef\xbb\xbf<?xml version=\"1.0\" encoding=\"UTF-8\"?>"+svg_utf8,"SVG contains repeated UTF-8 BOM"),
+            ("svg_double_bom_latin1_decl",b"\xef\xbb\xbf\xef\xbb\xbf<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>"+svg_utf8,"SVG contains repeated UTF-8 BOM"),
+            ("svg_triple_bom",b"\xef\xbb\xbf\xef\xbb\xbf\xef\xbb\xbf"+svg_utf8,"SVG contains repeated UTF-8 BOM"),
             ("svg_utf16",svg_sample.encode("utf-16"),"SVG is not UTF-8"),
             ("svg_utf16le",svg_sample.encode("utf-16le"),"SVG contains NUL"),
             ("svg_utf32",svg_sample.encode("utf-32"),"SVG is not UTF-8"),
