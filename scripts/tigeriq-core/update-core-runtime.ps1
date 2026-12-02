@@ -71,7 +71,29 @@ $appChromeInstallPollIntervalSec=120
 $appChromeResumePollIntervalSec=900
 $lastAppChromeInstallPoll=[DateTime]::MinValue
 $lastAppChromeResumePoll=[DateTime]::MinValue
-function Save-State([hashtable]$d){$d.updatedAt=(Get-Date).ToUniversalTime().ToString('o');$tmp="$state.tmp";[IO.File]::WriteAllText($tmp,($d|ConvertTo-Json -Depth 10),(New-Object Text.UTF8Encoding($false)));Move-Item -Force $tmp $state}
+function Save-State([hashtable]$d){
+  # Historical diagnostic only: never changes approval or the protected attempt journal.
+  if($d.result -eq 'WAIT_RELEASE_APPROVAL' -and $d.releaseGateReason -eq 'OWNER_PROJECT_INFLIGHT_ATTEMPT'){
+    try{
+      $prior=Get-Content -Raw -LiteralPath $state -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
+      $allowed=@('ROLLBACK_UNVERIFIED','RUNTIME_ROLLBACK_RESET_FAILED','RUNTIME_ROLLBACK_HEAD_MISMATCH','RUNTIME_ROLLBACK_MCP_SYNC_FAILED','RUNTIME_ROLLBACK_CORE_HEALTH_FAILED','RUNTIME_ROLLBACK_WEB_TASK_MISSING','RUNTIME_ROLLBACK_WEB_HEALTH_FAILED','RUNTIME_ROLLBACK_CODING_TASK_MISSING','RUNTIME_ROLLBACK_CODING_HEALTH_FAILED','RUNTIME_ROLLBACK_OPENCLAW_TASK_MISSING','RUNTIME_ROLLBACK_OPENCLAW_HEALTH_FAILED','RUNTIME_ROLLBACK_MCP_RECONCILE_FAILED')
+      $code=''
+      if($prior.PSObject.Properties['result'] -and $prior.result -eq 'RECOVERY_REQUIRED' -and $prior.PSObject.Properties['error']){
+        $prefix='RECOVERY_REQUIRED:ROLLBACK_UNVERIFIED:'
+        $errorText=[string]$prior.error
+        if($errorText.StartsWith($prefix)){
+          $suffix=$errorText.Substring($prefix.Length)
+          $code=if($allowed -ccontains $suffix){$suffix}else{'ROLLBACK_UNVERIFIED'}
+        }
+      }elseif($prior.PSObject.Properties['releaseRecoveryDiagnostic']){
+        $saved=[string]$prior.releaseRecoveryDiagnostic
+        if($allowed -ccontains $saved){$code=$saved}
+      }
+      if($code){$d.releaseRecoveryDiagnostic=$code}
+    }catch{}
+  }
+  $d.updatedAt=(Get-Date).ToUniversalTime().ToString('o');$tmp="$state.tmp";[IO.File]::WriteAllText($tmp,($d|ConvertTo-Json -Depth 10),(New-Object Text.UTF8Encoding($false)));Move-Item -Force $tmp $state
+}
 function Head([string]$repoPath,[string]$ref){(& git -C $repoPath rev-parse $ref 2>$null|Out-String).Trim()}
 function Save-RuntimeSourceState([string]$currentSha,[string]$previousSha,[string]$gateSha){
   $d=[ordered]@{schema='TIGERIQ_RUNTIME_SOURCE_V1';sourcePath=$runtimeRepo;currentSha=$currentSha;previousSha=$previousSha;gateSha=$gateSha;updatedAt=(Get-Date).ToUniversalTime().ToString('o')}
