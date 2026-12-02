@@ -6,7 +6,7 @@ $defs=@($ast.FindAll({param($n) $n -is [System.Management.Automation.Language.Fu
 if($defs.Count -ne 1){throw 'SAVE_STATE_FUNCTION_MISSING_OR_DUPLICATE'}
 . ([scriptblock]::Create($defs[0].Extent.Text))
 $ErrorActionPreference='Stop';Set-StrictMode -Version Latest
-$root=Join-Path [System.IO.Path]::GetTempPath() ('nv02-release-diagnostic-test-'+[guid]::NewGuid().ToString('N'));New-Item -ItemType Directory -Path $root|Out-Null
+$root=Join-Path ([System.IO.Path]::GetTempPath()) ('nv02-release-diagnostic-test-'+[guid]::NewGuid().ToString('N'));New-Item -ItemType Directory -Path $root|Out-Null
 $state=Join-Path $root 'state.json'
 function Assert-Case($name,$expected){$v=Get-Content -Raw $state|ConvertFrom-Json;$actual=if($v.PSObject.Properties['releaseRecoveryDiagnostic']){[string]$v.releaseRecoveryDiagnostic}else{''};if($actual -cne $expected){Write-Output "FAIL $name";$script:fail++}else{Write-Output "PASS $name"}}
 function Wait-State {Save-State @{result='WAIT_RELEASE_APPROVAL';releaseGateReason='OWNER_PROJECT_INFLIGHT_ATTEMPT';candidateSha='candidate'}}
