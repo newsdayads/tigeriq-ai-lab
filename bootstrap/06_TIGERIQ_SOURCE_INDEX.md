@@ -131,7 +131,7 @@ Tối thiểu trên mỗi nền tảng/tài khoản có thể kiểm tra:
 1. Loader đọc được và nhận đúng repository/branch.
 2. `vy` → đúng danh tính/cách xưng hô.
 3. `bc` → dashboard 6 phần, trạng thái lấy từ dynamic source.
-4. `đưa prompt làm việc` → đúng một khối Copy bắt đầu `LÀM — NO YAPPING.`.
+4. `đưa prompt làm việc` → đúng một khối Copy bắt đầu `/GOAL LÀM — NO YAPPING.`.
 5. Command đã đăng ký resolve đúng registry.
 6. Command không đăng ký/disabled fail closed.
 7. Câu hỏi trạng thái trả đúng `CURRENT_STATE.md` hiện hành.
