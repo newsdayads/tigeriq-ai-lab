@@ -558,6 +558,22 @@ def self_test() -> dict:
              patch(__name__ + ".subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")):
             receipt = run_one("mock", lambda a, d: ["mock"], root / "unused.zip", root, "clean")
             tests["clean_exit_with_verified_sentinel_pass"] = receipt["status"] == "PASS" and not receipt["stderr_present"]
+        # Assert the symlink fixture actually resolves outside the extraction root.
+        # ZIP symlink targets are relative to the link's containing directory.
+        symlink_fixture = make_fixtures(root / "fixture-path-controls")["symlink"]
+        with zipfile.ZipFile(symlink_fixture) as archive:
+            link_target = archive.read("package/link").decode("utf-8")
+        resolved_link_target = os.path.normpath(os.path.join("package", link_target))
+        resolved_symlink_payload = os.path.normpath(
+            os.path.join("package", link_target, "pwned.txt")
+        )
+        tests["symlink_fixture_target_escapes_extraction_root"] = (
+            resolved_link_target.startswith(".." + os.sep)
+        )
+        tests["symlink_fixture_payload_matches_outside_sentinel"] = (
+            resolved_symlink_payload == os.path.join("..", "outside", "pwned.txt")
+        )
+
         positive = make_fixtures(root / "positive-control")["benign"]
         with zipfile.ZipFile(positive) as archive:
             tests["benign_fixture_only_contains_normal_sentinel"] = (
