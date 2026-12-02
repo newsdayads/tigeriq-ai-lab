@@ -1,6 +1,6 @@
-// OWNER PROMPT COPY V1 — fail-closed output contract for TigerIQ-owned renderers.
+// OWNER PROMPT COPY V2 — fail-closed output contract for TigerIQ-owned renderers.
 // GitHub files and this helper cannot control native ChatGPT/Gemini UI or existing chats.
-export const OWNER_PROMPT_PREFIX = 'LÀM — NO YAPPING.';
+export const OWNER_PROMPT_PREFIX = '/GOAL LÀM — NO YAPPING.';
 export const OWNER_PROMPT_OPEN_FENCE = '```text';
 export const OWNER_PROMPT_CLOSE_FENCE = '```';
 
@@ -16,7 +16,7 @@ export function validateOwnerPromptCopy(output) {
   if (prompt.startsWith(OWNER_PROMPT_PREFIX) && !prompt.slice(OWNER_PROMPT_PREFIX.length).trim())
     errors.push('PROMPT_CONTENT_REQUIRED');
   if (prompt.includes(OWNER_PROMPT_CLOSE_FENCE)) errors.push('NESTED_FENCE_FORBIDDEN');
-  if (prompt.includes('\r') || prompt.includes('\t')) errors.push('ONE_PHYSICAL_PROMPT_LINE_REQUIRED');
+  if (/[\r\t\u0085\u2028\u2029]/u.test(prompt)) errors.push('ONE_PHYSICAL_PROMPT_LINE_REQUIRED');
   return { ok: errors.length === 0, errors };
 }
 

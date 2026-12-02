@@ -4,7 +4,7 @@ import { OWNER_PROMPT_PREFIX, validateOwnerPromptCopy, publishOwnerPromptCopy } 
 const oneLine = '```text\n' + OWNER_PROMPT_PREFIX +
   ' Rà soát TigerIQ từ GitHub main; báo kết quả và bằng chứng, không sửa Production.\n```';
 
-describe('Owner one-line Copy prompt contract V1', () => {
+describe('Owner one-line Copy prompt contract V2', () => {
   it('accepts exactly one native text Copy block containing one physical line', () => {
     expect(validateOwnerPromptCopy(oneLine)).toEqual({ ok: true, errors: [] });
   });
@@ -14,6 +14,8 @@ describe('Owner one-line Copy prompt contract V1', () => {
     }
   });
   it('rejects missing or wrong mandatory opening and empty payload', () => {
+    expect(OWNER_PROMPT_PREFIX).toBe('/GOAL LÀM — NO YAPPING.');
+    expect(validateOwnerPromptCopy(oneLine.replace('/GOAL ', '')).ok).toBe(false);
     expect(validateOwnerPromptCopy(oneLine.replace(OWNER_PROMPT_PREFIX, 'HÃY LÀM.')).errors).toContain('EXACT_OWNER_PREFIX_REQUIRED');
     expect(validateOwnerPromptCopy('```text\n' + OWNER_PROMPT_PREFIX + '\n```').errors).toContain('PROMPT_CONTENT_REQUIRED');
   });
@@ -23,6 +25,7 @@ describe('Owner one-line Copy prompt contract V1', () => {
       oneLine + '\n' + oneLine,
       oneLine.replace('Rà soát', 'Rà\tsoát'),
       oneLine.replace('Rà soát', 'Rà\rsoát'),
+      oneLine.replace('Rà soát', 'Rà\u2028soát'),
     ]) {
       expect(validateOwnerPromptCopy(output).ok).toBe(false);
     }

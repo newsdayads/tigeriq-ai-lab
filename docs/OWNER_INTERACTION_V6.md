@@ -1,4 +1,10 @@
 # TIGERIQ — OWNER INTERACTION V6 (MÀU, ICON, BUTTON, TIẾN ĐỘ)
+
+## OWNER 02/12/2026 — KHÓA PROMPT COPY P0
+OWNER_DIRECT=true | SCOPE=ALL_TIGERIQ_CHATS_AND_OWNER_FACING_PROMPTS | PREFIX=/GOAL LÀM — NO YAPPING.
+- Mọi yêu cầu Prompt, giao việc, qua Work hoặc câu lệnh sao chép tương đương, kể cả chat mới và chat đang mở khi nạp nguồn: chỉ xuất đúng 01 khung mã native `text` có nút Copy, đúng 01 dòng vật lý bắt đầu `/GOAL LÀM — NO YAPPING.`; không WritingBlock, không tiêu đề, lời dẫn/kết, danh sách, nhiều khung hoặc ngắt dòng. Viết cô đọng, không lặp quy tắc đã có trong nguồn; giữ mục tiêu, giới hạn quyền và nghiệm thu cần thiết. Khung do TigerIQ sở hữu phải cao một hàng, cuộn ngang, không wrap; native phải nghiệm thu từng phiên, không tuyên bố cưỡng chế mọi chat.
+- Đây là quy định ưu tiên mới nhất, thay thế tiền tố và mọi mẫu Prompt cũ; không thay đổi gói thực thi nội bộ. Dùng cổng `validateOwnerPromptCopy`/`publishOwnerPromptCopy` tại điểm xuất do TigerIQ kiểm soát; sai thì chặn và sửa trước khi gửi. Không dùng GitHub Actions.
+
 OWNER_DIRECT=2026-10-14 | P0 | STATUS=SOURCE_IMPLEMENTATION_PENDING_LIVE_ACCEPTANCE
 CANONICAL_INTERACTION_POLICY=Issue #504
 BCCT_LAYOUT_LOCK=docs/OWNER_BCCT_FINAL_V5.md (giữ nguyên)
