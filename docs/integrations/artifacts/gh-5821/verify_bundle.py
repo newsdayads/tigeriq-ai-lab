@@ -266,6 +266,8 @@ def self_test():
                 if extra: extra(out)
             return path
         # Archive-level SVG encoding regressions; refresh SHA256SUMS to reach parser.
+        # Keep these cases in the same machine-readable ledger as legacy fixtures.
+        results={}
         svg_sample='<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540"><text>é</text></svg>'
         svg_utf8=svg_sample.encode("utf-8")
         svg_good={
@@ -277,7 +279,10 @@ def self_test():
         for name,body in svg_good.items():
             path=mutated(name,change=lambda x,body=body:x.update({"scene-02.svg":body}),refresh=True)
             with patch("shutil.which", return_value=None):
-                assert verify(path)["result"]=="PASS", name
+                outcome=verify(path)
+            if outcome.get("result")!="PASS":
+                raise AssertionError(f"{name}: expected PASS, got {outcome!r}")
+            results[name]="ACCEPTED_AS_EXPECTED"
         svg_bad=[
             ("svg_utf16",svg_sample.encode("utf-16"),"SVG is not UTF-8"),
             ("svg_utf16le",svg_sample.encode("utf-16le"),"SVG contains NUL"),
@@ -295,6 +300,7 @@ def self_test():
             except Reject as e:
                 if needle not in str(e): raise AssertionError(f"{name}: wrong rejection: {e}")
             else: raise AssertionError(f"{name}: invalid SVG unexpectedly accepted")
+            results[name]="REJECTED_AS_EXPECTED"
 
         def patch_central(path, member, field_offset, fmt, value):
             raw=bytearray(open(path,"rb").read()); pos=0; found=False
@@ -358,7 +364,6 @@ def self_test():
             ("encrypted_member",encrypted,"cannot read ZIP member"),
             ("bad_crc",crc,"cannot read ZIP member")
         ]
-        results={}
         for name,path,needle in cases:
             try: verify(path)
             except Reject as e:
