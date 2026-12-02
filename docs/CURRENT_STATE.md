@@ -3,6 +3,7 @@
 - PR #5921 merged to `main` (`ac15264e88a97b5363b80044ef0b4ff9e0294636`).
 - PC01 Core release attempt `OWNER-PROJECT-ac15264e88a97b5363b80044ef0b4ff9e0294636` recovered cleanly to `ROLLED_BACK` (`CoreSource HEAD` = `d883728a01f835a5191d07b9a0599af39b006ffe`).
 - Advancing `main` head for clean `OWNER_PROJECT_AUTONOMY_V2` PC01 release and live agent canary verification.
+- **Active P1 Work Order #5821 remains OPEN / NOT DONE:** static Offline Viewer pilot is merged, but HyperFrames runtime remains `DEFAULT_DENY` and `TIGERIQ_EXECUTABLE=false`. NV03 merged R05 evidence-only PRs #5923–#5926; latest exact R05 report blob is `f0244218e0b83f614fec8ce2148eea7e94f26c76`. New evidence records the unresolved `adm-zip@0.6.1` advisory and unmerged upstream PR #588 defect; corroborates `ws@8.23.1` SRI while the HyperFrames lock remains `8.22.1`; and identifies Bun 1.4.4 Windows SHA-256 plus detached-manifest signer fingerprint. No dependency lock mutation, Bun execution/frozen dry-run, native Windows acceptance, or qualified LGPL legal approval is complete. Keep `R05=OPEN`, `DONE=false`.
 
 ------
 
