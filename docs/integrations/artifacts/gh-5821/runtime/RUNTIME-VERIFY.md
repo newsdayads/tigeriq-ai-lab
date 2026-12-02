@@ -68,3 +68,16 @@ The readiness panel and exported Markdown report were reconciled against Work Or
 This is a content-only readiness/report update. No JavaScript, CSS, navigation, scene controls or export mechanics were changed. Static source assertions are recorded; no new Chromium, native Windows, Bun or runtime acceptance is claimed.
 
 Current `index.html`: 25555 UTF-8 bytes; SHA-256 `dc548a6d08195839467ca42bb5979aebba129d54b0750bf126f1824b96c0f44f`.
+
+## Superseding exact-byte Windows acceptance — 2026-12-02 (PR #5914)
+
+The earlier browser/native-file limitations above are historical for prior snapshots. The current v1.1 HTML (25,555 bytes; SHA-256 `dc548a6d08195839467ca42bb5979aebba129d54b0750bf126f1824b96c0f44f`) was verified on authenticated PC01, Windows 10 build 19044, Chrome 159.0.8154.13 using CDP with Python websockets 15.0.1. Playwright was absent; no software was installed.
+
+- Exact-head manifest: 3/3 SHA-256 entries matched.
+- Native Windows `file://` navigation in an isolated headless Chrome profile: PASS. Explorer double-click was not tested.
+- Automated checks: 33/33 PASS (four views at both 1440×900 and 390×844, overflow checks, three scenes at both sizes, trusted Tab/Enter navigation, Markdown v1.1 download/content, readiness text, native open and initial view).
+- JavaScript errors: 0; page external requests: 0 with browser-context offline blocking. This does not establish OS-level outbound denial.
+- First driver run: 30/33; corrected Enter character event and readiness-text assertion without changing HTML. Final driver exit 0, no stderr or timeout.
+- PR #5914 merged at `01a4fdd5d4c638cd29279f0d804987eafe7cf5ff`; MAIN readback matched all four runtime files.
+
+Evidence: [exact-head test receipt](https://github.com/newsdayads/tigeriq-ai-lab/pull/5914#issuecomment-7330658863), [merge receipt](https://github.com/newsdayads/tigeriq-ai-lab/issues/5821#issuecomment-7330671653). Historical delivery ZIP replay remains NOT RUN; no matching ZIP was found in the scoped Library/Drive filename searches. Native hostile extraction, ACL, OS-level egress, Bun, dependency and license gates remain open. HyperFrames remains DEFAULT_DENY. No runtime release or Production activation.
