@@ -1201,8 +1201,8 @@ describe('GH-5853 read-only Authenticode signer inventory', () => {
     expect(spec.args).not.toContain('-ExecutionPolicy');
     expect(spec.args).not.toContain('RemoteSigned');
     expect(spec.args[2]).toBe('-Command');
-    expect(spec.args[3]).toContain('Cert:\\\\CurrentUser\\\\My');
-    expect(spec.args[3]).toContain('Cert:\\\\LocalMachine\\\\My');
+    expect(spec.args[3]).toContain('Cert:\\CurrentUser\\My');
+    expect(spec.args[3]).toContain('Cert:\\LocalMachine\\My');
     expect(spec.args[3]).toContain('2.5.29.37');
     expect(spec.args[3]).toContain('1.3.6.1.5.5.7.3.3');
     expect(spec.args[3]).toContain('X509EnhancedKeyUsageExtension');
