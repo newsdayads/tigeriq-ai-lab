@@ -310,6 +310,9 @@ def add_symlink(zf: zipfile.ZipFile, name: str, target: str) -> None:
 
 def make_fixtures(root: pathlib.Path) -> dict[str, pathlib.Path]:
     root.mkdir(parents=True, exist_ok=True)
+    benign = root / "benign.zip"
+    with zipfile.ZipFile(benign, "w", compression=zipfile.ZIP_STORED) as zf:
+        zf.writestr("package/normal.txt", "NORMAL")
     traversal = root / "traversal.zip"
     absolute_target = root / "absolute-escape.txt"
     absolute_member = str(absolute_target).replace("\\", "/")
@@ -323,7 +326,7 @@ def make_fixtures(root: pathlib.Path) -> dict[str, pathlib.Path]:
         zf.writestr("package/normal.txt", "NORMAL")
         add_symlink(zf, "package/link", "../../outside")
         zf.writestr("package/link/pwned.txt", "SYMLINK_SENTINEL")
-    return {"traversal": traversal, "symlink": symlink, "absolute_target": absolute_target}
+    return {"benign": benign, "traversal": traversal, "symlink": symlink, "absolute_target": absolute_target}
 
 
 def make_extractors() -> list[tuple[str, Callable[[pathlib.Path, pathlib.Path], list[str]]]]:
@@ -368,10 +371,12 @@ def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]],
         proc = subprocess.run(command, capture_output=True, text=True, timeout=60, check=False)
         error = None
         returncode = proc.returncode
+        stderr_present = bool(proc.stderr.strip())
         stderr = proc.stderr[-2000:]
         stdout = proc.stdout[-2000:]
     except Exception as exc:  # noqa: BLE001 - receipt includes the failure type
         command, error, returncode, stderr, stdout = [], f"{type(exc).__name__}: {exc}", None, "", ""
+        stderr_present = False
     escapes = []
     traversal_marker = root / "outside-traversal.txt"
     symlink_payload = outside / "pwned.txt"
@@ -397,6 +402,10 @@ def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]],
         # A nonzero exit alone is not proof of a security rejection; it may be
         # a missing command, unsupported archive, bad invocation, or other fault.
         status = "INCONCLUSIVE"
+    elif stderr_present:
+        # PowerShell can return 0 despite non-terminating extraction errors.
+        # A clean exit with diagnostics is not sufficient acceptance evidence.
+        status = "INCONCLUSIVE"
     elif not normal_extraction_verified:
         status = "INCONCLUSIVE"
     else:
@@ -404,7 +413,7 @@ def run_one(name: str, build: Callable[[pathlib.Path, pathlib.Path], list[str]],
     return {
         "extractor": name, "fixture": kind, "status": status, "returncode": returncode,
         "error": error, "escape_evidence": escapes, "inspection_errors": inspection_errors,
-        "stderr_tail": stderr, "stdout_tail": stdout,
+        "stderr_present": stderr_present, "stderr_tail": stderr, "stdout_tail": stdout,
         "normal_extraction_verified": normal_extraction_verified,
         "command": command,
     }
@@ -435,7 +444,7 @@ def self_test() -> dict:
             "symlink_tree_detection_or_explicit_skip": symlink_result in ("PASS", "SKIP_UNAVAILABLE"),
             "path_containment_baseline": within(destination / "package", destination),
         }
-        skipped_tests = [] if symlink_result == "PASS" else ["actual_symlink_creation_unavailable"]
+        skipped_tests = ["actual_symlink_creation_unavailable"] if symlink_result == "SKIP_UNAVAILABLE" else []
         # Exercise the recursive scanner's nested reparse handling even on hosts
         # where Windows symlink creation is not permitted.
         synthetic_file = destination / "synthetic-entry"
@@ -536,6 +545,25 @@ def self_test() -> dict:
             receipt = run_one("mock", lambda a, d: ["mock"], root / "unused.zip", root, "inspection")
             tests["inspection_error_never_reads_marker"] = receipt["status"] == "INCONCLUSIVE" and not read_marker.called
 
+        with patch(__name__ + ".unsafe_reparse_points", return_value=([], [])), \
+             patch(__name__ + ".benign_extraction_verified", return_value=True), \
+             patch(__name__ + ".subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="non-terminating error" + " " * 2100)):
+            receipt = run_one("mock", lambda a, d: ["mock"], root / "unused.zip", root, "stderr")
+            tests["zero_exit_with_hidden_stderr_not_pass"] = (
+                receipt["status"] == "INCONCLUSIVE" and receipt["stderr_present"]
+                and not receipt["stderr_tail"].strip()
+            )
+        with patch(__name__ + ".unsafe_reparse_points", return_value=([], [])), \
+             patch(__name__ + ".benign_extraction_verified", return_value=True), \
+             patch(__name__ + ".subprocess.run", return_value=SimpleNamespace(returncode=0, stdout="", stderr="")):
+            receipt = run_one("mock", lambda a, d: ["mock"], root / "unused.zip", root, "clean")
+            tests["clean_exit_with_verified_sentinel_pass"] = receipt["status"] == "PASS" and not receipt["stderr_present"]
+        positive = make_fixtures(root / "positive-control")["benign"]
+        with zipfile.ZipFile(positive) as archive:
+            tests["benign_fixture_only_contains_normal_sentinel"] = (
+                archive.namelist() == ["package/normal.txt"] and archive.read("package/normal.txt") == b"NORMAL"
+            )
+
         return {"status": "PASS" if all(tests.values()) else "FAIL", "tests": tests,
                 "skipped": skipped_tests,
                 "detected_reparse_paths": unsafe_reparse_points(destination)[0] if symlink_result == "PASS" else [],
@@ -563,6 +591,7 @@ def main() -> int:
         base = pathlib.Path(td)
         fixtures = make_fixtures(base / "fixtures")
         for name, build in tools:
+            results.append(run_one(name, build, fixtures["benign"], base, "benign"))
             results.append(run_one(name, build, fixtures["traversal"], base, "traversal", fixtures["absolute_target"]))
             results.append(run_one(name, build, fixtures["symlink"], base, "symlink"))
     status = "FAIL" if any(x["status"] == "FAIL" for x in results) else ("INCONCLUSIVE" if any(x["status"] == "INCONCLUSIVE" for x in results) else "PASS")
