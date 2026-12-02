@@ -10,7 +10,7 @@ Mọi giao diện do TigerIQ kiểm soát và mọi cuộc trò chuyện có t�
 2. Thiếu quyền mới: trình ngay đầu một thẻ chỉ cho một hành động, một phạm vi, tác động, rủi ro, chi phí, hoàn tác, nguồn xác minh. Nhiều quyền độc lập cần tách thành các thẻ.
 3. Nếu có sự kiện bấm thật: DUYỆT / TỪ CHỐI. Bấm DUYỆT chỉ gửi một câu lệnh đúng phạm vi vào kênh được hỗ trợ; chưa được coi là có quyền trước biên nhận của hệ thống đích. Bấm TỪ CHỐI không thực thi.
 4. Không tự bấm thay Owner, không giả chữ ký/quyền, không cho trạng thái đã cấp quyền khi chỉ mới hiện nút hoặc gửi tin nhắn.
-5. Không có nút thật: đưa đúng một khung Copy một dòng bắt đầu LÀM — NO YAPPING. và nội dung cụ thể. Không dựng nút chỉ để trang trí.
+5. Không có nút thật: đưa đúng một khung Copy một dòng bắt đầu /GOAL LÀM — NO YAPPING. và nội dung cụ thể. Không dựng nút chỉ để trang trí.
 6. Thiếu nguồn kiểm chứng hoặc nguồn cũ: không đưa nút duyệt; báo CHƯA XÁC MINH, tiếp tục bước điều tra an toàn.
 7. Đối chiếu quyền đã có, không hỏi lại cùng quyền. Sau thay đổi phạm vi phải dùng mã yêu cầu mới.
 
