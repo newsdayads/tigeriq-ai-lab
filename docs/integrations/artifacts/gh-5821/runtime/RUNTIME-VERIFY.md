@@ -53,3 +53,18 @@ Four independent consumer lockfiles record the exact npm registry tarball URL an
 ## Windows extraction scope correction — 2026-12-02
 
 The 3.2.5 component-wise `lstat` hardening is in Puppeteer's Yauzl fallback. Exact HyperFrames 0.9.106 Windows source selects `extractZipWithCli` and delegates to native tar/PowerShell; do not treat the 3.2.5 bump alone as Windows acceptance. Test the actual native Windows extraction path (or enforce a reviewed fail-closed route), then verify NTFS and OS-level outbound denial. No package runtime was executed.
+
+
+## R05 snapshot refresh — 2026-12-02 (PR #5913 merged)
+
+The readiness panel and exported Markdown report were reconciled against Work Order #5821 after PR #5913 merged. The current panel now distinguishes bounded-memory package/provenance evidence, exact-source Windows harness results, and native/runtime gates that remain unaccepted.
+
+- HyperFrames 0.9.106 tarball audit: 8,759,250 bytes; SHA-1/SHA-512 match; SLSA/DSSE + Rekor 2/2; no package install/execution.
+- Transitive closure: 125/125 tarballs SHA-512 match; 19 selected lifecycle hooks inventoried and none executed.
+- PC01 exact-source verifier: compile PASS, self-test 23/23 PASS; native benign controls 2/2 PASS; hostile fixtures 4/4 INCONCLUSIVE; NTFS junction probe PASS; actual symlink creation SKIP_UNAVAILABLE.
+- Still open: Bun 1.4.4 detached-signature/frozen-lockfile dry-run; native Windows hostile extraction, ACL and OS outbound-deny; Chromium rerun after text update, native Windows file-open and historical ZIP replay; LGPL legal review; ws/adm-zip advisory disposition; independent TUF verifier provenance and durable rollback evidence.
+- HyperFrames remains DEFAULT_DENY; TigerIQ executable=false; Work Order #5821 remains OPEN.
+
+This is a content-only readiness/report update. No JavaScript, CSS, navigation, scene controls or export mechanics were changed. Static source assertions are recorded; no new Chromium, native Windows, Bun or runtime acceptance is claimed.
+
+Current `index.html`: 25555 UTF-8 bytes; SHA-256 `dc548a6d08195839467ca42bb5979aebba129d54b0750bf126f1824b96c0f44f`.
