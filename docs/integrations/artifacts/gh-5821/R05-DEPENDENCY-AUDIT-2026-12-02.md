@@ -158,3 +158,27 @@ No source/lock mutation, package extraction/install/execution, runtime activatio
 `WS_FIX_SOURCE=VERIFIED|WS_8_23_0_CANDIDATE_SRI=VERIFIED|UPSTREAM_LOCK=8.22.1_UNCHANGED|WS_REMEDIATED=false|ADM_ZIP=REACHABILITY_REDUCED_NOT_CLEARED|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|DONE=false`
 
 No dependency/lock mutation, package extraction/install/execution, runtime activation, Actions, telemetry, credential/security change, payment, or Production action occurred.
+
+
+## 12. Upstream adm-zip canonical-collision patch review — NV03, 2026-12-02
+
+### Upstream PR #588 is a candidate patch, not a released fix
+
+- Upstream repository: `cthackers/adm-zip`, PR #588, title: `fix(#587): reject archive when entry names differ textually but resolve to the same path on disk`. GitHub readback on 2026-12-02 reports the PR as OPEN; npm and upstream release listings still identify v0.6.1 as the latest release. Do not treat this PR as a published package or a fixed version.
+- The proposed patch adds archive-load rejection for normalized duplicate names and file/ancestor collisions in `zipFile.js`; it adds per-extraction `dev:ino` tracking for filesystem-level collisions in synchronous `extractAllTo`.
+- Exact current PR patch was read for `adm-zip.js`, `zipFile.js`, and `test/issue_587/issue_587.test.js`. No patch was applied to TigerIQ or the pinned HyperFrames dependency.
+
+### Independent upstream reviewer found a concrete false-positive defect
+
+- Upstream review comment #7286591699 reports a Windows 11 / NTFS reproduction: `fileId()` returns `null` when `stat.ino` is zero, but the patch still inserts that `null` into `written` and checks it for later entries. A custom filesystem returning `ino=0` therefore causes unrelated files to be treated as duplicate identities on a subsequent `overwrite=true` extraction. The reviewer supplied a concrete guard: only add/check non-null file IDs.
+- The same reviewer reports the PR's focused suite at 18 passing / 1 skipped on Windows with a minimal test harness, not a full Mocha suite; existing test files were unchanged, while `test/mbcs` was not run. This is useful upstream evidence, not TigerIQ exact-package acceptance.
+- Additional boundaries explicitly noted in the PR description/review: the case-insensitive `A`/`a` identity check is synchronous-`extractAllTo` only; `extractAllToAsync` and the directory branch of `extractEntryTo` retain collision/overwrite gaps. The reviewer also identifies a pre-existing partial-load hazard: `readEntries()` sets `loadedEntries=true` before validation completes, so a caller that catches a read error may subsequently operate on a partially loaded archive instance.
+- The current PR patch still contains `fileId = (st) => (st && st.ino ? st.dev + ":" + st.ino : null)` and unconditionally calls `written.add(fileId(...))`; no follow-up correction is present in the exact patch readback.
+
+### TigerIQ disposition
+
+- Do not vendor or rely on PR #588 as a mitigation in its current state. It is unmerged/unreleased and has a reviewer-confirmed false-positive defect plus documented async/API coverage gaps.
+- Keep the existing HyperFrames call-site assessment narrow: reviewed pinned CLI paths did not expose `extractAllTo()` / `extractEntryTo()`; this reduces the described extraction-path reachability but does not clear the advisory or prove no alternate path exists.
+- Required before reconsideration: upstream maintainer fixes the null-identity defect; tests cover zero/missing inode identity and exact behavior on NTFS plus async and single-entry extraction; a released artifact is independently SRI-verified; then TigerIQ tests the exact locked package and re-reads the resulting dependency graph. Do not change the lock based on an open PR branch.
+
+`ADM_ZIP_PR588=OPEN_UNRELEASED|UPSTREAM_REVIEW_FALSE_POSITIVE=CONFIRMED_REPORT|ASYNC_AND_SINGLE_ENTRY_GAPS=OPEN|VENDOR_PATCH_ACCEPTED=false|ADM_ZIP_ADVISORY=OPEN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
