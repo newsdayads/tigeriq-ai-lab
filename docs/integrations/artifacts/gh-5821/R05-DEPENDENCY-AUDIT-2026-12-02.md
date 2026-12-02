@@ -210,3 +210,16 @@ No dependency/lock mutation, package extraction/install/execution, runtime activ
 - When the isolated runner is available, select the architecture-appropriate asset, verify the exact SHA-256 before extraction, separately verify the official release signature/trust chain as required by the acceptance procedure, extract to a disposable isolated location, confirm `bun --version` is exactly `1.4.4`, and run the frozen-lockfile dry-run without lifecycle execution. Continue to require native Windows extraction/NTFS/ACL/egress acceptance independently.
 
 `BUN_1_4_4_WIN_X64_SHA256=CORROBORATED|BASELINE_SHA256=CORROBORATED|RELEASE_BYTES=NOT_ACQUIRED|DETACHED_SIGNATURE=NOT_VERIFIED|EXTRACTION=NOT_RUN|VERSION_EXECUTION=NOT_RUN|FROZEN_DRY_RUN=NOT_RUN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
+
+
+## 15. Bun 1.4.4 detached checksum-signature procedure identified — NV03, 2026-12-02
+
+- Read the exact-version upstream file `oven-sh/bun` tag `bun-v1.4.4`, `dockerhub/debian/Dockerfile`, blob `af6f21e3bef30121bb497b0c3c5068c7e5839530`.
+- The release's own Docker build procedure embeds the Robobun public key, downloads `SHASUMS256.txt.asc`, verifies the detached signature with:
+  `gpg --batch --assert-signer F3DCC08A8572C0749B3E18888EAB4D40A7B22B59 --verify --output SHASUMS256.verified.txt SHASUMS256.txt.asc`
+  and only then checks the selected archive with `sha256sum -c` before unzip.
+- The detached-manifest signer fingerprint is `F3DCC08A8572C0749B3E18888EAB4D40A7B22B59`. Do not confuse it with the separate GitHub-verified release-tag signing key ID `B5690EEEBB952194`.
+- This establishes the exact upstream verification mechanism and trust fingerprint for the future runner. It is **not** a completed signature check in this session: neither `SHASUMS256.txt.asc` nor the Windows ZIP bytes were acquired here, and GPG verification / checksum validation were not executed.
+- Runner acceptance sequence is now precise: obtain the exact v1.4.4 signature manifest and Windows ZIP from the official release; import the pinned Robobun key; assert the exact fingerprint and verify the detached signature; verify the Windows x64 SHA-256 from the signed manifest against `cd2c0fccc78f3ede1f50ca827a15f063eda13d4d150a3d0674f4f6e323d864a5`; only then extract in a disposable isolated directory and confirm `bun --version` = `1.4.4`. Follow with frozen-lockfile dry-run and native Windows acceptance.
+
+`BUN_1_4_4_SIGNATURE_PROCEDURE=EXACT_TAG_SOURCE_VERIFIED|SIGNER_FINGERPRINT=F3DCC08A8572C0749B3E18888EAB4D40A7B22B59|DETACHED_SIGNATURE_EXECUTION=NOT_RUN|RELEASE_BYTES=NOT_ACQUIRED|FROZEN_DRY_RUN=NOT_RUN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
