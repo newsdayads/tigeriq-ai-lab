@@ -17,7 +17,7 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
 <body>
 <div class="shell">
 <header class="top">
-  <div class="brand"><div class="mark" aria-hidden="true">T</div><div><h1>TigerIQ — Trình xem bằng chứng vận hành</h1><p>Sơ đồ, bằng chứng sự cố và quy trình kiểm chứng — dùng ngoại tuyến</p></div></div>
+  <div class="brand"><div class="mark" aria-hidden="true">T</div><div><h1>TigerIQ — Trình xem bằng chứng vận hành</h1><p>Snapshot R05 cập nhật 02/12/2026 · Sơ đồ, bằng chứng và cổng nghiệm thu — ngoại tuyến</p></div></div>
   <div class="status" id="offlineStatus">● Chạy cục bộ · Không kết nối mạng</div>
 </header>
 <div class="layout">
@@ -86,18 +86,20 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
           <div class="gate"><span class="dot"></span><div><h4>HyperFrames</h4><p>Giữ khóa mặc định cho đến khi xác minh gói phát hành, toàn bộ phụ thuộc và hành vi mạng.</p></div></div>
         </article>
         <article class="card span-6"><h3>Các cổng R05 còn mở</h3>
-          <div class="gate"><span class="dot"></span><div><h4>Gói HyperFrames 0.9.106</h4><p>Cần đúng `.tgz`; SRI đã được đối chiếu chéo, PC01 phải xác nhận trực tiếp `npm view` trước khi kiểm hash.</p></div></div>
-          <div class="gate"><span class="dot"></span><div><h4>Bun 1.4.4</h4><p>Chạy kiểm tra khóa đóng băng ở chế độ mô phỏng, có biên nhận chính xác.</p></div></div>
-          <div class="gate"><span class="dot"></span><div><h4>Kiểm toán phụ thuộc</h4><p>Đối chiếu byte gói, tập lệnh vòng đời, cảnh báo bảo mật và giấy phép.</p></div></div>
-          <div class="gate"><span class="dot"></span><div><h4>Thử nghiệm giải nén đối kháng</h4><p>Kiểm tra mã giải nén thực tế, gồm va chạm đường dẫn và liên kết tượng trưng.</p></div></div>
-          <div class="gate"><span class="dot"></span><div><h4>Windows + chặn mạng ra</h4><p>Windows dùng native tar/PowerShell; phải kiểm thử đường giải nén thực tế hoặc fail-closed. Yauzl hardening ≥3.2.5 không thay thế gate này; kiểm thử NTFS và chặn mạng ra.</p></div></div>
+          <div class="gate done"><span class="dot"></span><div><h4>HyperFrames 0.9.106 — kiểm kê byte</h4><p>Tarball 8.759.250 byte đã được audit trong bộ nhớ; SHA-1/SHA-512 khớp. SLSA/DSSE + Rekor 2/2; 125/125 tarball phụ thuộc khớp SHA-512. Chưa cài hoặc chạy package.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>Bun 1.4.4 — CHƯA CHẠY</h4><p>Chưa xác minh chữ ký detached, chưa chạy isolated extraction/install và `bun install --frozen-lockfile --dry-run`.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>Advisory / giấy phép — CÒN MỞ</h4><p>19 lifecycle hooks đã kiểm kê, không hook nào được chạy. `ws@8.22.1` HIGH còn trong lock; `adm-zip@0.6.1` advisory còn hiện diện, reachability giảm nhưng chưa được xóa bỏ. LGPL cần legal review.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>Windows harness — kiểm thử có giới hạn</h4><p>PC01 exact-source compile PASS, self-test 23/23 PASS; native benign 2/2 PASS, hostile 4/4 INCONCLUSIVE. NTFS junction probe PASS; tạo symlink thật SKIP_UNAVAILABLE.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>Windows ACL / outbound-deny — CHƯA CHẠY</h4><p>Native tar/PowerShell hostile acceptance, ACL và chặn mạng ra ở cấp OS chưa được nghiệm thu. Không suy diễn từ self-test hoặc junction probe.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>Offline Viewer — CÒN 3 GATE</h4><p>Chromium rerun sau chỉnh nhãn, mở file `file://` native trên Windows và replay ZIP lịch sử chưa chạy. Không tuyên bố browser PASS cho byte mới.</p></div></div>
+          <div class="gate"><span class="dot"></span><div><h4>TUF / nguồn LGPL / rollback — CÒN MỞ</h4><p>Độc lập provenance của verifier TUF, rollback bền vững, tính đầy đủ corresponding-source và nghĩa vụ phân phối LGPL chưa được xác minh.</p></div></div>
         </article>
         <article class="card span-12"><div class="notice"><strong>Trạng thái:</strong> ứng dụng trình xem ngoại tuyến chạy độc lập. Điều này không đồng nghĩa HyperFrames đã được cài/bật, OpenSRE đã chạy, hoặc TigerIQ đã có vòng tự sửa vận hành.</div></article>
       </div>
     </section>
   </main>
 </div>
-<footer class="foot"><span>Snapshot bằng chứng: 02/12/2026 · Nguồn: GitHub #5820 / #5821 / #5822 / #5848 / #5886 / #5887 / #5888</span><span><a href="https://github.com/newsdayads/tigeriq-ai-lab/issues/5821" target="_blank" rel="noopener">Mở Work Order #5821 ↗</a> · Bản xem ngoại tuyến v1.0</span></footer>
+<footer class="foot"><span>Snapshot bằng chứng: 02/12/2026 · Nguồn: GitHub #5820 / #5821 / #5822 / #5911 / #5912 / #5913</span><span><a href="https://github.com/newsdayads/tigeriq-ai-lab/issues/5821" target="_blank" rel="noopener">Mở Work Order #5821 ↗</a> · Bản xem ngoại tuyến v1.1</span></footer>
 </div>
 <script>
 (() => {
@@ -118,7 +120,7 @@ button,a{font:inherit}button{cursor:pointer}.shell{max-width:1440px;margin:auto;
   function showScene(i){const s=scenes[i];graphic.innerHTML=s.svg;graphic.setAttribute('aria-label',s.aria);title.textContent=s.title;text.textContent=s.text;count.textContent=(i+1)+' / 3';sceneButtons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));}
   sceneButtons.forEach(b=>b.addEventListener('click',()=>showScene(Number(b.dataset.scene))));
   document.getElementById('exportReport').addEventListener('click',()=>{
-    const report='# TigerIQ — Trình xem bằng chứng vận hành — Báo cáo ngoại tuyến\n\n- Phiên bản: 1.0\n- Ngày snapshot: 02/12/2026\n- Phạm vi: sơ đồ kiến trúc, bằng chứng #5820, dòng thời gian và cổng R05.\n- HyperFrames: DEFAULT_DENY; chưa cài/chạy.\n- OpenSRE: chỉ dùng phương pháp tài liệu; không chạy daemon/vòng tự sửa.\n- Kết luận sự cố: hai lần liệt kê 20 và 22 cửa sổ; chưa xác định nguyên nhân gốc.\n- Trình xem: HTML/CSS/SVG/JavaScript nhúng, không phụ thuộc ngoài.\n\nNguồn:\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5820\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5821\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5822\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5848\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5886\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5887\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5888\n';
+    const report='# TigerIQ — Trình xem bằng chứng vận hành — Báo cáo ngoại tuyến\n\n- Phiên bản: 1.1\n- Ngày snapshot: 02/12/2026\n- Phạm vi: sơ đồ kiến trúc, bằng chứng #5820, dòng thời gian và cổng R05.\n- HyperFrames: DEFAULT_DENY; chưa cài/chạy; TigerIQ executable=false.\n- Tarball 0.9.106: audit byte trong bộ nhớ PASS; 125/125 tarball phụ thuộc SHA-512 khớp; không cài/chạy package.\n- PC01 Windows harness: compile PASS, self-test 23/23; native benign 2/2 PASS, hostile 4/4 INCONCLUSIVE; junction PASS, actual symlink SKIP_UNAVAILABLE.\n- Bun 1.4.4, native ACL/egress, Viewer native/replay, LGPL legal review và TUF verifier provenance: còn mở/chưa chạy.\n- ws@8.22.1 HIGH và adm-zip@0.6.1 advisory: còn hiện diện; không tuyên bố cleared.\n- OpenSRE: chỉ dùng phương pháp tài liệu; không chạy daemon/vòng tự sửa.\n- Kết luận sự cố: hai lần liệt kê 20 và 22 cửa sổ; chưa xác định nguyên nhân gốc.\n- Trình xem: HTML/CSS/SVG/JavaScript nhúng, không phụ thuộc ngoài.\n\nNguồn:\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5820\n- https://github.com/newsdayads/tigeriq-ai-lab/issues/5821\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5822\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5911\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5912\n- https://github.com/newsdayads/tigeriq-ai-lab/pull/5913\n';
     const blob=new Blob([report],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tigeriq-sre-pilot-report.md';a.click();URL.revokeObjectURL(url);
   });
   document.getElementById('offlineStatus').textContent='● Chạy cục bộ · Không cần dịch vụ ngoài';
