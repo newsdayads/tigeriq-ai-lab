@@ -72,6 +72,7 @@ $assets=@(Get-ChildItem -LiteralPath $sourceRoot -File | Where-Object {
   $_.Name -eq 'work-order-checklist-hard-gate.mjs' -or
   $_.Name -eq 'work-order-lifecycle-v2.mjs' -or
   $_.Name -eq 'workforce-registry.mjs' -or
+  $_.Name -eq 'owner-facing-vietnamese.mjs' -or
   $_.Name -eq 'github-shared-client.mjs' -or
   $_.Name -eq 'owner-backlog-order.mjs' -or
   $_.Name -like 'web-control-*.mjs' -or
@@ -93,6 +94,16 @@ $approvalDst=Join-Path $root 'owner-one-tap-approval.mjs'
 $approvalTmp=$approvalDst+'.tmp'
 Copy-Item -LiteralPath $approvalSrc -Destination $approvalTmp -Force
 Move-Item -LiteralPath $approvalTmp -Destination $approvalDst -Force
+
+# Bundle shared legacy cloud API retirement helper imported by workforce-registry.mjs (../shared/...).
+$retiredSrc=Join-Path $repo 'apps\shared\legacy-cloud-api-retirement.mjs'
+if(-not(Test-Path -LiteralPath $retiredSrc)){throw 'LEGACY_CLOUD_API_RETIREMENT_SOURCE_MISSING'}
+$sharedDir=Join-Path (Split-Path -Parent $root) 'shared'
+New-Item -ItemType Directory -Path $sharedDir -Force|Out-Null
+$retiredDst=Join-Path $sharedDir 'legacy-cloud-api-retirement.mjs'
+$retiredTmp=$retiredDst+'.tmp'
+Copy-Item -LiteralPath $retiredSrc -Destination $retiredTmp -Force
+Move-Item -LiteralPath $retiredTmp -Destination $retiredDst -Force
 
 # Include public Work Center assets: the bundled server is outside the GitHub source tree.
 $sharedRoot=Join-Path $repo 'public'
