@@ -197,3 +197,16 @@ No dependency/lock mutation, package extraction/install/execution, runtime activ
 - `8.23.1` satisfies the previously audited HyperFrames parent range `^8.21.3`, but the upstream HyperFrames lock remains unchanged at `8.22.1`. Do not edit the dependency lock until exact artifact bytes/provenance and the authorized Bun 1.4.4 frozen dry-run are available; then read back the resolved graph and rerun exact-scope tests.
 
 `WS_8_23_1=PUBLIC_RELEASE|SRI_CORROBORATED_2_LOCKFILES|TARBALL_BYTES=NOT_ACQUIRED|PROVENANCE=NOT_VERIFIED|HYPERFRAMES_LOCK=8.22.1_UNCHANGED|BUN_1_4_4_DRY_RUN=NOT_RUN|WS_REMEDIATED=false|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
+
+
+## 14. Bun 1.4.4 Windows artifact digest preflight — NV03, 2026-12-02
+
+- Exact Windows x64 release asset URL: `https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/bun-windows-x64.zip`.
+- SHA-256 for Windows x64: `cd2c0fccc78f3ede1f50ca827a15f063eda13d4d150a3d0674f4f6e323d864a5`.
+- SHA-256 for Windows x64 baseline: `0f20ce6674d4f2dbcc8c5d59fdf99f7ba45f8c3b367e0f5781cbfa30a1c78d99`.
+- Primary source: official `oven-sh/bun` repository file `scripts/build/ci-images/spec.ts`, blob `067b9de1a0df6af89b4ebf7c6f721aad273b1fb9`; its Bun release section identifies version 1.4.4 and maps the Windows hashes.
+- Independent corroboration: `supabase/cli` `mise.lock`, blob `02276b46ba9e79c0cfc66d0da291983126548c40`, pins the same official Windows x64 and baseline URLs to identical SHA-256 values. The public Bun 1.4.4 release page identifies tag commit `38afee6` as GitHub-verified signed.
+- This closes the **digest identification** substep only. No Windows ZIP bytes were acquired or hashed in this session; no detached release-signature verification, isolated extraction, executable version check, or Bun 1.4.4 frozen-lockfile dry-run was performed. The session still has no authenticated Windows/PC01 executor.
+- When the isolated runner is available, select the architecture-appropriate asset, verify the exact SHA-256 before extraction, separately verify the official release signature/trust chain as required by the acceptance procedure, extract to a disposable isolated location, confirm `bun --version` is exactly `1.4.4`, and run the frozen-lockfile dry-run without lifecycle execution. Continue to require native Windows extraction/NTFS/ACL/egress acceptance independently.
+
+`BUN_1_4_4_WIN_X64_SHA256=CORROBORATED|BASELINE_SHA256=CORROBORATED|RELEASE_BYTES=NOT_ACQUIRED|DETACHED_SIGNATURE=NOT_VERIFIED|EXTRACTION=NOT_RUN|VERSION_EXECUTION=NOT_RUN|FROZEN_DRY_RUN=NOT_RUN|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
