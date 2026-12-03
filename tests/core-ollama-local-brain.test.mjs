@@ -30,9 +30,9 @@ test('GitHub auto-work shares the approved zero-cost roster and routing policy',
   assert.match(claimJob,/profile:effectiveCoreJobRoutingProfile\(j\)/);
   assert.match(queueProjection,/new Set\(githubAutoworkEmployeeAllowlist\(job,CORE_AUTOWORK_EMPLOYEES\)\)/);
   const base=['NV11','NV12'];
-  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork'},base),['NV11','NV12']);
-  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork',objective_metadata:{targetWorker:'NV17'}},base),['NV11','NV12']);
-  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork',objective_metadata:{targetWorker:'NV17',ownerDirect:true,admissionMode:'SAFE_P1_P5_POLICY'}},base),['NV11','NV12']);
+  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork'},base),[]);
+  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork',objective_metadata:{targetWorker:'NV17'}},base),[]);
+  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork',objective_metadata:{targetWorker:'NV17',ownerDirect:true,admissionMode:'SAFE_P1_P5_POLICY'}},base),[]);
   assert.equal(githubAutoworkZeroCostResource({kind:'github_api_autowork'},{cost_tier:'PAID'}),false);
   assert.match(queueProjection,/effectiveCoreJobRoutingProfile\(job\)/);
   assert.doesNotMatch(queueProjection,/NV13|NV14|NV15|NV16|NV17|NV18|NV19|NV20/);
