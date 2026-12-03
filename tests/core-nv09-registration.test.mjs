@@ -173,5 +173,6 @@ test('Core wires NV09 as isolated on-demand local coder without changing NV10',(
   assert.match(core,/event\('NV09_CANARY_PASS'/);
   assert.match(core,/if\(r\.work_state==='ON_DEMAND'\) return 'ON_DEMAND'/);
   assert.match(core,/const nv10Resource = R\(OLLAMA_EMPLOYEE_ID,'Core API Doctor · Ollama Qwen3 4B','ollama'/);
-  assert.match(core,/nv10Resource\.capabilities = \['general','reasoning','review',API_DOCTOR_CAPABILITY\]/);
+  assert.match(core,/nv10Resource\.capabilities = \[\]/);
+  assert.match(core,/nv10Resource\.enabled = false/);
 });

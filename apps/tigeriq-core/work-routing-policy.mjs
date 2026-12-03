@@ -3,7 +3,8 @@ import {isRetiredCloudApi} from '../shared/legacy-cloud-api-retirement.mjs';
 
 const archivedEmployee=id=>id==='NV01'||id==='NV05'||isRetiredCloudApi(id);
 const directOnlyEmployee=id=>id==='NV21';
-const excludedCoreEmployee=id=>archivedEmployee(id)||directOnlyEmployee(id);
+const ownerStoppedEmployee=id=>id==='NV10';
+const excludedCoreEmployee=id=>archivedEmployee(id)||directOnlyEmployee(id)||ownerStoppedEmployee(id);
 // NV07 canaries remain an isolated, authorized path; ordinary Work Orders must not re-enable it.
 function specialistAssignmentBlock(id,cap){
   if(id==='NV07')return 'NV07_PAUSED_CANARY_ONLY';
@@ -106,7 +107,7 @@ export function classifyWorkOrder(body){
   }
   if(assigned&&excludedCoreEmployee(assigned)){
     // Explicit assignments require an authorized handoff, never a silent reassignment.
-    return {...priority,capability:cap,surface,assignedExecutor:'',preferredEmployee:'',route:'HOLD_OWNER',workerId:null,autonomous:false,requestedEmployee:assigned,routingReason:directOnlyEmployee(assigned)?'NV21_DIRECT_MCP_ONLY':'EMPLOYEE_ARCHIVED_REASSIGN_REQUIRED'};
+    return {...priority,capability:cap,surface,assignedExecutor:'',preferredEmployee:'',route:'HOLD_OWNER',workerId:null,autonomous:false,requestedEmployee:assigned,routingReason:directOnlyEmployee(assigned)?'NV21_DIRECT_MCP_ONLY':ownerStoppedEmployee(assigned)?'EMPLOYEE_OWNER_STOPPED':'EMPLOYEE_ARCHIVED_REASSIGN_REQUIRED'};
   }
   const roleBlock=assigned?specialistAssignmentBlock(assigned,cap):'';
   if(roleBlock){
@@ -226,7 +227,7 @@ export const QUOTA_FAILOVER_CHAINS = Object.freeze({
   coding: ['NV02', 'NV09', 'NV03'],
   review: ['NV03', 'NV04', 'NV09'],
   research: ['NV04', 'NV03'],
-  api_doctor: ['NV10'],
+  api_doctor: [],
   general: ['NV02', 'NV03'],
 });
 

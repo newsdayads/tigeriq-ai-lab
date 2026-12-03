@@ -2,7 +2,7 @@ import {test} from 'vitest';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {effectiveBacklogPriority} from '../apps/tigeriq-core/github-backlog-policy.mjs';
-import {activeRoleClaim,classifyWorkOrder,roleCanPull} from '../apps/tigeriq-core/work-routing-policy.mjs';
+import {activeRoleClaim,classifyWorkOrder,roleCanPull,QUOTA_FAILOVER_CHAINS} from '../apps/tigeriq-core/work-routing-policy.mjs';
 
 test('P0 is always Owner-only regardless of stale delegation markers',()=>{
   for(const body of [
@@ -102,7 +102,6 @@ test('generic review ignores stale NV10 target and routes to NV03 primary',()=>{
     'CAPABILITY=review',
     'EXECUTION_SURFACE=CORE_REASONING',
     'TARGET_EMPLOYEE=NV10',
-    'ASSIGNED_EXECUTOR=NV10',
     'PREFERRED_REVIEWER=NV10',
   ].join('\n');
   const s=classifyWorkOrder(body);
@@ -113,13 +112,25 @@ test('generic review ignores stale NV10 target and routes to NV03 primary',()=>{
   assert.equal(s.reviewRoutingReason,'NV03_PRIMARY_GENERIC_REVIEW');
 });
 
-test('NV10 review requires explicit API Doctor or SRE specialty or Owner reviewer marker',()=>{
-  let s=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=review\nTARGET_EMPLOYEE=NV10\nREVIEW_SPECIALTY=API_DOCTOR');
-  assert.equal(s.route,'CORE_REVIEW');assert.equal(s.workerId,'NV10');assert.equal(s.reviewRoutingReason,'NV10_SPECIALIZED_API_DOCTOR');
-  s=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=review\nTARGET_EMPLOYEE=NV10\nREVIEW_SPECIALTY=SRE');
-  assert.equal(s.route,'CORE_REVIEW');assert.equal(s.workerId,'NV10');assert.equal(s.reviewRoutingReason,'NV10_SPECIALIZED_SRE');
-  s=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=review\nTARGET_EMPLOYEE=NV10\nOWNER_REVIEWER=NV10');
-  assert.equal(s.route,'CORE_REVIEW');assert.equal(s.workerId,'NV10');assert.equal(s.reviewRoutingReason,'OWNER_EXPLICIT_REVIEWER');
+test('explicit assignment to owner-stopped NV10 is held, never silently reassigned',()=>{
+  const s=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=general\nASSIGNED_EXECUTOR=NV10');
+  assert.equal(s.route,'HOLD_OWNER');
+  assert.equal(s.workerId,null);
+  assert.equal(s.routingReason,'EMPLOYEE_OWNER_STOPPED');
+});
+
+test('NV10 cannot receive API Doctor, SRE or Owner-marked review while stopped',()=>{
+  for(const suffix of [
+    'REVIEW_SPECIALTY=API_DOCTOR',
+    'REVIEW_SPECIALTY=SRE',
+    'OWNER_REVIEWER=NV10',
+  ]){
+    const s=classifyWorkOrder('PRIORITY=P1\nCAPABILITY=review\nTARGET_EMPLOYEE=NV10\nPREFERRED_REVIEWER=NV10\n'+suffix);
+    assert.equal(s.route,'UI');
+    assert.equal(s.workerId,'NV03');
+    assert.equal(s.reviewRoutingReason,'NV03_PRIMARY_GENERIC_REVIEW');
+  }
+  assert.deepEqual(QUOTA_FAILOVER_CHAINS.api_doctor,[]);
 });
 
 test('archived API reviewer is rejected even with an old fallback grant',()=>{

@@ -648,21 +648,20 @@ describe('#1255 NV10 API Doctor policy',()=>{
     }
   });
 
-  it('allows READY NV10 into bounded functional reprobe for general Core work',()=>{
+  it('keeps NV10 ineligible even when historical health metadata says READY or ONLINE',()=>{
     const ready=apiDoctorLocalRefreshHealth({
       modelAvailable:true,currentHealth:'ERROR',cooldownUntil:'2026-10-02T01:59:00Z',
       latestFunctionalEvent:'RESOURCE_FAILURE',nowMs:Date.parse('2026-10-02T02:00:00Z'),
     });
     expect(ready).toBe('READY');
-    expect(apiDoctorResourceEligibleForCapability({employeeId:'NV10',healthState:ready,capability:'api_doctor'})).toBe(true);
-    expect(apiDoctorResourceEligibleForCapability({employeeId:'NV10',healthState:ready,capability:'general'})).toBe(true);
-    expect(apiDoctorResourceEligibleForCapability({employeeId:'NV10',healthState:ready,capability:'review'})).toBe(true);
-
+    for(const capability of ['api_doctor','general','reasoning','review']){
+      expect(apiDoctorResourceEligibleForCapability({employeeId:'NV10',healthState:ready,capability})).toBe(false);
+    }
     const online=apiDoctorLocalRefreshHealth({
       modelAvailable:true,currentHealth:ready,latestFunctionalEvent:'RESOURCE_SUCCESS',
     });
     expect(online).toBe('ONLINE');
-    expect(apiDoctorResourceEligibleForCapability({employeeId:'NV10',healthState:online,capability:'general'})).toBe(true);
+    expect(apiDoctorResourceEligibleForCapability({employeeId:'NV10',healthState:online,capability:'general'})).toBe(false);
     expect(apiDoctorResourceEligibleForCapability({employeeId:'NV12',healthState:'READY',capability:'general'})).toBe(true);
   });
 
@@ -684,15 +683,16 @@ describe('#1255 NV10 API Doctor policy',()=>{
 });
 
 describe('#1255 routing/runtime integration',()=>{
-  it('routes api_doctor exclusively to an explicitly-capable local NV10 resource',()=>{
+  it('does not route API Doctor work to owner-stopped NV10 or silently substitute another worker',()=>{
     const resources=[
-      {employeeId:'NV10',resourceId:'res:ollama:qwen3',provider:'ollama',model:'qwen3:4b',enabled:true,healthState:'ONLINE',zeroOutOfPocket:true,costTier:'LOCAL',capabilities:['general','reasoning','review',API_DOCTOR_CAPABILITY],rank:90},
+      {employeeId:'NV10',resourceId:'res:ollama:qwen3',provider:'ollama',model:'qwen3:4b',enabled:false,healthState:'OFFLINE',zeroOutOfPocket:true,costTier:'LOCAL',capabilities:[],rank:90},
       {employeeId:'NV11',resourceId:'res:groq:x',provider:'groq',model:'x',enabled:true,healthState:'ONLINE',zeroOutOfPocket:true,costTier:'FREE',capabilities:['general','reasoning','review'],rank:1},
     ];
     expect(deriveRoutingProfile({capability:'api_doctor',taskKind:'api_doctor'})).toBe('LOCAL');
-    const decision=rankCandidates(resources,{capability:'api_doctor',taskKind:'api_doctor'});
-    expect(decision.chosen?.employeeId).toBe('NV10');
-    expect(decision.candidates.find(x=>x.employeeId==='NV11')?.eligible).toBe(false);
+    const eligible=resources.filter(r=>apiDoctorResourceEligibleForCapability({employeeId:r.employeeId,healthState:r.healthState,capability:'api_doctor'}));
+    const decision=rankCandidates(eligible,{capability:'api_doctor',taskKind:'api_doctor'});
+    expect(decision.chosen).toBeNull();
+    expect(eligible.some(r=>r.employeeId==='NV10')).toBe(false);
   });
 
   it('keeps routing through a healthy worker when peer API resources are degraded',()=>{
@@ -837,7 +837,9 @@ describe('#1255 routing/runtime integration',()=>{
 
   it('wires the autonomous scan, low-token think=false NV10 job, durable handoff and telemetry',()=>{
     const core=readFileSync(new URL('../apps/tigeriq-core/core.mjs',import.meta.url),'utf8');
-    expect(core).toContain("nv10Resource.capabilities = ['general','reasoning','review',API_DOCTOR_CAPABILITY]");
+    expect(core).toContain("nv10Resource.capabilities = [];");
+    expect(core).toContain("nv10Resource.enabled = false;");
+    expect(core).toContain("if(isOwnerStoppedEmployee(OLLAMA_EMPLOYEE_ID))return {ok:false,skipped:'OWNER_STOPPED_NV10'}");
     expect(core).toContain('apiDoctorLocalRefreshHealth({');
     expect(core).toContain("type in ('RESOURCE_SUCCESS','RESOURCE_FAILURE')");
     expect(core).toContain("coalesce(task_kind,'')<>'probe'");
