@@ -732,7 +732,7 @@ test('scoped read-only source step is excluded when its NV08 packet fails curren
       '## STRUCTURED_PROGRESS_CHECKLIST',
       '- [ ] R01 — Read canonical source evidence',
       '- [ ] R02 — Preserve the parent gate',
-    ].join('\\n'),
+    ].join('\n'),
   };
   const scoped=scopedReadOnlyStepIssue(issue);
   assert.ok(scoped,'the explicitly authorized read-only step should be recognized');
