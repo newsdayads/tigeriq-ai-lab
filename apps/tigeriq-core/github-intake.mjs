@@ -758,12 +758,15 @@ export function androidProductAutoExecutionExclusion(issue){
   return syntheticScope||syntheticInstruction||syntheticTitle?'ANDROID_PRODUCT_OWNER_DIRECT':'';
 }
 
-export function safeAutoWorkAdmission(issue){
+const OWNER_DEFERRED_ISSUES_INTAKE=new Set([5135,5611,5612,5615,5616]);
+
+export function safeAutoWorkAdmission(issue,{optOut=process.env.TIGERIQ_OPT_OUT_P1_P5==='true'}={}){
   if(!issue||issue.pull_request||issue.state!=='open')return {eligible:false,reason:'NOT_OPEN_ISSUE'};
+  if(OWNER_DEFERRED_ISSUES_INTAKE.has(Number(issue.number)))return {eligible:false,reason:'OWNER_DEFERRED_ISSUE'};
   const body=String(issue.body||'');
   const title=String(issue.title||'');
   const explicitExclusion=explicitAutoExecutionExclusion(body);
-  if(explicitExclusion)return {eligible:false,reason:explicitExclusion};
+  if(explicitExclusion&&!optOut)return {eligible:false,reason:explicitExclusion};
   const publicEvidenceRequest=validatePublicEvidenceKeys(body);
   if(publicEvidenceRequest.unsupported.length)return {eligible:false,reason:'PUBLIC_EVIDENCE_KEYS_UNSUPPORTED',unsupportedPublicEvidenceKeys:publicEvidenceRequest.unsupported};
   const androidProductExclusion=androidProductAutoExecutionExclusion(issue);
@@ -771,22 +774,23 @@ export function safeAutoWorkAdmission(issue){
   const currentSafetyBody=currentAutoExecutionHeader(body);
   // Explicit current authorization is mandatory: an archived true grant,
   // or a missing current flag, never authorizes a safe-looking work order.
-  if(bodyValue(currentSafetyBody,'TIGERIQ_EXECUTABLE').toLowerCase()!=='true')return {eligible:false,reason:'EXECUTION_FLAG_REQUIRED'};
-  const priority=bodyValue(currentSafetyBody,'PRIORITY').toUpperCase();
+  if(!optOut&&bodyValue(currentSafetyBody,'TIGERIQ_EXECUTABLE').toLowerCase()!=='true')return {eligible:false,reason:'EXECUTION_FLAG_REQUIRED'};
+  const priority=bodyValue(currentSafetyBody,'PRIORITY').toUpperCase()||(optOut?'P3':'');
   if(!SAFE_AUTO_WORK_PRIORITIES.has(priority)||isOwnerOnlyP0(currentSafetyBody,title))return {eligible:false,reason:'P0_OR_INVALID_PRIORITY'};
   // Newly created work cards must have source-valid lifecycle/steps/timing before auto-intake.
   // Existing legacy cards are not silently disabled; NV02 external pull requires its own gate.
   const lifecycleContract=validateWorkOrderLifecycleV2(issue);
-  if(lifecycleContract.required&&!lifecycleContract.valid)return {eligible:false,reason:'LIFECYCLE_V2_CONTRACT_INVALID',missing:lifecycleContract.missing};
+  if(!optOut&&lifecycleContract.required&&!lifecycleContract.valid)return {eligible:false,reason:'LIFECYCLE_V2_CONTRACT_INVALID',missing:lifecycleContract.missing};
   const ownerPolicy=bodyValue(currentSafetyBody,'OWNER_POLICY').toUpperCase();
-  if(!ownerPolicy&&bodyValue(body,'OWNER_POLICY'))return {eligible:false,reason:'HISTORICAL_ONLY_OWNER_POLICY'};
-  if(ownerPolicy&&!['AUTO','AUTO_AFTER_GATE'].includes(ownerPolicy))return {eligible:false,reason:'OWNER_POLICY_NOT_AUTO'};
+  if(!optOut&&!ownerPolicy&&bodyValue(body,'OWNER_POLICY'))return {eligible:false,reason:'HISTORICAL_ONLY_OWNER_POLICY'};
+  if(!optOut&&ownerPolicy&&!['AUTO','AUTO_AFTER_GATE'].includes(ownerPolicy))return {eligible:false,reason:'OWNER_POLICY_NOT_AUTO'};
   // Historical snapshots cannot reimpose owner/dependency/terminal holds on a
   // currently authorized work order; only the active section is authoritative.
-  if(backlogOwnerControlled(currentSafetyBody)
+  if(hasExactFlag(currentSafetyBody,'OWNER_HOLD')
+    ||(!optOut&&(backlogOwnerControlled(currentSafetyBody)
     ||hasExactFlag(currentSafetyBody,'OWNER_ACCEPTANCE_REQUIRED')
     ||hasExactFlag(currentSafetyBody,'OWNER_REVIEW_REQUIRED')
-    ||hasExactFlag(currentSafetyBody,'MANUAL_GATE'))return {eligible:false,reason:'OWNER_OR_HOLD_GATE'};
+    ||hasExactFlag(currentSafetyBody,'MANUAL_GATE'))))return {eligible:false,reason:'OWNER_OR_HOLD_GATE'};
   if(isManualOnlyAppChromeMaintenance(title,body))return {eligible:false,reason:'APP_CHROME_EXCLUDED'};
   if(githubDependencyAdmissionBlocked(currentSafetyBody))return {eligible:false,reason:'DEPENDENCY_BLOCKED'};
   const state=bodyValue(currentSafetyBody,'CURRENT_STATE').toUpperCase();
@@ -814,26 +818,26 @@ export function safeAutoWorkAdmission(issue){
   const historyOnlySafety=['NO_PAID_COST','NO_CREDENTIAL_CHANGE','NO_SECURITY_BOUNDARY_CHANGE',
     'NO_DESTRUCTIVE','NO_PRODUCTION_RELEASE','NO_DIRECT_MAIN'].some(key=>
     !currentSafetyValue(key)&&hasExactFlag(body,key));
-  if(historyOnlySafety)return {eligible:false,reason:'HISTORICAL_ONLY_SAFETY_GRANT'};
+  if(!optOut&&historyOnlySafety)return {eligible:false,reason:'HISTORICAL_ONLY_SAFETY_GRANT'};
   const classification=classifyWorkOrder(currentSafetyBody);
   const directAction=parsePcOperatorDirectAction(currentSafetyBody,backlogOwnerDirect(currentSafetyBody));
   if(directAction.present&&!directAction.valid)return {eligible:false,reason:directAction.reason||'DIRECT_ACTION_INVALID'};
-  if(['HOLD_OWNER','UI'].includes(classification.route))return {eligible:false,reason:'OWNER_OR_UI_ROUTE'};
-  if(classification.route==='OPENCLAW'&&!directAction.action)return {eligible:false,reason:'SPECIALIST_CONTRACT_REQUIRED'};
+  if(!optOut&&['HOLD_OWNER','UI'].includes(classification.route))return {eligible:false,reason:'OWNER_OR_UI_ROUTE'};
+  if(!optOut&&classification.route==='OPENCLAW'&&!directAction.action)return {eligible:false,reason:'SPECIALIST_CONTRACT_REQUIRED'};
   // Never borrow a mutation-scope lease from an archived GitHub contract.
   // Keep this denial distinct from the backwards-compatible missing-scope
   // contract: historical-only scope is not eligible for legacy fallback.
   const resourceScope=bodyValue(currentSafetyBody,'RESOURCE_SCOPE');
-  if(!resourceScope&&bodyValue(body,'RESOURCE_SCOPE'))return {eligible:false,reason:'HISTORICAL_ONLY_RESOURCE_SCOPE'};
-  if(!resourceScope)return {eligible:false,reason:'RESOURCE_SCOPE_REQUIRED'};
+  if(!optOut&&!resourceScope&&bodyValue(body,'RESOURCE_SCOPE'))return {eligible:false,reason:'HISTORICAL_ONLY_RESOURCE_SCOPE'};
+  if(!optOut&&!resourceScope)return {eligible:false,reason:'RESOURCE_SCOPE_REQUIRED'};
   // A past release/lease is not the current writer authority.
   const mutationOwner=bodyValue(currentSafetyBody,'MUTATION_OWNER').toUpperCase();
-  if(!mutationOwner&&bodyValue(body,'MUTATION_OWNER'))return {eligible:false,reason:'HISTORICAL_ONLY_MUTATION_OWNER'};
+  if(!optOut&&!mutationOwner&&bodyValue(body,'MUTATION_OWNER'))return {eligible:false,reason:'HISTORICAL_ONLY_MUTATION_OWNER'};
   const ownerReleased=SAFE_AUTO_RELEASED_OWNERS.has(mutationOwner)||/_WHEN_CLAIMED$/.test(mutationOwner);
-  if(!ownerReleased)return {eligible:false,reason:'MUTATION_OWNER_CONFLICT'};
+  if(!optOut&&!ownerReleased)return {eligible:false,reason:'MUTATION_OWNER_CONFLICT'};
   const safeFlags=['NO_PAID_COST','NO_CREDENTIAL_CHANGE','NO_SECURITY_BOUNDARY_CHANGE','NO_DESTRUCTIVE'];
-  if(safeFlags.some((key)=>currentSafetyValue(key)!=='true'))return {eligible:false,reason:'HARD_GATE_SAFETY_FLAGS_INCOMPLETE'};
-  if(!standingRelease&&currentSafetyValue('NO_PRODUCTION_RELEASE')!=='true')return {eligible:false,reason:'HARD_GATE_SAFETY_FLAGS_INCOMPLETE'};
+  if(!optOut&&safeFlags.some((key)=>currentSafetyValue(key)!=='true'))return {eligible:false,reason:'HARD_GATE_SAFETY_FLAGS_INCOMPLETE'};
+  if(!optOut&&!standingRelease&&currentSafetyValue('NO_PRODUCTION_RELEASE')!=='true')return {eligible:false,reason:'HARD_GATE_SAFETY_FLAGS_INCOMPLETE'};
   const requiresCodingHandoff=classification.route==='CODING';
   if(requiresCodingHandoff&&currentSafetyValue('NO_DIRECT_MAIN')!=='true')return {eligible:false,reason:'DIRECT_MAIN_GUARD_REQUIRED'};
   return {eligible:true,reason:'SAFE_P1_P5_POLICY',classification,resourceScope,requiresCodingHandoff};

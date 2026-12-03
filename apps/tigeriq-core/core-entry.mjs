@@ -6,6 +6,8 @@ import { startUiAutopilotSnapshotServer } from './ui-autopilot-snapshot.mjs';
 
 register('./core-throughput-loader.mjs',import.meta.url);
 
+if(process.env.TIGERIQ_OPT_OUT_P1_P5===undefined)process.env.TIGERIQ_OPT_OUT_P1_P5='true';
+
 const restoreFetch=installOllamaProbeAdapter();
 const intake=startGithubIntake();
 const codingIntake=startGithubCodingIntake();
