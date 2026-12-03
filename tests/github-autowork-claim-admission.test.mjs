@@ -54,7 +54,7 @@ test('empty/missing/malformed GitHub auto-work allowlists deny before DB or leas
 
 test('a future canonical allowed employee passes the fence but still needs normal candidate selection',async()=>{
   const {claim,pool}=makeClaim({baseline:['NV09']});
-  const result=await claim('coding','JOB-allowed',[],{taskKind:'github_api_autowork',employeeAllowlist:['NV09'],preferredEmployeeId:'NV09'});
+  const result=await claim('coding','JOB-allowed',[],{taskKind:'github_api_autowork',employeeAllowlist:['NV09'],preferredEmployeeId:'NV09',localInferenceSlotHeld:true});
   assert.equal(result,null);
   assert.equal(pool.queryCalls.length,1,'allowed roster proceeds to normal candidate read');
   assert.equal(pool.connectCalls,0,'no resource row means no claim transaction');
@@ -62,7 +62,7 @@ test('a future canonical allowed employee passes the fence but still needs norma
 
 test('non-GitHub coding retains its existing admission path',async()=>{
   const {claim,pool}=makeClaim();
-  const result=await claim('coding','JOB-normal',[],{taskKind:'coding'});
+  const result=await claim('coding','JOB-normal',[],{taskKind:'coding',localInferenceSlotHeld:true});
   assert.equal(result,null);
   assert.equal(pool.queryCalls.length,1,'non-autowork path is not blocked by this fence');
   assert.equal(pool.connectCalls,0);
