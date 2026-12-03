@@ -28,6 +28,10 @@ test('direct probe, routed inference, and research summary fail closed for NV10'
 test('API Doctor scan and scheduler do not run while NV10 is owner-stopped',()=>{
   const scan=core.slice(core.indexOf('async function runApiDoctorScan(){'),core.indexOf('async function apiDoctorTelemetry(){'));
   assert.match(scan,/if\(isOwnerStoppedEmployee\(OLLAMA_EMPLOYEE_ID\)\)return/);
+  assert.match(core,/async function runApiDoctorAnalysisJob\(items,scanSignature\)\{\s*if\(isOwnerStoppedEmployee/);
+  assert.match(core,/async function runApiDoctorAnalysisJobInSlot\(items,scanSignature\)\{\s*if\(isOwnerStoppedEmployee/);
+  const validation=core.slice(core.indexOf('async function runApiDoctorPostRepairValidation('),core.indexOf('function apiDoctorGithubHeaders('));
+  assert.match(validation,/if\(isOwnerStoppedEmployee\(r\.id\)\)return/);
   assert.match(core,/if\(!isOwnerStoppedEmployee\(OLLAMA_EMPLOYEE_ID\)&&!apiDoctorScanRunning/);
   assert.match(doctor,/return String\(employeeId\|\|''\)\.trim\(\)\.toUpperCase\(\)!=='NV10'/);
 });

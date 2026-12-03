@@ -1471,6 +1471,7 @@ async function apiDoctorPostRepairValidationAttempts(resourceId,handoffAt){
 async function runApiDoctorPostRepairValidation(resource,existingHandoff){
   const r=resources.find(x=>x.resourceId===resource.resource_id);
   if(!r)return {ok:false,reason:'resource_definition_missing'};
+  if(isOwnerStoppedEmployee(r.id))return {ok:false,reason:'owner_stopped'};
   const signature=String(existingHandoff?.data?.signature||'');
   const id=`API-VAL-${randomUUID()}`;
   const prompt='Provide one short useful sentence confirming this provider can complete a normal TigerIQ Core reasoning request.';
@@ -1791,18 +1792,19 @@ async function invokeApiDoctorLocal(prompt,model){
   return parseApiDoctorDecision(body?.response||'');
 }
 async function runApiDoctorAnalysisJob(items,scanSignature){
+  if(isOwnerStoppedEmployee(OLLAMA_EMPLOYEE_ID))return {skipped:'OWNER_STOPPED_NV10'};
   // API Doctor is background work. Defer on another local NV's active inference;
   // do not create a failed Doctor job or burn provider retry budgets.
   try { return await withPc01LocalInferenceSlot(pool,()=>runApiDoctorAnalysisJobInSlot(items,scanSignature),{waitMs:0}); }
   catch(error){if(localInferenceBusy(error))return {skipped:'local_inference_busy'};throw error;}
 }
 async function runApiDoctorAnalysisJobInSlot(items,scanSignature){
+  if(isOwnerStoppedEmployee(OLLAMA_EMPLOYEE_ID))return {skipped:'OWNER_STOPPED_NV10'};
   const recent=(await pool.query("select 1 from tigeriq_events where type in ('API_DOCTOR_ANALYSIS_DONE','API_DOCTOR_ANALYSIS_FAILED') and data->>'signature'=$1 and ts>now()-($2::text||' milliseconds')::interval limit 1",[scanSignature,String(Math.max(API_DOCTOR_ANALYSIS_DEDUPE_MS,API_DOCTOR_SAME_STATE_WINDOW_MS))])).rows[0];
   if(recent)return {skipped:'deduped'};
   const recentUnavailable=(await pool.query("select 1 from tigeriq_events where type='API_DOCTOR_ANALYSIS_SKIPPED' and data->>'signature'=$1 and data->>'reason'='nv10_unavailable' and ts>now()-($2::text||' milliseconds')::interval limit 1",[scanSignature,String(API_DOCTOR_ANALYSIS_DEDUPE_MS)])).rows[0];
   if(recentUnavailable)return {skipped:'deduped_nv10_unavailable'};
-  // NV10 is the sole local coordinator for github_api_autowork.
-  // Avoid starving accepted Owner work with recurring optional API Doctor inference.
+  // NV10 is Owner-stopped; no optional API Doctor inference may be scheduled.
   // Only a dispatchable, due, still-active work item can defer diagnostics.
   const localBacklog=(await pool.query(`
     select count(*)::int as pending from tigeriq_jobs j

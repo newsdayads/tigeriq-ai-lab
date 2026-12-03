@@ -840,6 +840,7 @@ describe('#1255 routing/runtime integration',()=>{
     expect(core).toContain("nv10Resource.capabilities = [];");
     expect(core).toContain("nv10Resource.enabled = false;");
     expect(core).toContain("if(isOwnerStoppedEmployee(OLLAMA_EMPLOYEE_ID))return {ok:false,skipped:'OWNER_STOPPED_NV10'}");
+    expect(core).toContain("if(isOwnerStoppedEmployee(r.id))return {ok:false,reason:'owner_stopped'}");
     expect(core).toContain('apiDoctorLocalRefreshHealth({');
     expect(core).toContain("type in ('RESOURCE_SUCCESS','RESOURCE_FAILURE')");
     expect(core).toContain("coalesce(task_kind,'')<>'probe'");
