@@ -66,6 +66,13 @@ describe('#1255 NV10 API Doctor policy',()=>{
     expect(scan).toContain('const scanSignature=apiDoctorScanSignature(analysisCandidates);');
   });
 
+  it('denies owner-stopped NV10 for every capability while leaving other workers eligible',()=>{
+    for(const capability of ['general','reasoning','review',API_DOCTOR_CAPABILITY]){
+      expect(apiDoctorResourceEligibleForCapability({employeeId:'NV10',healthState:'READY',capability})).toBe(false);
+    }
+    expect(apiDoctorResourceEligibleForCapability({employeeId:'NV11',healthState:'READY',capability:'general'})).toBe(true);
+  });
+
   it('keeps distinct NV/provider signatures and dedupes only the same API scan state',()=>{
     const nv11={employeeId:'NV11',provider:'groq',action:'probe',failureClass:'rate_limit'};
     const nv12={employeeId:'NV12',provider:'cerebras',action:'probe',failureClass:'rate_limit'};

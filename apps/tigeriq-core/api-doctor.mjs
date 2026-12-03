@@ -70,9 +70,8 @@ export function apiDoctorResourceEligibleForCapability({
   healthState='READY',
   capability='general',
 }={}){
-  if(String(employeeId||'').trim().toUpperCase()!=='NV10')return true;
-  if(String(capability||'').trim().toLowerCase()===API_DOCTOR_CAPABILITY)return true;
-  return ['READY','ONLINE'].includes(String(healthState||'').trim().toUpperCase());
+  // Registry V63 owner stop overrides every capability, including API Doctor.
+  return String(employeeId||'').trim().toUpperCase()!=='NV10';
 }
 
 export function apiDoctorHealthEvidenceEvents(events=[]){
