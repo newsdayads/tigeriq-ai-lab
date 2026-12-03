@@ -529,7 +529,8 @@ export async function materializeGithubCodingIssues({pool,fetchImpl=fetch,owner=
     }
     if(hasDispatchMarker&&!completedReopenKey){
       const priorObj=(laneStatus?.objectives||[]).find(x=>String(x?.objective||'').includes(`GITHUB-ISSUE-${spec.number}`)||String(x?.objective||'').includes(`issue #${spec.number}:`));
-      const priorFailedResource=priorObj&&String(priorObj.status||'').toLowerCase()==='failed'&&/AI_RESOURCES_UNAVAILABLE/i.test(String(priorObj.failure?.code||priorObj.failure||priorObj.objective||''));
+      const priorStatus=String(priorObj?.status||'').toLowerCase();
+      const priorFailedResource=priorObj&&['failed','blocked'].includes(priorStatus)&&/AI_RESOURCES_UNAVAILABLE/i.test(String(priorObj.failure?.code||priorObj.failure||priorObj.objective||''));
       const freeList=Array.isArray(laneStatus?.freeAiResources)?laneStatus.freeAiResources:[];
       if(priorFailedResource&&freeList.length){
         const recoveryKey=`RESOURCE_RECOVERED:${freeList.slice().sort().join(',')}`;
