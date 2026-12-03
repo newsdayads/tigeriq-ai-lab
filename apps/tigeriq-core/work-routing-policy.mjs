@@ -50,7 +50,6 @@ function reviewSpecialistRoute(body,workerId){
   const fallbackEmployee=employee(bodyValue(body,'REVIEW_FALLBACK_EMPLOYEE'));
   const fallbackReason=String(bodyValue(body,'REVIEW_FALLBACK_REASON')||'').trim();
   if(ownerReviewer===id)return {allowed:true,reason:'OWNER_EXPLICIT_REVIEWER'};
-  if(id==='NV10'&&['API_DOCTOR','SRE'].includes(specialty))return {allowed:true,reason:'NV10_SPECIALIZED_'+specialty};
   if(id!=='NV10'&&fallbackEmployee===id&&fallbackReason)return {allowed:true,reason:'NV03_UNAVAILABLE_FALLBACK:'+fallbackReason};
   return {allowed:false,reason:'GENERIC_REVIEW_NV03_PRIMARY'};
 }
