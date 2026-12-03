@@ -25,53 +25,86 @@ const pathPattern=/^[A-Za-z0-9._/-]{1,220}$/;
 function managerInventoryPath(s){
   return pathPattern.test(s)&&!s.startsWith('/')&&!s.endsWith('/')&&!s.includes('..');
 }
-export function compactCodingManagerPrompt(prompt){
+function isNv08CodingManagerPrompt(prompt){
+  const value=String(prompt??'');
+  return value.startsWith(CODING_MANAGER_PREFIX)&&!value.includes('OWNER_P0_CODING_STEP_PACKET_REQUIRED=true');
+}
+function managerPolicyError(reason){
+  const error=new Error(`NV08_CONTEXT_${reason}`);
+  error.code=`NV08_CONTEXT_${reason}`;
+  error.kind='policy';
+  return error;
+}
+export function compactCodingManagerPrompt(prompt,{requiredExistingPaths,newFilePaths=[]}={}){
   const original=String(prompt??'');
-  if(!original.startsWith(CODING_MANAGER_PREFIX)||original.includes('OWNER_P0_CODING_STEP_PACKET_REQUIRED=true'))
+  if(!isNv08CodingManagerPrompt(original))
     return {prompt:original,applied:false,reason:'NOT_SCOPED_NORMAL_CODING_MANAGER'};
   const boundary=original.indexOf(CODING_MANAGER_BOUNDARY,CODING_MANAGER_PREFIX.length);
-  if(boundary<0) return {prompt:original,applied:false,reason:'BOUNDARY_MISSING'};
+  if(boundary<0)return {prompt:original,applied:false,reason:'BOUNDARY_MISSING'};
   const inventory=original.slice(CODING_MANAGER_PREFIX.length,boundary);
   const tail=original.slice(boundary);
   const raw=inventory?inventory.split('\n'):[];
-  // The upstream inventory may be cut at 45,000 characters mid-path.
-  if(inventory.length===45000)raw.pop();
+  const inventoryWasCut=inventory.length===45000;
+  if(inventoryWasCut)raw.pop();
   if(raw.some(x=>!managerInventoryPath(x)))return {prompt:original,applied:false,reason:'INVENTORY_INVALID'};
+  if(requiredExistingPaths===undefined)return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATHS_UNAVAILABLE'};
+  if(!Array.isArray(requiredExistingPaths)||!Array.isArray(newFilePaths))
+    return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATHS_INVALID'};
+  const typedPaths=[...requiredExistingPaths,...newFilePaths];
+  if(typedPaths.some(x=>typeof x!=='string'||!managerInventoryPath(x)))
+    return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATHS_INVALID'};
+  const required=[...new Set(requiredExistingPaths)];
+  const newFiles=new Set(newFilePaths);
+  if(required.some(x=>newFiles.has(x)))
+    return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATHS_INVALID'};
   const paths=[...new Set(raw)];
-  if(byteLength(original)<=INPUT_BYTE_CAP&&inventory.length!==45000)
+  if(required.some(x=>!paths.includes(x)))
+    return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATH_MISSING'};
+  if(byteLength(original)<=INPUT_BYTE_CAP&&!inventoryWasCut)
     return {prompt:original,applied:false,reason:'ALREADY_BOUNDED'};
   const marker='[Selected existing repository paths; other files omitted. Use only exact paths within canonical scope.]\n';
   const remaining=INPUT_BYTE_CAP-byteLength(CODING_MANAGER_PREFIX+marker+tail);
   if(remaining<0)return {prompt:original,applied:false,reason:'MANDATORY_CONTEXT_TOO_LARGE'};
-  // Exact path references win. Rank only optional inventory; never rewrite
-  // the mandatory tail or fabricate a filename. Tie-break by original order.
   const objective=tail.split('\nDependencies and backlog eligibility were already validated by Core')[0];
-  const mentioned=new Set((objective.match(/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+/g)||[]));
+  const mentioned=new Set((objective.match(/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+/g)||[]).filter(x=>!newFiles.has(x)));
   const words=new Set((objective.toLowerCase().match(/[a-z0-9]{4,}/g)||[]).filter(x=>!['work','owner','core','true','false','source','file','paths','path','main','scope','test','tests','github','allow','return','only','must','coding','manager','project','system','required'].includes(x)));
-  const ranked=paths.map((p,i)=>({p,i,exact:mentioned.has(p),score:p.toLowerCase().split(/[^a-z0-9]+/).reduce((n,w)=>n+(words.has(w)?1:0),0)}))
-    .sort((a,b)=>Number(b.exact)-Number(a.exact)||b.score-a.score||a.i-b.i);
-  // No model call with an incomplete explicitly named set: leave candidate
-  // unapplied for caller-side escalation instead of silently dropping it.
-  const required=ranked.filter(x=>x.exact).map(x=>x.p);
-  if(byteLength(required.join('\n'))>remaining)return {prompt:original,applied:false,reason:'EXPLICIT_PATHS_TOO_LARGE'};
+  const requiredSet=new Set(required);
+  const ranked=paths.map((p,i)=>({p,i,exact:mentioned.has(p)||requiredSet.has(p),score:p.toLowerCase().split(/[^a-z0-9]+/).reduce((n,w)=>n+(words.has(w)?1:0),0)}))
+    .sort((x,y)=>Number(y.exact)-Number(x.exact)||y.score-x.score||x.i-y.i);
+  if(byteLength(required.join('\n'))>remaining)
+    return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATHS_TOO_LARGE'};
   const selected=[];let used=0;
   for(const row of ranked){
+    if(selected.includes(row.p))continue;
     const size=byteLength(row.p)+(selected.length?1:0);
-    if(used+size>remaining){if(row.exact)return {prompt:original,applied:false,reason:'EXPLICIT_PATHS_TOO_LARGE'};continue;}
+    if(used+size>remaining){
+      if(requiredSet.has(row.p))return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATHS_TOO_LARGE'};
+      if(row.exact)return {prompt:original,applied:false,reason:'EXPLICIT_PATHS_TOO_LARGE'};
+      continue;
+    }
     selected.push(row.p);used+=size;
   }
-  if(paths.length&&!selected.length)return {prompt:original,applied:false,reason:'NO_PATH_FITS'};
+  if(paths.length&&!selected.length&&!newFiles.size)
+    return {prompt:original,applied:false,reason:'NO_PATH_FITS'};
+  if(required.some(x=>!selected.includes(x)))
+    return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATH_MISSING'};
   const next=CODING_MANAGER_PREFIX+marker+selected.join('\n')+tail;
-  return {prompt:next,applied:true,reason:'INVENTORY_COMPACTED',inputBytes:byteLength(original),outputBytes:byteLength(next),selectedPaths:selected.length,originalPaths:paths.length};
+  return {prompt:next,applied:true,reason:'INVENTORY_COMPACTED',inputBytes:byteLength(original),outputBytes:byteLength(next),selectedPaths:selected.length,originalPaths:paths.length,requiredExistingPaths:required.length};
 }
-export function managerLocalRequestBody(model,prompt,{compactCodingContext=process.env.TIGERIQ_NV08_COMPACT_CODING_CONTEXT==='true'}={}){
-  // Disabled by default. Enable only through the authorized NV08 runtime
-  // configuration after native A/B acceptance; never use a cloud fallback.
+export function managerLocalRequestBody(model,prompt,{compactCodingContext=process.env.TIGERIQ_NV08_COMPACT_CODING_CONTEXT==='true',requiredExistingPaths,newFilePaths=[]}={}){
+  // Disabled by default. When enabled, invalid or incomplete context is a
+  // policy stop before HTTP inference; never send the oversized original as fallback.
   const original=String(prompt||'');
-  const candidate=compactCodingContext===true?compactCodingManagerPrompt(original):null;
+  let requestPrompt=original;
+  if(compactCodingContext===true){
+    const candidate=compactCodingManagerPrompt(original,{requiredExistingPaths,newFilePaths});
+    if(candidate.applied===true)requestPrompt=candidate.prompt;
+    else if(!['NOT_SCOPED_NORMAL_CODING_MANAGER','ALREADY_BOUNDED'].includes(candidate.reason))
+      throw managerPolicyError(candidate.reason);
+  }
   return {
     model:String(model||'qwen3:4b'),
-    prompt:candidate?.applied===true?candidate.prompt:original,
+    prompt:requestPrompt,
     stream:false,
     think:false,
     format:'json',
@@ -129,7 +162,7 @@ function parseableJsonObjects(text){
   return out;
 }
 
-export function parseManagerJson(text){
+export function parseManagerJson(text,{requireNonblank=false}={}){
   const raw=String(text||'').trim();
   const clean=raw.replace(/^\`\`\`(?:json)?\s*/i,'').replace(/\s*\`\`\`$/,'').trim();
   if(!clean)throw managerError('MANAGER_JSON_MISSING');
@@ -142,7 +175,7 @@ export function parseManagerJson(text){
   }
   if(!value||typeof value!=='object'||Array.isArray(value))throw managerError('MANAGER_SCHEMA_INVALID');
   if(!['continue','complete','blocked'].includes(value.status))throw managerError('MANAGER_STATUS_INVALID');
-  if(typeof value.summary!=='string')throw managerError('MANAGER_SCHEMA_INVALID');
+  if(typeof value.summary!=='string'||(requireNonblank&&!value.summary.trim()))throw managerError('MANAGER_SCHEMA_INVALID');
   let jobs = [];
   if (value.status === 'continue') {
     if (!Array.isArray(value.jobs) || value.jobs.length < 1 || value.jobs.length > 3) {
@@ -156,7 +189,7 @@ export function parseManagerJson(text){
     jobs = [];
   }
   for(const job of jobs){
-    if(!job||typeof job!=='object'||typeof job.title!=='string'||typeof job.prompt!=='string')throw managerError('MANAGER_SCHEMA_INVALID');
+    if(!job||typeof job!=='object'||typeof job.title!=='string'||typeof job.prompt!=='string'||(requireNonblank&&(!job.title.trim()||!job.prompt.trim())))throw managerError('MANAGER_SCHEMA_INVALID');
     if(job.capability!==undefined&&!['general','reasoning','review','pc_operator'].includes(job.capability))throw managerError('MANAGER_SCHEMA_INVALID');
   }
   return {...value,jobs};
@@ -177,15 +210,15 @@ export async function runBoundedManagerDecision({prompt,acquire,invoke,onSuccess
     for(let attempt=0;attempt<2;attempt++){
       try{
         const text=await invoke(resource,attempt===0?prompt:strictManagerRetryPrompt(prompt));
-        const decision=parseManagerJson(text);
+        const decision=parseManagerJson(text,{requireNonblank:resourceId==='NV08'&&isNv08CodingManagerPrompt(prompt)});
         await onSuccess?.(resource,{attempt:attempt+1,text});
         return {decision,resource,failures,providerAttempts:providerIndex+1,outputAttempts:attempt+1};
       }catch(error){
         const retryable=isRetryableManagerOutputError(error);
         failures.push({employeeId:resourceId,attempt:attempt+1,kind:error?.kind||'invalid_response',message:String(error?.code||error?.message||error)});
         if(retryable&&attempt===0){await onRetry?.(resource,error,{attempt:1});continue;}
-        const failureResult=await onFailure?.(resource,error,{attempt:attempt+1,retryable});
-        if(failureResult?.stop===true||failureResult?.policy?.stop===true){
+        const failureResult=await onFailure?.(resource,error,{attempt:attempt+1,retryable,policy:error?.kind==='policy'});
+        if(error?.kind==='policy'||failureResult?.stop===true||failureResult?.policy?.stop===true){
           return {
             decision:{status:'blocked',summary:'manager decision stopped by resource failure policy',jobs:[]},
             resource:null,
