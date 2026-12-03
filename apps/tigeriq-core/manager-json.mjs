@@ -64,12 +64,14 @@ export function compactCodingManagerPrompt(prompt){
   const next=CODING_MANAGER_PREFIX+marker+selected.join('\n')+tail;
   return {prompt:next,applied:true,reason:'INVENTORY_COMPACTED',inputBytes:byteLength(original),outputBytes:byteLength(next),selectedPaths:selected.length,originalPaths:paths.length};
 }
-export function managerLocalRequestBody(model,prompt){
-  // Keep existing runtime behavior until a native A/B canary accepts this
-  // candidate. Expose the deterministic candidate for isolated measurement.
+export function managerLocalRequestBody(model,prompt,{compactCodingContext=process.env.TIGERIQ_NV08_COMPACT_CODING_CONTEXT==='true'}={}){
+  // Disabled by default. Enable only through the authorized NV08 runtime
+  // configuration after native A/B acceptance; never use a cloud fallback.
+  const original=String(prompt||'');
+  const candidate=compactCodingContext===true?compactCodingManagerPrompt(original):null;
   return {
     model:String(model||'qwen3:4b'),
-    prompt:String(prompt||''),
+    prompt:candidate?.applied===true?candidate.prompt:original,
     stream:false,
     think:false,
     format:'json',
