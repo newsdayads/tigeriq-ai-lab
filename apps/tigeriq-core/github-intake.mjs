@@ -1768,7 +1768,14 @@ async function coreFallbackReleaseEligible(pool,row){
 // Active objectives must not outlive a canonical hard denial. Do not retire on
 // transient WAIT/DEPENDENCY/RESOURCE states, which have their own rearm policy.
 export function activeGithubObjectiveSourceExclusion(issue){
-  if(scopedReadOnlyStepIssue(issue))return '';
+  const scopedStep=scopedReadOnlyStepIssue(issue);
+  if(scopedStep){
+    const scopedAdmission=safeAutoWorkAdmission(scopedStep);
+    if(scopedAdmission.eligible)return '';
+    if(scopedAdmission.reason==='OWNER_OR_UI_ROUTE')
+      return 'SCOPED_STEP_ADMISSION_DENIED:OWNER_OR_UI_ROUTE';
+    return '';
+  }
   const body=String(issue?.body||'');
   const explicitExclusion=explicitAutoExecutionExclusion(body);
   if(explicitExclusion)return explicitExclusion;
