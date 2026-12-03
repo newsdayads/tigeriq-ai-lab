@@ -160,7 +160,7 @@ test('bounded inference exposes ERROR when timeout settle cannot be confirmed', 
   assert.strictEqual(getRegisteredModels().find(x=>x.employee_id==='NV09').health,HEALTH_STATES.ERROR);
 });
 
-test('Core wires NV09 as isolated on-demand local coder without changing NV10',()=>{
+test('Core keeps NV09 isolated and preserves the NV10 Owner pause',()=>{
   const core=readFileSync(new URL('../apps/tigeriq-core/core.mjs',import.meta.url),'utf8');
   assert.match(core,/const NV09_TIMEOUT_MS/);
   assert.match(core,/R\(NV09_EMPLOYEE_ID,'Core AI Coder · Ollama Qwen3.5 9B','ollama',NV09_MODEL/);

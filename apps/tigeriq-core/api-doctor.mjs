@@ -65,11 +65,7 @@ export function apiDoctorLocalRefreshHealth({
   return String(latestFunctionalEvent||'').toUpperCase()==='RESOURCE_SUCCESS'?'ONLINE':'READY';
 }
 
-export function apiDoctorResourceEligibleForCapability({
-  employeeId='',
-  healthState='READY',
-  capability='general',
-}={}){
+export function apiDoctorResourceEligibleForCapability({employeeId=''}={}){
   // Registry V63 owner stop overrides every capability, including API Doctor.
   return String(employeeId||'').trim().toUpperCase()!=='NV10';
 }

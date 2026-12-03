@@ -96,7 +96,7 @@ test('NV08 is manager-only and cannot receive general/review/coding work',()=>{
   }
 });
 
-test('NV08 and NV10 have distinct IDs, NV08 is no longer retired in roster',()=>{
+test('NV08 and NV10 identities remain distinct while NV10 history is retained',()=>{
   assert.match(source,/CORE_MANAGER_EMPLOYEE_ID = 'NV08'/);
   assert.match(source,/OLLAMA_EMPLOYEE_ID = 'NV10'/);
   const roster=completeRoster(new Map([

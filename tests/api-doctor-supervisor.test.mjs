@@ -835,7 +835,7 @@ describe('#1255 routing/runtime integration',()=>{
     expect(core).toContain("managerGenerationConfig?{generationConfig:managerGenerationConfig}:{}");
   });
 
-  it('wires the autonomous scan, low-token think=false NV10 job, durable handoff and telemetry',()=>{
+  it('keeps diagnostic helpers but hard-stops API Doctor scan under the NV10 Owner pause',()=>{
     const core=readFileSync(new URL('../apps/tigeriq-core/core.mjs',import.meta.url),'utf8');
     expect(core).toContain("nv10Resource.capabilities = [];");
     expect(core).toContain("nv10Resource.enabled = false;");

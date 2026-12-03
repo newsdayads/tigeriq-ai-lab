@@ -34,7 +34,7 @@ test('NV08/NV09/NV10 share one atomic inference slot; occupied returns busy',asy
   assert.equal(await withPc01LocalInferenceSlot(pool,async()=> 'NV09',{waitMs:0}),'NV09');
   assert.equal(pool.state.releases,2);
 });
-test('inference failure releases slot so NV10 can continue',async()=>{
+test('inference failure releases the shared slot after an existing invocation',async()=>{
   const pool=fakePool();
   await assert.rejects(withPc01LocalInferenceSlot(pool,async()=>{throw new Error('MODEL_TIMEOUT')}),/MODEL_TIMEOUT/);
   assert.equal(await withPc01LocalInferenceSlot(pool,async()=> 'NV10'),'NV10');
