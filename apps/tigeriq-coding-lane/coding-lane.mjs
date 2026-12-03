@@ -8,6 +8,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {Pool} from 'pg';
 import {withPc01LocalInferenceSlot} from '../tigeriq-core/pc01-local-inference-slot.mjs';
 import {invokeNv09PreferredLocal,nv09PolystrataMode,nv09PolystrataEnabled,NV09_POLYSTRATA_MODEL} from './nv09-polystrata.mjs';
+import {assertNv21CoreTargetNotAdmitted,isNv21CoreTarget} from './nv21-core-admission-guard.mjs';
 import {branchName,checkGateState,extractCanonicalAllowedPaths,isRetryableAiError,parseJsonObject,safeRepoPath,validateChanges} from './policy.mjs';
 import {assertSafeFileChange} from './safety-guard.mjs';
 import {compactPromptForChanges,currentFilesFromPrompt,expandCompactChanges,installAiJsonTransport,parseModelJson} from './ai-json-transport.mjs';
@@ -342,7 +343,7 @@ export function enforceR12SelfHealCanaryChanges({objective='',instruction='',cha
 }
 
 export function validateObjectiveRoutingInput({targetEmployee=null,currentPr=null,targetHead=null}={}){
-  const employee=String(targetEmployee||'').trim().toUpperCase();
+  const employee=assertNv21CoreTargetNotAdmitted(targetEmployee);
   if(employee&&!/^NV\d{2,3}$/.test(employee)){
     const e=new Error('CODING_TARGET_EMPLOYEE_INVALID');e.code='CODING_TARGET_EMPLOYEE_INVALID';throw e;
   }
@@ -1373,6 +1374,10 @@ export function managerBlockKind(summary=''){
 async function managerTick(){
   const q=await pool.query("select * from tigeriq_coding_objectives where status='active' and (next_attempt_at is null or next_attempt_at<=now()) and not exists(select 1 from tigeriq_coding_jobs j where j.objective_id=tigeriq_coding_objectives.id and j.status in ('queued','running','review','waiting_ci','waiting_resource','waiting_owner')) order by case priority when 'P0' then 0 when 'P1' then 1 else 2 end,created_at limit 1");
   const o=q.rows[0];if(!o)return;
+  if(isNv21CoreTarget(o.target_employee)){
+    await pool.query("update tigeriq_coding_objectives set status='blocked',summary=$2,next_attempt_at=null,updated_at=now() where id=$1 and status='active'",[o.id,'NV21 requires native Core admission and lease binding; stale direct Coding Lane objective denied.']);
+    return;
+  }
   try{
     await assertCanonicalSourceWorkOrderExecutable(o.objective);
   }catch(error){
@@ -2052,6 +2057,7 @@ async function reviewPr(reviewer,j,diff,implementerId,extraExclude=[],canonicalO
      summary:'PR #{PR} technically verified at '+sha+'; waiting for Owner release authorization'};
  }
 async function runJob(j){
+  assertNv21CoreTargetNotAdmitted(j.target_employee_id);
   await refreshCoreResourceHealth();
   j.paths=Array.isArray(j.paths)?j.paths:j.paths||[];
   const objectiveRow=(await pool.query('select objective from tigeriq_coding_objectives where id=$1',[j.objective_id])).rows[0];
