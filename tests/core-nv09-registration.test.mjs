@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
+import { periodicLocalProbeMode } from '../apps/tigeriq-core/local-work-admission.mjs';
 import {
   HEALTH_STATES,
   NV09_EMPLOYEE_ID,
@@ -168,7 +169,9 @@ test('Core keeps NV09 isolated and preserves the NV10 Owner pause',()=>{
   assert.match(core,/nv09Resource\.runtimeBinding = 'ollama_on_demand'/);
   assert.match(core,/const resources = \[\s*nv08Resource,\s*nv09Resource,\s*nv10Resource,/);
   assert.match(core,/employee_id not in \(\$1,\$2,\$3\)/);
-  assert.match(core,/if\(row\.runtime_binding==='ollama_on_demand'\)continue/);
+  assert.match(core,/if\(isOwnerStoppedEmployee\(row\.employee_id\)\|\|periodicLocalProbeMode\(row\)==='metadata_only'\)continue/);
+  assert.equal(periodicLocalProbeMode({runtime_binding:'ollama_on_demand'}),'metadata_only');
+  assert.equal(periodicLocalProbeMode({employee_id:'NV09',provider:'ollama',runtime_binding:'ollama_on_demand'}),'metadata_only');
   assert.match(core,/url\.pathname==='\/api\/nv09\/canary'/);
   assert.match(core,/event\('NV09_CANARY_PASS'/);
   assert.match(core,/if\(r\.work_state==='ON_DEMAND'\) return 'ON_DEMAND'/);
