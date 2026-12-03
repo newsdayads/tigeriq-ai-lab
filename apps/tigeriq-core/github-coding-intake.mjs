@@ -163,38 +163,47 @@ export function codingScopesOverlap(a,b){
   return overlaps(a.paths||[],b.paths||[]);
 }
 
-export function parseCodingIssue(issue){
+const OWNER_DEFERRED_ISSUES=new Set([5135,5611,5612,5615,5616]);
+
+export function parseCodingIssue(issue,{optOut=process.env.TIGERIQ_OPT_OUT_P1_P5==='true'}={}){
   if(!issue||issue.pull_request||issue.state!=='open')return null;
   const body=String(issue.body||'');
   const header=canonicalCodingHeader(body);
-  if(chatMutationOwnerPlan(header,issue.title).owner==='VY')return null;
-  if(isOwnerOnlyP0(header,issue.title)||backlogOwnerControlled(header))return null;
+  const labels=(Array.isArray(issue.labels)?issue.labels:[]).map(l=>String(typeof l==='string'?l:l?.name||'').toLowerCase());
+  if(OWNER_DEFERRED_ISSUES.has(Number(issue.number)))return null;
+  if(labels.includes('tigeriq:hold')||labels.includes('tigeriq:terminal-blocked'))return null;
+  if(exactFlag(header,'OWNER_HOLD','true'))return null;
+  if(isOwnerOnlyP0(header,issue.title))return null;
+  if(!optOut&&(chatMutationOwnerPlan(header,issue.title).owner==='VY'||backlogOwnerControlled(header)))return null;
   // Closed/terminal canonical work and explicit current queue exclusions must
   // not be revived by the presence of historical executable=true flags.
   const autoQueue=currentCodingValue(body,'AUTO_QUEUE').toUpperCase();
   const state=currentCodingValue(body,'CURRENT_STATE').toUpperCase();
   const legacyState=currentCodingValue(body,'STATE').toUpperCase();
-  if(autoQueue==='EXCLUDED'||autoQueue.startsWith('EXCLUDED_'))return null;
+  if(!optOut&&(autoQueue==='EXCLUDED'||autoQueue.startsWith('EXCLUDED_')))return null;
   const displayState=currentCodingValue(body,'DISPLAY_STATE').toUpperCase();
   // A Canonical Work Order awaiting independent review or physical-device
   // evidence is not eligible for Coding Lane dispatch or retry.
-  if(/^(?:EXTERNAL_WAIT|WAIT_EXTERNAL|SOURCE_VERIFIED_WAIT|WAIT_GO_DECISION)(?:_|$)/.test(state)
-    ||/^(?:WAIT_DEPENDENCY|EXTERNAL_WAIT)(?:_|$)/.test(displayState))return null;
+  if(!optOut&&(/^(?:EXTERNAL_WAIT|WAIT_EXTERNAL|SOURCE_VERIFIED_WAIT|WAIT_GO_DECISION)(?:_|$)/.test(state)
+    ||/^(?:WAIT_DEPENDENCY|EXTERNAL_WAIT)(?:_|$)/.test(displayState)))return null;
   if(/^(?:SUPERSEDED|CANCELLED|CANCELED)(?:_|$)/.test(legacyState)
     ||/^(?:DONE|COMPLETED|TERMINAL|FAILED|CANCELLED|CANCELED|CLOSED|SUPERSEDED|NOT_PLANNED)(?:_|$)/.test(state)
     ||currentCodingValue(body,'SUPERSEDED_BY')
     ||currentCodingValue(body,'SUPERSEDED'))return null;
   if(currentCodingValue(body,'NO_SECURITY_BOUNDARY_CHANGE').toLowerCase()==='false')return null;
+  if(currentCodingValue(body,'NO_PAID_COST').toLowerCase()==='false')return null;
+  if(currentCodingValue(body,'NO_CREDENTIAL_CHANGE').toLowerCase()==='false')return null;
+  if(currentCodingValue(body,'NO_DESTRUCTIVE').toLowerCase()==='false')return null;
   // Explicit canonical routing denials always take precedence over FULL AUTO.
   // Native UI work must never create or rearm a Coding Lane objective.
-  if(exactFlag(body,'AUTO_DISPATCH','false')||exactFlag(body,'AUTONOMOUS_CODE','false')
-    ||currentCodingValue(body,'EXECUTION_SURFACE').toUpperCase()==='UI')return null;
-  const ownerAutoResume=exactFlag(body,'OWNER_DIRECT','true')&&(
+  if(currentCodingValue(body,'EXECUTION_SURFACE').toUpperCase()==='UI')return null;
+  if(!optOut&&(exactFlag(body,'AUTO_DISPATCH','false')||exactFlag(body,'AUTONOMOUS_CODE','false')))return null;
+  const ownerAutoResume=optOut||(exactFlag(body,'OWNER_DIRECT','true')&&(
     /^(?:CONDITIONAL_AUTO_AFTER_VERIFIED_CORE_RECOVERY|AUTO)$/i.test(currentCodingValue(body,'RESUME_POLICY'))
     || exactFlag(body,'OWNER_DIRECT_FULL_AUTO','true')
     || exactFlag(body,'AUTO_EXECUTION','P1_SCOPED_AUTO')
     || (exactFlag(body,'TIGERIQ_EXECUTABLE','true')&&exactFlag(body,'OWNER_POLICY','AUTO')&&exactFlag(body,'AUTO_DISPATCH','true'))
-  );
+  ));
   const required=[['TIGERIQ_EXECUTABLE','true'],['OWNER_POLICY','AUTO'],['AUTONOMOUS_CODE','true'],['ZERO_COST','true'],['NO_PC01_SHELL','true'],['NO_PAID_COST','true'],['NO_CREDENTIAL_CHANGE','true'],['NO_SECURITY_BOUNDARY_CHANGE','true'],['NO_DESTRUCTIVE','true'],['NO_PRODUCTION_RELEASE','true'],['NO_BROWSER_AUTH','true'],['NO_DIRECT_MAIN','true']];
   if(!ownerAutoResume&&required.some(([k,v])=>!exactFlag(body,k,v)))return null;
   // Work Order V2 uses READY/WORKING + real leases. Archived V1
@@ -215,8 +224,9 @@ export function parseCodingIssue(issue){
     || /appchrome-install-request\.json/i.test(body)
     || scopeLease.paths.some(isAppChromeLocalOnlyPath);
   if(appChromeLocalOnly)return null;
-  if(scopeLease.paths.some(isProtectedControlPlanePath)&&!controlRepair.delegated)return null;
-  const routing=parseCodingRouteMetadata(header);
+  if(!optOut&&scopeLease.paths.some(isProtectedControlPlanePath)&&!controlRepair.delegated)return null;
+  const parsedRouting=parseCodingRouteMetadata(header);
+  const routing=parsedRouting.valid?parsedRouting:(optOut?{valid:true,route:'CODING',mode:'opt_out_p1_p5',capability:'coding'}:parsedRouting);
   if(!routing.valid)return null;
   return {number:Number(issue.number),title:String(issue.title||''),body,comments:Math.max(0,Number(issue.comments||0)),priority,sourcePriority,legacyP0Autonomous,ownerControlled,assignedExecutor,url:String(issue.html_url||''),dependsOn:extractCodingDependencies(header),ownerDirect:backlogOwnerDirect(header),scopeLease,controlRepair,routing};
 }
