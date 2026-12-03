@@ -164,7 +164,7 @@ function parseableJsonObjects(text){
   return out;
 }
 
-export function parseManagerJson(text,{requireNonblank=false}={}){
+function parseManagerObject(text){
   const raw=String(text||'').trim();
   const clean=raw.replace(/^\`\`\`(?:json)?\s*/i,'').replace(/\s*\`\`\`$/,'').trim();
   if(!clean)throw managerError('MANAGER_JSON_MISSING');
@@ -176,6 +176,11 @@ export function parseManagerJson(text,{requireNonblank=false}={}){
     value=candidates[0].value;
   }
   if(!value||typeof value!=='object'||Array.isArray(value))throw managerError('MANAGER_SCHEMA_INVALID');
+  return value;
+}
+
+export function parseManagerJson(text,{requireNonblank=false}={}){
+  const value=parseManagerObject(text);
   if(!['continue','complete','blocked'].includes(value.status))throw managerError('MANAGER_STATUS_INVALID');
   if(typeof value.summary!=='string'||(requireNonblank&&!value.summary.trim()))throw managerError('MANAGER_SCHEMA_INVALID');
   let jobs = [];
@@ -197,6 +202,26 @@ export function parseManagerJson(text,{requireNonblank=false}={}){
   return {...value,jobs};
 }
 
+// Shadow validator for the normal Coding Lane singular-job contract.
+// This validates shape only; caller scope, authorization and lease gates still apply.
+export function parseCodingManagerJson(text){
+  const value=parseManagerObject(text);
+  const nonblank=x=>typeof x==='string'&&x.trim().length>0;
+  if(!['continue','blocked'].includes(value.status))throw managerError('MANAGER_STATUS_INVALID');
+  if(!nonblank(value.summary)||Object.hasOwn(value,'jobs'))throw managerError('MANAGER_SCHEMA_INVALID');
+  if(value.status==='blocked'){
+    if(value.job!==undefined&&value.job!==null)throw managerError('MANAGER_SCHEMA_INVALID');
+    return {...value,job:null};
+  }
+  const job=value.job;
+  if(!job||typeof job!=='object'||Array.isArray(job)||!nonblank(job.title)||!nonblank(job.instruction))
+    throw managerError('MANAGER_SCHEMA_INVALID');
+  const paths=job.paths;
+  if(!Array.isArray(paths)||paths.length<1||paths.length>8||paths.some(p=>typeof p!=='string'||!managerInventoryPath(p))||new Set(paths).size!==paths.length)
+    throw managerError('MANAGER_SCHEMA_INVALID');
+  return value;
+}
+
 export function isRetryableManagerOutputError(error){
   return ['MANAGER_JSON_MISSING','MANAGER_JSON_INVALID','MANAGER_JSON_AMBIGUOUS','MANAGER_STATUS_INVALID','MANAGER_SCHEMA_INVALID'].includes(error?.code||error?.message);
 }
@@ -212,7 +237,7 @@ export async function runBoundedManagerDecision({prompt,acquire,invoke,onSuccess
     for(let attempt=0;attempt<2;attempt++){
       try{
         const text=await invoke(resource,attempt===0?prompt:strictManagerRetryPrompt(prompt));
-        const decision=parseManagerJson(text,{requireNonblank:resourceId==='NV08'&&isNv08CodingManagerPrompt(prompt)});
+        const decision=resourceId==='NV08'&&isNv08CodingManagerPrompt(prompt)?parseCodingManagerJson(text):parseManagerJson(text);
         await onSuccess?.(resource,{attempt:attempt+1,text});
         return {decision,resource,failures,providerAttempts:providerIndex+1,outputAttempts:attempt+1};
       }catch(error){

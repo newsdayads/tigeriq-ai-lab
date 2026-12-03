@@ -58,3 +58,31 @@ test('strict nonblank parser is scoped to NV08 Coding Manager',async()=>{
   assert.equal(nv09.decision.summary,'   ');
   assert.equal(nv09Calls,1);
 });
+
+test('NV08 normal coding decision accepts actual singular job schema without retry',async()=>{
+  const valid={status:'continue',summary:'Sửa lỗi',job:{title:'Sửa mã',instruction:'Sửa tệp được phép',paths:['apps/target/manager.mjs']}};
+  let calls=0;
+  const r=await runBoundedManagerDecision({prompt:long,acquire:async()=>({id:'NV08'}),invoke:async()=>{calls++;return JSON.stringify(valid);},onFailure:async()=>({stop:true}),maxProviders:1});
+  assert.equal(calls,1);assert.deepEqual(r.decision,valid);
+});
+test('NV08 rejects wrong jobs-array schema then accepts correct singular schema',async()=>{
+  const invalid={status:'continue',summary:'ok',jobs:[{title:'Sửa mã',prompt:'Sửa tệp'}]};
+  const valid={status:'continue',summary:'ok',job:{title:'Sửa mã',instruction:'Sửa tệp',paths:['apps/target/manager.mjs']}};
+  let calls=0;
+  const r=await runBoundedManagerDecision({prompt:long,acquire:async()=>({id:'NV08'}),invoke:async()=>JSON.stringify(++calls===1?invalid:valid),maxProviders:1});
+  assert.equal(calls,2);assert.deepEqual(r.decision,valid);assert.equal(r.failures[0].kind,'invalid_response');
+});
+test('NV08 rejects malformed singular job paths and whitespace fields',async()=>{
+  const valid={status:'continue',summary:'ok',job:{title:'Sửa mã',instruction:'Sửa tệp',paths:['apps/target/manager.mjs']}};
+  for(const job of [{...valid.job,title:' '},{...valid.job,instruction:' '},{...valid.job,paths:[]},{...valid.job,paths:['apps//x.mjs']},{...valid.job,paths:[42]},{...valid.job,paths:['a','a']},{...valid.job,paths:Array.from({length:9},(_,i)=>'apps/f'+i+'.mjs')}]){
+    let calls=0;
+    const r=await runBoundedManagerDecision({prompt:long,acquire:async()=>({id:'NV08'}),invoke:async()=>{calls++;return JSON.stringify({...valid,job});},onFailure:async()=>({stop:true}),maxProviders:1});
+    assert.equal(calls,2);assert.equal(r.stopped,true);
+  }
+});
+test('NV08 blocked singular response never yields executable job',async()=>{
+  const v={status:'blocked',summary:'SECURITY',job:null};
+  let calls=0;
+  const r=await runBoundedManagerDecision({prompt:long,acquire:async()=>({id:'NV08'}),invoke:async()=>{calls++;return JSON.stringify(v);},maxProviders:1});
+  assert.equal(calls,1);assert.deepEqual(r.decision,v);
+});
