@@ -5,14 +5,36 @@ const prefix='You are TigerIQ Coding Manager. Decompose this repository objectiv
 const tail='\n\nOBJECTIVE: Fix apps/target/manager.mjs\nCANONICAL ALLOWED PATHS (MUST NOT EXPAND):\napps/target/manager.mjs\nDependencies and backlog eligibility were already validated by Core before this objective reached Coding Lane. NO_PAID=true NO_PRODUCTION=true';
 const long=prefix+Array.from({length:1300},(_,i)=>'apps/other/component-'+i+'.mjs').concat('apps/target/manager.mjs').join('\n')+tail;
 const a=managerLocalRequestBody('qwen3:8b',long,{compactCodingContext:false});
-const b=managerLocalRequestBody('qwen3:8b',long,{compactCodingContext:true});
+const b=managerLocalRequestBody('qwen3:8b',long,{compactCodingContext:true,requiredExistingPaths:['apps/target/manager.mjs']});
 test('default disabled and exact baseline',()=>{assert.equal(process.env.TIGERIQ_NV08_COMPACT_CODING_CONTEXT,undefined);assert.deepEqual(managerLocalRequestBody('qwen3:8b',long),a);assert.equal(a.prompt,long)});
 test('candidate uses compacted inventory at actual request builder',()=>{assert.equal(b.prompt,compactCodingManagerPrompt(long).prompt);assert.ok(b.prompt.length<a.prompt.length/2);assert.ok(b.prompt.endsWith(tail))});
 test('only prompt changes, same model and inference configuration',()=>{assert.deepEqual({...b,prompt:a.prompt},a)});
 test('flag only accepts explicit boolean',()=>assert.deepEqual(managerLocalRequestBody('qwen3:8b',long,{compactCodingContext:'true'}),a));
-test('P0 preserves full context',()=>{const p=long+'\nOWNER_P0_CODING_STEP_PACKET_REQUIRED=true';assert.equal(managerLocalRequestBody('qwen3:8b',p,{compactCodingContext:true}).prompt,p)});
+test('P0 preserves full context',()=>{const p=long+'\nOWNER_P0_CODING_STEP_PACKET_REQUIRED=true';assert.equal(managerLocalRequestBody('qwen3:8b',p,{compactCodingContext:true,requiredExistingPaths:['apps/target/manager.mjs']}).prompt,p)});
 test('Core manager unaffected',()=>{const p='You are TigerIQ AI Manager. '+long;assert.equal(managerLocalRequestBody('qwen3:8b',p,{compactCodingContext:true}).prompt,p)});
-test('mandatory oversize retains full original instead of truncating policy',()=>{const p=long+'x'.repeat(7000);assert.equal(managerLocalRequestBody('qwen3:8b',p,{compactCodingContext:true}).prompt,p)});
-test('existing decision validation unchanged',()=>{assert.deepEqual(parseManagerJson('{"status":"blocked","summary":"policy","jobs":[]}').jobs,[]);assert.throws(()=>parseManagerJson('{"status":"continue","summary":"bad","jobs":[]}'))});
+test('mandatory oversize stops before inference instead of passing through original',()=>{const p=long+'x'.repeat(7000);assert.throws(()=>managerLocalRequestBody('qwen3:8b',p,{compactCodingContext:true,requiredExistingPaths:['apps/target/manager.mjs']}),e=>e.kind==='policy'&&e.code==='NV08_CONTEXT_MANDATORY_CONTEXT_TOO_LARGE')});
+test('general manager parser contract remains unchanged',()=>{assert.equal(parseManagerJson('{"status":"blocked","summary":"   ","jobs":[]}').summary,'   ');assert.throws(()=>parseManagerJson('{"status":"continue","summary":"bad","jobs":[]}'))});
+test('NV08 strict parser rejects whitespace-only summary/title/prompt without trimming valid bytes',()=>{
+  assert.throws(()=>parseManagerJson('{"status":"blocked","summary":"  ","jobs":[]}',{requireNonblank:true}),e=>e.code==='MANAGER_SCHEMA_INVALID');
+  assert.throws(()=>parseManagerJson('{"status":"continue","summary":"ok","jobs":[{"title":" ","prompt":"x"}]}',{requireNonblank:true}),e=>e.code==='MANAGER_SCHEMA_INVALID');
+  assert.throws(()=>parseManagerJson('{"status":"continue","summary":"ok","jobs":[{"title":"x","prompt":"  "}]}',{requireNonblank:true}),e=>e.code==='MANAGER_SCHEMA_INVALID');
+  const valid=parseManagerJson('{"status":"continue","summary":" ok ","jobs":[{"title":" title ","prompt":" prompt "}]}',{requireNonblank:true});
+  assert.equal(valid.summary,' ok ');assert.equal(valid.jobs[0].prompt,' prompt ');
+});
 test('bounded manager retries and never calls alternate provider after policy stop',async()=>{let calls=0;const r=await runBoundedManagerDecision({prompt:'p',acquire:async()=>({id:'NV08',provider:'ollama'}),invoke:async()=>{calls++;throw Object.assign(Error('lease unavailable'),{kind:'auth'})},onFailure:async()=>({stop:true}),maxProviders:1});assert.equal(calls,1);assert.equal(r.stopped,true)});
 test('rollback toggle restores exact request without state',()=>{assert.deepEqual(managerLocalRequestBody('qwen3:8b',long,{compactCodingContext:false}),a)});
+
+test('missing required paths stops before inference and provider failover',async()=>{
+  let acquireCalls=0,invokeCalls=0;
+  const r=await runBoundedManagerDecision({
+    prompt:long,
+    acquire:async()=>{acquireCalls++;return acquireCalls===1?{id:'NV08'}:{id:'NV09'};},
+    invoke:async()=>{invokeCalls++;return managerLocalRequestBody('qwen3:8b',long,{compactCodingContext:true,requiredExistingPaths:['apps/missing/required.mjs']}).prompt;},
+    onFailure:async()=>({stop:false}),
+    maxProviders:3,
+  });
+  assert.equal(r.stopped,true);
+  assert.equal(acquireCalls,1);
+  assert.equal(invokeCalls,1);
+  assert.equal(r.failures[0].kind,'policy');
+});
