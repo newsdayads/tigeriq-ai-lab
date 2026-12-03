@@ -58,3 +58,19 @@ test('required existing path must fit and be retained',()=>{
 test('invalid typed path fails closed',()=>{
   assert.equal(compactRaw(base,{requiredExistingPaths:['../secret']}).reason,'REQUIRED_EXISTING_PATHS_INVALID');
 });
+
+test('inventory rejects empty or dot path components',()=>{
+  for(const bad of ['apps//target.mjs','apps/./target.mjs','./target.mjs'])
+    assert.equal(compactRaw(build([bad,target]),{requiredExistingPaths:[target]}).reason,'INVENTORY_INVALID',bad);
+});
+test('typed metadata rejects empty or dot path components',()=>{
+  for(const bad of ['apps//new.mjs','apps/./new.mjs','./new.mjs'])
+    assert.equal(compactRaw(build([target]),{requiredExistingPaths:[target],newFilePaths:[bad]}).reason,'REQUIRED_EXISTING_PATHS_INVALID',bad);
+});
+test('new-file metadata cannot relabel a visible existing file',()=>{
+  for(const tree of [[target],[...longTree,target]]){
+    const p=build(tree);
+    assert.equal(compactRaw(p,{requiredExistingPaths:[],newFilePaths:[target]}).reason,'NEW_FILE_PATH_ALREADY_EXISTS');
+    assert.throws(()=>managerLocalRequestBody('qwen3:8b',p,{compactCodingContext:true,requiredExistingPaths:[],newFilePaths:[target]}),e=>e.kind==='policy'&&e.code==='NV08_CONTEXT_NEW_FILE_PATH_ALREADY_EXISTS');
+  }
+});

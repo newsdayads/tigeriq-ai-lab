@@ -23,7 +23,7 @@ const INPUT_BYTE_CAP=6000;
 const byteLength=s=>Buffer.byteLength(s,'utf8');
 const pathPattern=/^[A-Za-z0-9._/-]{1,220}$/;
 function managerInventoryPath(s){
-  return pathPattern.test(s)&&!s.startsWith('/')&&!s.endsWith('/')&&!s.includes('..');
+  return pathPattern.test(s)&&!s.includes('..')&&s.split('/').every(part=>part!==''&&part!=='.');
 }
 function isNv08CodingManagerPrompt(prompt){
   const value=String(prompt??'');
@@ -58,6 +58,8 @@ export function compactCodingManagerPrompt(prompt,{requiredExistingPaths,newFile
   if(required.some(x=>newFiles.has(x)))
     return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATHS_INVALID'};
   const paths=[...new Set(raw)];
+  if(paths.some(x=>newFiles.has(x)))
+    return {prompt:original,applied:false,reason:'NEW_FILE_PATH_ALREADY_EXISTS'};
   if(required.some(x=>!paths.includes(x)))
     return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATH_MISSING'};
   if(byteLength(original)<=INPUT_BYTE_CAP&&!inventoryWasCut)
