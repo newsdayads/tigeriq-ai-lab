@@ -11,6 +11,6 @@ test('NV21 stays excluded until native Core admission and lease binding exist',(
   assert.doesNotMatch(codingLane,/\/api\/nv21\/(?:canary|execute)/);
   assert.doesNotMatch(codingLane,/nv21-opencode-adapter/);
   assert.equal(existsSync(adapterPath),false);
-  assert.match(routingPolicy,/directOnlyEmployee=id=>'NV21'/);
+  assert.match(routingPolicy,/directOnlyEmployee=id=>id==='NV21'/);
   assert.match(objectiveRouting,/\['NV01','NV05','NV21'\]\.includes\(id\)/);
 });
