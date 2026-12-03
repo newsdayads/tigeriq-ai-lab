@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compactCodingManagerPrompt as compact,managerLocalRequestBody} from '../apps/tigeriq-core/manager-json.mjs';
+import {compactCodingManagerPrompt as compactRaw,managerLocalRequestBody} from '../apps/tigeriq-core/manager-json.mjs';
 const prefix='You are TigerIQ Coding Manager. Decompose this repository objective into ONE safe coding job. Repository files:\n';
 const tail='\n\nOBJECTIVE: ';
 const longTree=Array.from({length:1300},(_,i)=>'apps/unrelated/component-'+i+'.mjs');
 const contract='\nCANONICAL ALLOWED PATHS (MUST NOT EXPAND):\napps/target/manager.mjs\nDependencies and backlog eligibility were already validated by Core before this objective reached Coding Lane. NO_PAID=true NO_PRODUCTION=true';
 const target='apps/target/manager.mjs';
+const compact=(prompt,options={})=>compactRaw(prompt,{requiredExistingPaths:[target],...options});
 const build=(tree,objective='Fix '+target)=>prefix+tree.join('\n')+tail+objective+contract;
 const base=build([...longTree,target]);
 const tests=[
@@ -23,12 +24,37 @@ const tests=[
 ['missing boundary untouched',()=>assert.equal(compact(prefix+longTree.join('\n')).reason,'BOUNDARY_MISSING')],
 ['invalid path fails closed',()=>assert.equal(compact(build(['../secret',...longTree])).reason,'INVENTORY_INVALID')],
 ['backslash path fails closed',()=>assert.equal(compact(build(['a\\b.mjs',...longTree])).reason,'INVENTORY_INVALID')],
-['mandatory oversize untouched',()=>assert.equal(compact(build(longTree,'x'.repeat(7000))).reason,'MANDATORY_CONTEXT_TOO_LARGE')],
+['mandatory oversize untouched',()=>assert.equal(compact(build([...longTree,target],'x'.repeat(7000))).reason,'MANDATORY_CONTEXT_TOO_LARGE')],
 ['unicode byte budget',()=>assert.ok(Buffer.byteLength(compact(build([...longTree,target],'Sửa '+target+' tiếng Việt')).prompt)<=6000)],
 ['exact paths outrank incidental names',()=>{const s=compact(build([...longTree,'apps/target/manager.mjs','tests/manager.test.mjs'],'Fix '+target+' and tests/manager.test.mjs'));assert.ok(s.prompt.split(tail)[0].includes('tests/manager.test.mjs'))}],
 ['duplicate inventory eliminated',()=>{const s=compact(build([...longTree,target,target]));assert.equal(s.prompt.split(tail)[0].split('\n').filter(x=>x===target).length,1)}],
-['cut inventory last fragment omitted',()=>{const tree=longTree.join('\n').padEnd(45000,'x').slice(0,45000); const s=compact(prefix+tree+tail+'Fix target'+contract);assert.ok(s.applied);assert.ok(s.prompt.split(tail)[0].split('\n').slice(2).every(p=>longTree.includes(p))) }],
+['cut inventory last fragment omitted',()=>{const tree=longTree.join('\n').padEnd(45000,'x').slice(0,45000); const s=compactRaw(prefix+tree+tail+'Fix target'+contract,{requiredExistingPaths:[]});assert.ok(s.applied);assert.ok(s.prompt.split(tail)[0].split('\n').slice(2).every(p=>longTree.includes(p))) }],
 ['live behavior unchanged',()=>{const r=managerLocalRequestBody('qwen3:8b',base);assert.equal(r.prompt,base);assert.equal(r.options.num_ctx,4096);assert.equal(r.options.num_predict,256)}],
 ];
 for(const [name,fn] of tests)test(name,fn);
 const report=compact(base);console.log(JSON.stringify({fixtureInputBytes:report.inputBytes,fixtureOutputBytes:report.outputBytes,fixturePathsBefore:report.originalPaths,fixturePathsAfter:report.selectedPaths}));
+
+test('missing typed existing-path contract fails closed',()=>{
+  assert.equal(compactRaw(base).reason,'REQUIRED_EXISTING_PATHS_UNAVAILABLE');
+});
+test('typed existing target absent from long inventory fails closed',()=>{
+  assert.equal(compactRaw(build(longTree),{requiredExistingPaths:[target]}).reason,'REQUIRED_EXISTING_PATH_MISSING');
+});
+test('typed existing target absent from short inventory fails closed before ALREADY_BOUNDED',()=>{
+  assert.equal(compactRaw(build([]),{requiredExistingPaths:[target]}).reason,'REQUIRED_EXISTING_PATH_MISSING');
+});
+test('explicit new-file intent is not treated as existing',()=>{
+  const newPath='apps/new/feature.mjs';
+  const prompt=build([...longTree],'Create '+newPath);
+  const result=compactRaw(prompt,{requiredExistingPaths:[],newFilePaths:[newPath]});
+  assert.equal(result.applied,true);
+  assert.ok(result.prompt.endsWith(tail+'Create '+newPath+contract));
+});
+test('required existing path must fit and be retained',()=>{
+  const result=compactRaw(base,{requiredExistingPaths:[target]});
+  assert.equal(result.applied,true);
+  assert.ok(result.prompt.split(tail)[0].split('\n').includes(target));
+});
+test('invalid typed path fails closed',()=>{
+  assert.equal(compactRaw(base,{requiredExistingPaths:['../secret']}).reason,'REQUIRED_EXISTING_PATHS_INVALID');
+});
