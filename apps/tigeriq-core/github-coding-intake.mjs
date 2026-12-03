@@ -9,6 +9,7 @@ import {githubRequestJson} from './github-shared-client.mjs';
 import {githubEventIssue,subscribeGithubEvents} from './github-event-bus.mjs';
 import {localizeOwnerFacingText} from './owner-facing-vietnamese.mjs';
 import {codingIssueCompletionGate,sourceTerminalDependencyAccepted} from '../shared/work-order-acceptance-sync.mjs';
+import {writePipelineAuditLog} from './pipeline-audit-log.mjs';
 const DEFAULT_OWNER='newsdayads';
 const DEFAULT_REPO='tigeriq-ai-lab';
 export const DEFAULT_CODING_URL='http://127.0.0.1:8797';
@@ -527,6 +528,18 @@ export async function materializeGithubCodingIssues({pool,fetchImpl=fetch,owner=
       }
     }
     if(hasDispatchMarker&&!completedReopenKey){
+      const priorObj=(laneStatus?.objectives||[]).find(x=>String(x?.objective||'').includes(`GITHUB-ISSUE-${spec.number}`)||String(x?.objective||'').includes(`issue #${spec.number}:`));
+      const priorFailedResource=priorObj&&String(priorObj.status||'').toLowerCase()==='failed'&&/AI_RESOURCES_UNAVAILABLE/i.test(String(priorObj.failure?.code||priorObj.failure||priorObj.objective||''));
+      const freeList=Array.isArray(laneStatus?.freeAiResources)?laneStatus.freeAiResources:[];
+      if(priorFailedResource&&freeList.length){
+        const recoveryKey=`RESOURCE_RECOVERED:${freeList.slice().sort().join(',')}`;
+        const priorRec=await eventData(pool,'GITHUB_CODING_COMPLETED_REARMED',spec.number);
+        if(!priorRec.some(x=>String(x.reopenKey||'')===recoveryKey)){
+          completedReopenKey=recoveryKey;
+        }
+      }
+    }
+    if(hasDispatchMarker&&!completedReopenKey){
       counters.terminalOrDispatched++;
       counters.skipReasons.push({issueNumber:spec.number,skipReason:'ALREADY_DISPATCHED_OR_TERMINAL'});
       continue;
@@ -583,6 +596,13 @@ export async function materializeGithubCodingIssues({pool,fetchImpl=fetch,owner=
   }
   counters.activeSlots=active.length+created+recovered;
   counters.freeSlots=Math.max(0,cap-counters.activeSlots);
+  writePipelineAuditLog({
+    event:'scan',
+    reason:`open=${counters.openIssues};eligible=${counters.codingEligible};created=${created};recovered=${recovered};freeSlots=${counters.freeSlots}`,
+  });
+  for(const sr of counters.skipReasons){
+    writePipelineAuditLog({event:'reject',workOrder:sr.issueNumber,reason:sr.skipReason});
+  }
   return {created,recovered,active:active.length,considered:specs.length,...counters,skipReason:counters.freeSlots===0?'CAPACITY_FULL':null};
 }
 
