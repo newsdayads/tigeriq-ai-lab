@@ -15,7 +15,58 @@ export function managerProviderBodyForHost(host,prompt){
   return {};
 }
 
+// NV08 candidate: bound optional repository inventory without altering the
+// canonical objective, live context, owner policy, or the P0 step packet.
+const CODING_MANAGER_PREFIX='You are TigerIQ Coding Manager. Decompose this repository objective into ONE safe coding job. Repository files:\n';
+const CODING_MANAGER_BOUNDARY='\n\nOBJECTIVE: ';
+const INPUT_BYTE_CAP=6000;
+const byteLength=s=>Buffer.byteLength(s,'utf8');
+const pathPattern=/^[A-Za-z0-9._/-]{1,220}$/;
+function managerInventoryPath(s){
+  return pathPattern.test(s)&&!s.startsWith('/')&&!s.endsWith('/')&&!s.includes('..');
+}
+export function compactCodingManagerPrompt(prompt){
+  const original=String(prompt??'');
+  if(!original.startsWith(CODING_MANAGER_PREFIX)||original.includes('OWNER_P0_CODING_STEP_PACKET_REQUIRED=true'))
+    return {prompt:original,applied:false,reason:'NOT_SCOPED_NORMAL_CODING_MANAGER'};
+  const boundary=original.indexOf(CODING_MANAGER_BOUNDARY,CODING_MANAGER_PREFIX.length);
+  if(boundary<0) return {prompt:original,applied:false,reason:'BOUNDARY_MISSING'};
+  const inventory=original.slice(CODING_MANAGER_PREFIX.length,boundary);
+  const tail=original.slice(boundary);
+  const raw=inventory?inventory.split('\n'):[];
+  // The upstream inventory may be cut at 45,000 characters mid-path.
+  if(inventory.length===45000)raw.pop();
+  if(raw.some(x=>!managerInventoryPath(x)))return {prompt:original,applied:false,reason:'INVENTORY_INVALID'};
+  const paths=[...new Set(raw)];
+  if(byteLength(original)<=INPUT_BYTE_CAP&&inventory.length!==45000)
+    return {prompt:original,applied:false,reason:'ALREADY_BOUNDED'};
+  const marker='[Selected existing repository paths; other files omitted. Use only exact paths within canonical scope.]\n';
+  const remaining=INPUT_BYTE_CAP-byteLength(CODING_MANAGER_PREFIX+marker+tail);
+  if(remaining<0)return {prompt:original,applied:false,reason:'MANDATORY_CONTEXT_TOO_LARGE'};
+  // Exact path references win. Rank only optional inventory; never rewrite
+  // the mandatory tail or fabricate a filename. Tie-break by original order.
+  const objective=tail.split('\nDependencies and backlog eligibility were already validated by Core')[0];
+  const mentioned=new Set((objective.match(/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+/g)||[]));
+  const words=new Set((objective.toLowerCase().match(/[a-z0-9]{4,}/g)||[]).filter(x=>!['work','owner','core','true','false','source','file','paths','path','main','scope','test','tests','github','allow','return','only','must','coding','manager','project','system','required'].includes(x)));
+  const ranked=paths.map((p,i)=>({p,i,exact:mentioned.has(p),score:p.toLowerCase().split(/[^a-z0-9]+/).reduce((n,w)=>n+(words.has(w)?1:0),0)}))
+    .sort((a,b)=>Number(b.exact)-Number(a.exact)||b.score-a.score||a.i-b.i);
+  // No model call with an incomplete explicitly named set: leave candidate
+  // unapplied for caller-side escalation instead of silently dropping it.
+  const required=ranked.filter(x=>x.exact).map(x=>x.p);
+  if(byteLength(required.join('\n'))>remaining)return {prompt:original,applied:false,reason:'EXPLICIT_PATHS_TOO_LARGE'};
+  const selected=[];let used=0;
+  for(const row of ranked){
+    const size=byteLength(row.p)+(selected.length?1:0);
+    if(used+size>remaining){if(row.exact)return {prompt:original,applied:false,reason:'EXPLICIT_PATHS_TOO_LARGE'};continue;}
+    selected.push(row.p);used+=size;
+  }
+  if(paths.length&&!selected.length)return {prompt:original,applied:false,reason:'NO_PATH_FITS'};
+  const next=CODING_MANAGER_PREFIX+marker+selected.join('\n')+tail;
+  return {prompt:next,applied:true,reason:'INVENTORY_COMPACTED',inputBytes:byteLength(original),outputBytes:byteLength(next),selectedPaths:selected.length,originalPaths:paths.length};
+}
 export function managerLocalRequestBody(model,prompt){
+  // Keep existing runtime behavior until a native A/B canary accepts this
+  // candidate. Expose the deterministic candidate for isolated measurement.
   return {
     model:String(model||'qwen3:4b'),
     prompt:String(prompt||''),
