@@ -79,10 +79,30 @@ export function windowsPathToWsl(winPath) {
 
 export async function runNv21TypedWorker(request, {
   execImpl = execFileAsync,
+  fetchImpl = fetch,
+  bridgeUrl = process.env.TIGERIQ_NV21_BRIDGE_URL ?? 'http://127.0.0.1:8082',
   expectedSha256 = NV21_WORKER_EXPECTED_SHA256,
   timeoutMs = 180000,
 } = {}) {
   const validReq = validateNv21TypedRequest(request);
+  if (bridgeUrl && !process.env.NODE_ENV?.includes('test')) {
+    try {
+      const health = await fetchImpl(`${bridgeUrl.replace(/\/$/, '')}/health`, { signal: AbortSignal.timeout(2000) });
+      if (health.ok) {
+        const res = await fetchImpl(`${bridgeUrl.replace(/\/$/, '')}/execute`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(validReq),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.ok) throw new Error(data?.error || `NV21_BRIDGE_HTTP_${res.status}`);
+        return data;
+      }
+    } catch (err) {
+      if (String(err?.message || '').startsWith('NV21_')) throw err;
+    }
+  }
   const startedAt = Date.now();
   const shaRes = await execImpl('wsl', ['-u', 'tigeriq', '--', 'sha256sum', NV21_WORKER_PATH], { timeout: 15000 });
   const actualSha = String(shaRes?.stdout || '').trim().split(/\s+/)[0]?.toLowerCase() || '';
