@@ -45,12 +45,11 @@ function nv04SecondOpinionRoute(priority,surface,requestedReviewer=''){
 function reviewSpecialistRoute(body,workerId){
   const id=employee(workerId);
   if(!id||excludedCoreEmployee(id)||specialistAssignmentBlock(id,'review'))return {allowed:false,reason:'REVIEWER_INVALID_OR_UNAVAILABLE'};
-  const specialty=String(bodyValue(body,'REVIEW_SPECIALTY')||'').trim().toUpperCase();
   const ownerReviewer=employee(bodyValue(body,'OWNER_REVIEWER'));
   const fallbackEmployee=employee(bodyValue(body,'REVIEW_FALLBACK_EMPLOYEE'));
   const fallbackReason=String(bodyValue(body,'REVIEW_FALLBACK_REASON')||'').trim();
   if(ownerReviewer===id)return {allowed:true,reason:'OWNER_EXPLICIT_REVIEWER'};
-  if(id!=='NV10'&&fallbackEmployee===id&&fallbackReason)return {allowed:true,reason:'NV03_UNAVAILABLE_FALLBACK:'+fallbackReason};
+  if(fallbackEmployee===id&&fallbackReason)return {allowed:true,reason:'NV03_UNAVAILABLE_FALLBACK:'+fallbackReason};
   return {allowed:false,reason:'GENERIC_REVIEW_NV03_PRIMARY'};
 }
 
