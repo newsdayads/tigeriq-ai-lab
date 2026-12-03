@@ -19,7 +19,11 @@ test('refresh disables NV10 without clearing an in-flight job or probing Ollama'
 });
 test('direct probe, routed inference, and research summary fail closed for NV10',()=>{
   const probe=core.slice(core.indexOf('async function probeResource('),core.indexOf('async function probeReadyResources'));
-  const provider=core.slice(core.indexOf('async function invokeProvider('),core.indexOf('function shrinkGroq413Prompt'));
+  const providerStart=core.indexOf('async function invokeProvider(');
+  const providerEnd=core.indexOf('async function initDb()',providerStart);
+  assert.ok(providerStart>=0,'invokeProvider must exist');
+  assert.ok(providerEnd>providerStart,'invokeProvider must have a following top-level boundary');
+  const provider=core.slice(providerStart,providerEnd);
   const research=core.slice(core.indexOf('async function summarizeSurfSense('),core.indexOf('async function invokeLocalManager('));
   assert.match(probe,/isOwnerStoppedEmployee\(r\.id\)/);
   assert.match(provider,/isOwnerStoppedEmployee\(r\?\.id\)/);
