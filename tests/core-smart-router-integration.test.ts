@@ -3,7 +3,7 @@ import { describe,expect,it } from 'vitest';
 // @ts-expect-error smart-router.mjs is runtime JavaScript without a declaration file
 import { rankCandidates } from '../apps/tigeriq-core/smart-router.mjs';
 
-const core=readFileSync('apps/tigeriq-core/core.mjs','utf8');
+const core=readFileSync('apps/tigeriq-core/core.mjs','utf8').replace(/\r\n/g,'\n');
 const router=readFileSync('apps/tigeriq-core/smart-router.mjs','utf8');
 
 describe('#777 Core Smart Router integration',()=>{
