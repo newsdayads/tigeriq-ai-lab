@@ -1157,6 +1157,17 @@ async function claimResource(capability,jobId,excluded=[],options={}){
   const taskKind=String(options.taskKind||'general'),profile=deriveRoutingProfile({requested:options.profile,taskKind,capability});
   // Never lease NV08 outside an actual Core Manager decision.
   if(capability==='manager'&&(taskKind!=='manager'||!String(jobId).startsWith('MGR-')))return null;
+  // An empty GitHub auto-work allowlist must deny before any DB read, reprobe or claim.
+  // Intersect caller/retry targets with the canonical roster; never let a preferred
+  // employee or retry target bypass the same admission fence.
+  if(taskKind==='github_api_autowork'){
+    const canonical=new Set(githubAutoworkEmployeeAllowlist({kind:taskKind},CORE_AUTOWORK_EMPLOYEES));
+    const scoped=(Array.isArray(options.employeeAllowlist)?options.employeeAllowlist:[])
+      .map(id=>String(id||'').trim().toUpperCase())
+      .filter(id=>canonical.has(id));
+    if(!scoped.length)return null;
+    options={...options,employeeAllowlist:scoped};
+  }
   const q=await pool.query(`select * from tigeriq_ai_resources where enabled=true and employee_id<>'NV10' and employee_id not in ('NV11','NV12','NV13','NV14','NV15','NV16','NV17','NV18','NV19','NV20') and credential_state in ('LOCAL','READY') and health_state in ('READY','ONLINE') and current_job_id is null`);
   const [stats,initialFunctionalEvidence]=await Promise.all([taskPerformance(taskKind),routingFunctionalEvidence()]);
   const preferredEmployeeId=String(options.preferredEmployeeId||'').trim().toUpperCase();
