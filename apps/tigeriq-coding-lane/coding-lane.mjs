@@ -27,6 +27,7 @@ import {rankCandidates} from '../tigeriq-core/smart-router.mjs';
 import {loadRequiredCodingSkills,assertCodingSkillProof,requiredCodingSkillIdsForDeliverable} from './coding-skill-policy.mjs';
 import {withAtomicCodingSourceClaim} from './atomic-source-claim.mjs';
 import {compileCodingStepPacket,codingStepInstruction,codingStepPacketFromInstruction,codingRolePrompt,verifyCodingDeliverable,verifyCodingFunctionalChecks,repeatedCodingAttemptDecision,verifyClosedCodingWorkOrder,codingFailureSignature,codingMaterialSourceRevision,codingSourceRevisionPaths,codingUnverifiedLegacyHistoryDecision,verifyCodingCanaryProductGate} from './step-contract.mjs';
+import {runLocalCiGate} from './local-ci-gate.mjs';
 
 // Candidate code only: this flag is OFF unless an explicitly scoped isolated canary enables it.
 // The canary gate is evaluated inline so isolated runJob VM tests stay faithful to the default-off runtime.
@@ -349,6 +350,21 @@ export function enforceR12SelfHealCanaryChanges({objective='',instruction='',cha
       ? "import { describe, it, expect } from 'vitest';\n\ndescribe('R12 CI Self-Heal Canary', () => {\n  it('passes after the bounded autonomous repair cycle', () => {\n    // TIGERIQ_R12_AUTONOMOUS_REPAIR_PASS\n    // R12_REPAIR_COMPLETE\n    expect(true).toBe(true);\n  });\n});\n"
       : "import { describe, it, expect } from 'vitest';\n\ndescribe('R12 CI Self-Heal Canary', () => {\n  it('fails intentionally on the initial autonomous generation', () => {\n    // TIGERIQ_R12_EXPECTED_INITIAL_CI_FAILURE\n    // R12_REPAIR_PENDING\n    expect(true).toBe(false);\n  });\n});\n";
   return [{path:R12_SELF_HEAL_CANARY_PATH,content}];
+}
+
+export function buildLocalCiProductEvidence({cwd=process.cwd(),sourceHeadSha='',repositoryFullName='',changedPaths=[],runLocalCiImpl=runLocalCiGate}={}){
+  const sha=String(sourceHeadSha||'').trim().toLowerCase();
+  const receipt=runLocalCiImpl({cwd,sourceHeadSha:sha,changedPaths});
+  const checkRuns=(Array.isArray(receipt?.checkRuns)?receipt.checkRuns:[]).map((run)=>({
+    id:run.id,
+    name:run.name,
+    status:run.status,
+    conclusion:run.conclusion,
+    head_sha:sha,
+    app:{slug:'pc01-local-ci'},
+    details_url:`http://127.0.0.1:8797/local-ci/${sha}/${run.id}`,
+  }));
+  return {provider:'pc01_local_ci_runner',sourceHeadSha:sha,repository:repositoryFullName,totalCount:checkRuns.length,checkRuns};
 }
 
 export function validateObjectiveRoutingInput({targetEmployee=null,currentPr=null,targetHead=null}={}){
@@ -2302,6 +2318,14 @@ async function runJob(j){
         // GitHub REST read performed by the execution plane on pinned SHA.
         const raw=await ghRepo(targetRepository,`/commits/${encodeURIComponent(sha)}/check-runs?per_page=100`);
         if(!Array.isArray(raw?.check_runs))throw new Error('CODING_DOMAIN_CHECKS_UNVERIFIED');
+        if(raw.check_runs.length===0&&process.env.TIGERIQ_LOCAL_CI_WORKTREE){
+          return buildLocalCiProductEvidence({
+            cwd:process.env.TIGERIQ_LOCAL_CI_WORKTREE,
+            sourceHeadSha:sha,
+            repositoryFullName,
+            changedPaths:[...actual],
+          });
+        }
         await assertCodingCiExecutorAvailable({repository:targetRepository,checkRuns:raw.check_runs,sha});
         return {provider:'github_rest_authenticated',sourceHeadSha:sha,
           repository:repositoryFullName,totalCount:raw?.total_count,

@@ -4,6 +4,7 @@ export const SPEC_INTEGRITY_SCHEMA = 'TIGERIQ_SPEC_INTEGRITY_V1';
 
 export const SPEC_INTEGRITY_STATUS = Object.freeze({
   PASSED: 'PASSED',
+  PREFLIGHT_READY: 'PREFLIGHT_READY',
   ACCEPTED: 'ACCEPTED',
   BLOCKED: 'BLOCKED',
   INCOMPLETE_ASSESSMENT: 'INCOMPLETE_ASSESSMENT',
@@ -81,7 +82,10 @@ export function evaluateSpecIntegrity(input = {}, options = {}) {
   }
 
   const opts = (options && typeof options === 'object' && !Array.isArray(options)) ? options : {};
-  const requirePlan = parseBooleanOption(opts.require_plan ?? opts.requirePlan ?? input.require_plan ?? input.requirePlan);
+  // Strict receipt validation is opt-in for migrated callers. It validates shape and
+  // exact revision; the caller must still establish receipt provenance independently.
+  const strictReceipts = parseBooleanOption(opts.require_verified_receipts);
+  const requirePlan = strictReceipts || parseBooleanOption(opts.require_plan ?? opts.requirePlan ?? input.require_plan ?? input.requirePlan);
 
   const spec = input.spec;
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
@@ -295,6 +299,11 @@ export function evaluateSpecIntegrity(input = {}, options = {}) {
 
   // Expected source head SHA
   const expectedSha = string(input.sourceHeadSha || input.headSha || input.source_revision).toLowerCase();
+  if (strictReceipts && !isSha(expectedSha)) {
+    return { pass: false, status: SPEC_INTEGRITY_STATUS.INCOMPLETE_ASSESSMENT,
+      code: 'SPEC_EXPECTED_SHA_REQUIRED', reasons: ['SPEC_EXPECTED_SHA_REQUIRED'], checked: 0,
+      total: reqItems.length, details: { unmappedRequirements: [], missingReceipts: [], invalidReceipts: [] } };
+  }
   const rawReceipts = Array.isArray(input.receipts) ? input.receipts : [];
 
   const unmappedRequirements = [];
@@ -318,7 +327,7 @@ export function evaluateSpecIntegrity(input = {}, options = {}) {
     const matchingReceipts = rawReceipts.filter(rc => {
       if (!rc || typeof rc !== 'object') return false;
       const rReqId = string(rc.requirement_id || rc.req_id || rc.requirementId || rc.id);
-      return rReqId === req.id || (!rReqId && rawReceipts.length === 1 && reqItems.length === 1);
+      return rReqId === req.id || (!strictReceipts && !rReqId && rawReceipts.length === 1 && reqItems.length === 1);
     });
 
     if (matchingReceipts.length === 0) {
@@ -349,8 +358,8 @@ export function evaluateSpecIntegrity(input = {}, options = {}) {
         }
       }
 
-      const isCompleted = !rStatus || rStatus === 'completed' || rStatus === 'done' || rStatus === 'success';
-      const isSuccess = !rConclusion || rConclusion === 'success' || rConclusion === 'passed';
+      const isCompleted = (!strictReceipts && !rStatus) || rStatus === 'completed' || rStatus === 'done' || rStatus === 'success';
+      const isSuccess = (!strictReceipts && !rConclusion) || rConclusion === 'success' || rConclusion === 'passed';
       if (!isCompleted || !isSuccess) {
         invalidReceipts.push({ reqId: req.id, reason: 'RECEIPT_NOT_SUCCESSFUL', status: rStatus, conclusion: rConclusion });
         continue;
@@ -390,6 +399,19 @@ export function evaluateSpecIntegrity(input = {}, options = {}) {
       invalidReceipts
     }
   };
+}
+
+// Planning deliberately has no execution receipts. Reuse the same structural
+// checks, but never call an unexecuted plan ACCEPTED or count criteria as tested.
+export function evaluateSpecPreflight(input = {}) {
+  const data = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  const verdict = evaluateSpecIntegrity({spec:data.spec, plan:data.plan, receipts:[]}, {require_plan:true});
+  const ready = verdict.code === 'MISSING_RECEIPTS' && verdict.total > 0 &&
+    verdict.checked === 0 && verdict.reasons.length === 1 &&
+    verdict.details.missingReceipts.length === verdict.total &&
+    verdict.details.unmappedRequirements.length === 0 && verdict.details.invalidReceipts.length === 0;
+  return ready ? {...verdict, pass:true, status:SPEC_INTEGRITY_STATUS.PREFLIGHT_READY,
+    code:'SPEC_PREFLIGHT_READY', reasons:[]} : {...verdict, pass:false};
 }
 
 export function assertSpecIntegrity(input, options) {
