@@ -569,3 +569,45 @@ test('44. Duplicate requirement IDs fail closed instead of reusing one receipt t
   assert.deepEqual(res.reasons, ['DUPLICATE_REQUIREMENT_ID:FR-DUP']);
 });
 
+
+test('GH5948: preflight accepts a mapped plan without pretending tests have run', async () => {
+  const { evaluateSpecPreflight } = await import('../apps/tigeriq-core/spec-integrity-gate.mjs');
+  const result = evaluateSpecPreflight({
+    spec: { acceptance: [{id:'AC-01',text:'Window stays responsive'}] },
+    plan: { tasks: [{id:'T1',requirements:['AC-01']}] }
+  });
+  assert.equal(result.pass,true);
+  assert.equal(result.status,'PREFLIGHT_READY');
+  assert.equal(result.checked,0);
+  assert.equal(result.total,1);
+});
+
+test('GH5948: preflight rejects missing mappings and unresolved questions', async () => {
+  const { evaluateSpecPreflight } = await import('../apps/tigeriq-core/spec-integrity-gate.mjs');
+  const spec={acceptance:[{id:'AC-01',text:'Window stays responsive'}]};
+  const plan={tasks:[{id:'T1',requirements:['OTHER']}]};
+  assert.equal(evaluateSpecPreflight({spec,plan}).pass,false);
+  assert.equal(evaluateSpecPreflight({spec:{...spec,unresolved_questions:['Which window?']},plan}).pass,false);
+});
+
+test('GH5948: strict final acceptance rejects absent or malformed SHA and missing outcome', () => {
+  const spec={acceptance:[{id:'AC-01',text:'Window stays responsive'}]};
+  const plan={tasks:[{id:'T1',requirements:['AC-01']}]};
+  const receipt={requirement_id:'AC-01',proof_url:VALID_URL,head_sha:VALID_SHA_A,status:'completed',conclusion:'success'};
+  const options={require_plan:true,require_verified_receipts:true};
+  const input={spec,plan,receipts:[receipt],sourceHeadSha:VALID_SHA_A};
+  assert.equal(evaluateSpecIntegrity(input,options).pass,true);
+  assert.equal(evaluateSpecIntegrity({...input,sourceHeadSha:''},options).pass,false);
+  assert.equal(evaluateSpecIntegrity({...input,sourceHeadSha:'bad'},options).pass,false);
+  assert.equal(evaluateSpecIntegrity({...input,receipts:[{...receipt,status:undefined}]},options).pass,false);
+  assert.equal(evaluateSpecIntegrity({...input,receipts:[{...receipt,conclusion:undefined}]},options).pass,false);
+  assert.equal(evaluateSpecIntegrity({...input,receipts:[{...receipt,head_sha:VALID_SHA_B}]},options).pass,false);
+});
+
+test('GH5948: existing coding step compiler invokes real spec preflight before dispatch', async () => {
+  const {compileCodingStepPacket}=await import('../apps/tigeriq-coding-lane/step-contract.mjs');
+  const job={step_id:'T1',title:'Fix window',instruction:'Fix window responsiveness',paths:['src/window.js'],deliverable_type:'source',required_changed_paths:['src/window.js'],steps:['Reproduce','Fix and test'],acceptance:['Window remains responsive'],evidence_required:['Test receipt']};
+  const input={objectiveId:'O1',sourceRevision:'r1',sourceHeadSha:VALID_SHA_A,job,allowedPaths:job.paths};
+  assert.doesNotThrow(()=>compileCodingStepPacket(input));
+  assert.throws(()=>compileCodingStepPacket({...input,job:{...job,acceptance:['TBD']}}),/SPEC_PREFLIGHT_FAILED/);
+});
