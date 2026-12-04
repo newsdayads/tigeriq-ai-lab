@@ -28,7 +28,7 @@ const tests=[
 ['unicode byte budget',()=>assert.ok(Buffer.byteLength(compact(build([...longTree,target],'Sửa '+target+' tiếng Việt')).prompt)<=6000)],
 ['exact paths outrank incidental names',()=>{const s=compact(build([...longTree,'apps/target/manager.mjs','tests/manager.test.mjs'],'Fix '+target+' and tests/manager.test.mjs'));assert.ok(s.prompt.split(tail)[0].includes('tests/manager.test.mjs'))}],
 ['duplicate inventory eliminated',()=>{const s=compact(build([...longTree,target,target]));assert.equal(s.prompt.split(tail)[0].split('\n').filter(x=>x===target).length,1)}],
-['cut inventory last fragment omitted',()=>{const tree=longTree.join('\n').padEnd(45000,'x').slice(0,45000); const s=compactRaw(prefix+tree+tail+'Fix target'+contract,{requiredExistingPaths:[]});assert.ok(s.applied);assert.ok(s.prompt.split(tail)[0].split('\n').slice(2).every(p=>longTree.includes(p))) }],
+['cut inventory last fragment omitted',()=>{const tree=longTree.join('\n').padEnd(45000,'x').slice(0,45000); const s=compactRaw(prefix+tree+tail+'Fix target'+contract,{requiredExistingPaths:[],inventoryTruncated:true});assert.ok(s.applied);assert.ok(s.prompt.split(tail)[0].split('\n').slice(2).every(p=>longTree.includes(p))) }],
 ['live behavior unchanged',()=>{const r=managerLocalRequestBody('qwen3:8b',base);assert.equal(r.prompt,base);assert.equal(r.options.num_ctx,4096);assert.equal(r.options.num_predict,256)}],
 ];
 for(const [name,fn] of tests)test(name,fn);
@@ -73,4 +73,42 @@ test('new-file metadata cannot relabel a visible existing file',()=>{
     assert.equal(compactRaw(p,{requiredExistingPaths:[],newFilePaths:[target]}).reason,'NEW_FILE_PATH_ALREADY_EXISTS');
     assert.throws(()=>managerLocalRequestBody('qwen3:8b',p,{compactCodingContext:true,requiredExistingPaths:[],newFilePaths:[target]}),e=>e.kind==='policy'&&e.code==='NV08_CONTEXT_NEW_FILE_PATH_ALREADY_EXISTS');
   }
+});
+
+
+// Exact-cap regression: 45,000 characters can mean either a complete tree or a truncated slice.
+const exactCapPaths=Array.from({length:225},(_,i)=>{
+  const size=i===224?200:199;
+  const suffix=String(i).padStart(3,'0')+'.mjs';
+  return 'apps/'+'a'.repeat(size-5-suffix.length)+suffix;
+});
+const exactCapInventory=exactCapPaths.join('\n');
+const exactCapLast=exactCapPaths.at(-1);
+const exactCapPrompt=prefix+exactCapInventory+tail+'Fix '+exactCapLast+'\nCANONICAL ALLOWED PATHS (MUST NOT EXPAND):\n'+exactCapLast+'\nDependencies and backlog eligibility were already validated by Core before this objective reached Coding Lane. NO_PAID=true NO_PRODUCTION=true';
+
+test('exact 45k complete inventory retains final required file with explicit non-truncated attestation',()=>{
+  assert.equal(exactCapInventory.length,45000);
+  const result=compactRaw(exactCapPrompt,{requiredExistingPaths:[exactCapLast],inventoryTruncated:false});
+  assert.equal(result.applied,true);
+  assert.ok(result.prompt.split(tail)[0].split('\n').includes(exactCapLast));
+});
+
+test('exact 45k inventory without truncation attestation fails closed',()=>{
+  assert.equal(compactRaw(exactCapPrompt,{requiredExistingPaths:[exactCapLast]}).reason,'INVENTORY_TRUNCATION_UNKNOWN');
+  assert.throws(()=>managerLocalRequestBody('qwen3:8b',exactCapPrompt,{compactCodingContext:true,requiredExistingPaths:[exactCapLast]}),e=>e.kind==='policy'&&e.code==='NV08_CONTEXT_INVENTORY_TRUNCATION_UNKNOWN');
+});
+
+test('exact 45k truncated inventory conservatively drops its final possibly partial entry',()=>{
+  const result=compactRaw(exactCapPrompt,{requiredExistingPaths:[],inventoryTruncated:true});
+  assert.equal(result.applied,true);
+  assert.ok(!result.prompt.split(tail)[0].split('\n').includes(exactCapLast));
+});
+
+test('truncation attestation cannot contradict a shorter inventory',()=>{
+  assert.equal(compactRaw(build([target]),{requiredExistingPaths:[target],inventoryTruncated:true}).reason,'INVENTORY_TRUNCATION_METADATA_MISMATCH');
+});
+
+test('request builder forwards explicit non-truncated inventory attestation',()=>{
+  const result=managerLocalRequestBody('qwen3:8b',exactCapPrompt,{compactCodingContext:true,requiredExistingPaths:[exactCapLast],inventoryTruncated:false});
+  assert.ok(result.prompt.split(tail)[0].split('\n').includes(exactCapLast));
 });
