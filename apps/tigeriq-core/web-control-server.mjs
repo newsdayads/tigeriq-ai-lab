@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { completionProof } from './web-control-completion-proof.mjs';
+import { historicalWorkOrderDisplay } from './web-control-history-classification.mjs';
 function sourceCompletionDiagnostic(issue={}){
   const closed=String(issue?.state||'').toLowerCase()==='closed';
   const proof=completionProof(issue);
@@ -14,8 +15,10 @@ function sourceCompletionDiagnostic(issue={}){
   if(Number(proof?.checkedSteps||0)<2)missing.push('CHECKLIST_INCOMPLETE');
   else if(proof.checkedEvidenceSteps!==proof.checkedSteps)missing.push('CHECKLIST_STEP_EVIDENCE_MISSING');
   if(proof?.consistent===false)missing.push('PROGRESS_COUNTER_MISMATCH');
+  const historyClassification=historicalWorkOrderDisplay(issue,proof.verified);
   return {
-    state:proof.verified?'DONE_ACCEPTED':closed?'VERIFY_EVIDENCE_MISSING':'OPEN_NOT_ACCEPTED',
+    state:proof.verified?'DONE_ACCEPTED':historyClassification?.kind??(closed?'VERIFY_EVIDENCE_MISSING':'OPEN_NOT_ACCEPTED'),
+    historyClassification,
     sourceDoneDeclared:done,missing:proof.verified?[]:[...new Set(missing)].slice(0,24)
   };
 }
@@ -142,7 +145,7 @@ export function projectWorkOrder(issue, source = {}) {
   const blocked=/(?:^|[\s_])(?:BLOCKED|BLOCK|EXTERNAL_WAIT|NO_GO)(?:[_\s]|$)/.test(marker);
   const working=!isSystem && !/\bNOT_(?:EXECUTING|WORKING)\b/.test(marker) && (machineValue(body,'ACTIVE_EXECUTION').toLowerCase()==='true'||/\b(?:CLAIM|WORKING|ACTIVE_EXECUTION|IMPLEMENTING|RUNNING)\b/.test(marker));
   let bucket='CẦN XỬ LÝ';
-  if(closed) bucket=proof.verified?'HOÀN THÀNH':'CHỜ NGHIỆM THU';
+  if(closed) bucket=proof.verified?'HOÀN THÀNH':completionSync.historyClassification?.label??'CHỜ NGHIỆM THU';
   else if(isSystem||ownerControlled) bucket='HỆ THỐNG';
   else if(blocked) bucket=ownerStatusLabel('BLOCKED');
   else if(ownerGate) bucket='CHỜ ANH SƠN';
@@ -151,7 +154,8 @@ export function projectWorkOrder(issue, source = {}) {
   // Legacy structured Work Orders lack this flag; absence is NOT explicit disable.
   else if(explicitlyNonExecutable) bucket='HỆ THỐNG';
   let state='MỞ';
-  if(bucket==='HOÀN THÀNH') state='HOÀN THÀNH';
+  if(completionSync.historyClassification) state=bucket;
+  else if(bucket==='HOÀN THÀNH') state='HOÀN THÀNH';
   else if(bucket==='CHỜ NGHIỆM THU') state='CHỜ NGHIỆM THU';
   else if(bucket===ownerStatusLabel('BLOCKED')) state=ownerStatusLabel('BLOCKED');
   else if(bucket===ownerStatusLabel('WORKING')) state=ownerStatusLabel('WORKING');
@@ -161,12 +165,12 @@ export function projectWorkOrder(issue, source = {}) {
   else if(/WAIT|PENDING/.test(marker)) state='CHỜ';
   return {
     issue_number:issue.number,number:issue.number,title:issue.title,priority,effectivePriority:priority,
-    status:proof.verified?'DONE':closed?'VERIFY':isSystem?'SYSTEM':review?'REVIEW':blocked?'BLOCKED':working&&executable?'WORKING':ownerGate?'OWNER_GATE':'OPEN',
+    status:proof.verified?'DONE':completionSync.historyClassification?'CLOSED_UNVERIFIED':closed?'VERIFY':isSystem?'SYSTEM':review?'REVIEW':blocked?'BLOCKED':working&&executable?'WORKING':ownerGate?'OWNER_GATE':'OPEN',
     state,statusIcon:ownerStatusIcon(state),statusIconName:ownerStatusVectorIcon(state),
     bucket,bucketIcon:ownerStatusIcon(bucket),bucketIconName:ownerStatusVectorIcon(bucket),
     owner,assignee:owner,closed,ownerApproval:approvalProjection.ok?approvalProjection.card:null,
     executable,completionVerified:proof.verified,lifecycleTiming:proof.timing,workKind:isSystem?'SYSTEM':'WORK',
-    completionSyncState:completionSync.state,completionMissing:closed?completionSync.missing:[],sourceDoneDeclared:completionSync.sourceDoneDeclared,
+    historyClassification:completionSync.historyClassification,completionSyncState:completionSync.state,completionMissing:closed?completionSync.missing:[],sourceDoneDeclared:completionSync.sourceDoneDeclared,
     projectName:machineValue(body,'PROJECT_NAME')||machineValue(body,'PROJECT_ID')||'TigerIQ',
     workstreamName:machineValue(body,'WORKSTREAM_NAME')||machineValue(body,'WORKSTREAM_ID')||'Công việc',
     currentStep:machineValue(body,'CURRENT_STEP')||null,

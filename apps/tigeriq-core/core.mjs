@@ -3743,14 +3743,17 @@ async function githubWorkOrders(){
       const checkedCount=checklist.steps.filter(s=>s.checked).length;
       const totalCount=checklist.steps.length;
       const progressPercent=totalCount>0?Math.round((checkedCount/totalCount)*100):null;
+      const completion=sourceCompletionDiagnostic(x);
       return {
         number:x.number,
         title:String(x.title||''),
         priority:issuePriority(x),
         state:x.state,
-        bucket:issueBucket(x),
-        completionSyncState:sourceCompletionDiagnostic(x).state,
-        completionMissing:x.state==='closed'?sourceCompletionDiagnostic(x).missing:[],
+        bucket:x.state==='closed'?(completion.completionVerified?'HOÀN THÀNH':completion.historyClassification?.label??'ĐÓNG KHÁC'):issueBucket(x),
+        completionSyncState:completion.state,
+        completionVerified:completion.completionVerified,
+        historyClassification:completion.historyClassification,
+        completionMissing:x.state==='closed'?completion.missing:[],
         owner:issueOwner(x),
         workKind:isSystemIssue(x,body)?'SYSTEM':'WORK',
         currentStep:issueField(body,'CURRENT_STEP')||null,

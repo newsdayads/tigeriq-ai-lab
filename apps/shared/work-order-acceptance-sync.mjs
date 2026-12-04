@@ -1,5 +1,6 @@
 /* Q12-C: source-backed completion gate. A Coding job/PR is only a substep. */
 import {completionProof} from './work-center-history.mjs';
+import {historicalWorkOrderDisplay} from '../tigeriq-core/web-control-history-classification.mjs';
 
 function headerValue(body,key){
   const escaped=key.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -35,8 +36,10 @@ export function sourceCompletionDiagnostic(issue={}){
   const closed=String(issue?.state||'').toLowerCase()==='closed';
   const proof=completionProof(issue);
   const missing=proof.verified?[]:missingCompletionEvidence(issue,proof);
+  const historyClassification=historicalWorkOrderDisplay(issue,proof.verified);
   return {
-    state:proof.verified?'DONE_ACCEPTED':closed?'VERIFY_EVIDENCE_MISSING':'OPEN_NOT_ACCEPTED',
+    state:proof.verified?'DONE_ACCEPTED':historyClassification?.kind??(closed?'VERIFY_EVIDENCE_MISSING':'OPEN_NOT_ACCEPTED'),
+    historyClassification,
     completionVerified:proof.verified===true,
     sourceClosed:closed,
     sourceDoneDeclared:headerValue(issue?.body,'DONE').toLowerCase()==='true',
