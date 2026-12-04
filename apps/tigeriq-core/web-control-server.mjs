@@ -8,7 +8,7 @@ function sourceCompletionDiagnostic(issue={}){
   const proof=completionProof(issue);
   const body=String(issue?.body||'');
   const done=/^DONE=true$/mi.test(body);
-  const missing=[...(proof?.contract?.missing||[])];
+  const missing=[];
   if(!done)missing.push('DONE_NOT_ACCEPTED');
   if(!proof?.timing?.startVerified)missing.push('START_RECEIPT_MISSING');
   if(!proof?.timing?.finishVerified)missing.push('FINISH_RECEIPT_MISSING');
@@ -19,7 +19,7 @@ function sourceCompletionDiagnostic(issue={}){
   return {
     state:proof.verified?'DONE_ACCEPTED':historyClassification?.kind??(closed?'VERIFY_EVIDENCE_MISSING':'OPEN_NOT_ACCEPTED'),
     historyClassification,
-    sourceDoneDeclared:done,missing:proof.verified?[]:[...new Set(missing)].slice(0,24)
+    sourceDoneDeclared:done,missing:proof.verified?[]:[...new Set([...missing,...(proof?.contract?.missing||[])])].slice(0,24)
   };
 }
 

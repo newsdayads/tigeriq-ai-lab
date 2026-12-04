@@ -8,7 +8,7 @@ function headerValue(body,key){
 }
 
 function missingCompletionEvidence(issue,proof){
-  const missing=[...(proof?.contract?.missing||[])];
+  const missing=[];
   const body=String(issue?.body||'');
   if(proof?.contract?.required!==true)missing.push('LIFECYCLE_V2_REQUIRED');
   if(headerValue(body,'DONE').toLowerCase()!=='true')missing.push('DONE_NOT_ACCEPTED');
@@ -17,7 +17,8 @@ function missingCompletionEvidence(issue,proof){
   if(Number(proof?.checkedSteps||0)<2)missing.push('CHECKLIST_INCOMPLETE');
   else if(proof.checkedEvidenceSteps!==proof.checkedSteps)missing.push('CHECKLIST_STEP_EVIDENCE_MISSING');
   if(proof.consistent===false)missing.push('PROGRESS_COUNTER_MISMATCH');
-  return [...new Set(missing)].slice(0,24);
+  // Preserve the primary acceptance blockers even for malformed V2 contracts.
+  return [...new Set([...missing,...(proof?.contract?.missing||[])])].slice(0,24);
 }
 
 /* Evaluate the exact GitHub issue as it would look after a source-authorized
