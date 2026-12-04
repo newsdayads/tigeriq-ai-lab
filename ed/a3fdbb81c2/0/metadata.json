@@ -1,0 +1,33 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "eda3fdbb81c2",
+  "session_id": "b9b3bea7-0b58-43cb-bc16-8f63caea1c8d",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-04T07:25:07.081265Z",
+  "branch": "nv03/5943-nv10-pause-20261203",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "apps/tigeriq-core/github-coding-intake.mjs",
+    "apps/tigeriq-core/github-intake.mjs",
+    "apps/tigeriq-core/github-intake.test.mjs",
+    "tests/github-coding-intake.test.mjs",
+    "tests/github-intake.test.mjs"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-hydrogen-medium",
+  "turn_id": "a6a6b4ade83b",
+  "redaction": {
+    "replacements": 8,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 2,
+      "credentialed_uri": 0,
+      "entropy": 6,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

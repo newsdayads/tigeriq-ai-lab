@@ -1,0 +1,2 @@
+Chạy lệnh:
+/GOAL LÀM — NO YAPPING. Owner giao Vy trực tiếp hoàn tất #5943: xác lập quyền ghi hợp lệ, hoàn thiện PR #5944, kiểm thử, hợp nhất và phát hành qua cổng bảo vệ hiện hữu; khóa toàn bộ đường nhận việc và suy luận NV10, giữ nguyên NV08/NV09/NV21; xác minh runtime đã dừng, lưu bằng chứng rồi đóng thẻ #5943. Không vượt quyền bảo mật.
