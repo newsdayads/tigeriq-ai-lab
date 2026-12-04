@@ -106,3 +106,28 @@ test('explicit non-NV08 employee identity does not enter NV08 parser',async()=>{
   const r=await runBoundedManagerDecision({prompt:long,acquire:async()=>({id:'NV08',employee_id:'NV09'}),invoke:async()=>{calls++;return JSON.stringify(valid)},maxProviders:1});
   assert.deepEqual(r.decision,valid);assert.equal(calls,1);
 });
+
+test('malformed explicit employee identity stops coding manager before inference',async()=>{
+  for(const employee_id of ['', '   ', '\t\n', ' NV08 ', 42]){
+    let calls=0,acquires=0,failures=0;
+    const r=await runBoundedManagerDecision({
+      prompt:long,acquire:async()=>{acquires++;return {id:'NV08',employee_id}},
+      invoke:async()=>{calls++;return '{"status":"continue","summary":"ok","jobs":[{"title":"fix","prompt":"fix path"}]}'},
+      onFailure:async(_resource,error,details)=>{failures++;assert.equal(error.code,'MANAGER_EMPLOYEE_ID_INVALID');assert.equal(details.policy,true)},
+      maxProviders:3
+    });
+    assert.equal(calls,0);assert.equal(acquires,1);assert.equal(failures,1);assert.equal(r.stopped,true);assert.equal(r.failures[0].kind,'policy');
+  }
+});
+test('absent employee identity retains legacy NV08 coding parser',async()=>{
+  const valid={status:'continue',summary:'ok',job:{title:'fix',instruction:'fix path',paths:['apps/target/manager.mjs']}};
+  for(const employee_id of [undefined,null]){
+    const r=await runBoundedManagerDecision({prompt:long,acquire:async()=>({id:'NV08',employee_id}),invoke:async()=>JSON.stringify(valid),maxProviders:1});
+    assert.deepEqual(r.decision,valid);
+  }
+});
+test('noncoding manager behavior is unchanged for blank identity',async()=>{
+  const valid={status:'blocked',summary:'ok',jobs:[]};
+  const r=await runBoundedManagerDecision({prompt:'General Core manager',acquire:async()=>({id:'NV08',employee_id:''}),invoke:async()=>JSON.stringify(valid),maxProviders:1});
+  assert.deepEqual(r.decision,valid);
+});

@@ -243,6 +243,9 @@ export async function runBoundedManagerDecision({prompt,acquire,invoke,onSuccess
     const resourceId=resource.id||resource.employee_id;excluded.push(resourceId);
     for(let attempt=0;attempt<2;attempt++){
       try{
+        if(isNv08CodingManagerPrompt(prompt)&&resource.employee_id!=null&&(typeof resource.employee_id!=='string'||!resource.employee_id.trim()||resource.employee_id!==resource.employee_id.trim())){
+          throw Object.assign(new Error('MANAGER_EMPLOYEE_ID_INVALID'),{code:'MANAGER_EMPLOYEE_ID_INVALID',kind:'policy'});
+        }
         const text=await invoke(resource,attempt===0?prompt:strictManagerRetryPrompt(prompt));
         const decision=(resource.employee_id??resourceId)==='NV08'&&isNv08CodingManagerPrompt(prompt)?parseCodingManagerJson(text):parseManagerJson(text);
         await onSuccess?.(resource,{attempt:attempt+1,text});
