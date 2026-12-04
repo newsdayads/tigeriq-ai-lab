@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {evaluateSpecPreflight} from '../tigeriq-core/spec-integrity-gate.mjs';
 
 export const CODING_STEP_PACKET_VERSION='TIGERIQ_CODING_STEP_V1';
 const TYPES=new Set(['source','frontend','backend','android','test','documentation']);
@@ -49,6 +50,14 @@ export function compileCodingStepPacket({objectiveId,sourceRevision,sourceHeadSh
       ...(job.required_checks===undefined?[]:strings(job.required_checks,'FUNCTIONAL_CHECKS',{max:5,allowEmpty:true}))
     ])]
   };
+  // A Coding Lane packet is one bounded job. The existing acceptance list is
+  // its step-level spec; map these criteria to that job without inventing tests.
+  const specCriteria=packet.acceptance.map((text,index)=>({id:'AC-'+String(index+1).padStart(2,'0'),text}));
+  const specPreflight=evaluateSpecPreflight({
+    spec:{acceptance:specCriteria,unresolved_questions:job.unresolved_questions,conflicts:job.conflicts},
+    plan:{tasks:[{id:packet.step_id,requirements:specCriteria.map(x=>x.id)}]}
+  });
+  if(!specPreflight.pass)throw Object.assign(new Error('SPEC_PREFLIGHT_FAILED:'+specPreflight.code),{code:'SPEC_PREFLIGHT_FAILED',detail:specPreflight});
   packet.skill_ids=packet.skill_refs.map(x=>x.id);
   packet.prompt_revision=createHash('sha256').update(JSON.stringify(packet)).digest('hex').slice(0,24);
   return packet;
