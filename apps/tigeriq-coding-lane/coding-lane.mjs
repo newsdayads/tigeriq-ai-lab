@@ -2365,6 +2365,10 @@ async function failJob(j,e){
   if(!pool)return;
   const current=(await pool.query("select * from tigeriq_coding_jobs where id=$1",[j.id])).rows[0]||j;
   const failure={message:String(e?.message||e),code:e?.code||null,detail:e?.detail||null};
+  if(failure.message==='NV21_SHARED_LEASE_BUSY'){
+    await pool.query("update tigeriq_coding_jobs set status='queued',next_attempt_at=now()+interval '5 seconds',completed_at=null where id=$1",[j.id]);
+    return;
+  }
   if(isResourceTransientError(e)){
     const cooldownPlan=/NO_(?:IMPLEMENTER_AVAILABLE|INDEPENDENT_REVIEWER_AVAILABLE)/i.test(failure.message)?providerCooldownPollPlan(current.failure):null;
     if(cooldownPlan?.wait){
