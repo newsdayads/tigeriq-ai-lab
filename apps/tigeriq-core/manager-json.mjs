@@ -35,7 +35,7 @@ function managerPolicyError(reason){
   error.kind='policy';
   return error;
 }
-export function compactCodingManagerPrompt(prompt,{requiredExistingPaths,newFilePaths=[]}={}){
+export function compactCodingManagerPrompt(prompt,{requiredExistingPaths,newFilePaths=[],inventoryTruncated}={}){
   const original=String(prompt??'');
   if(!isNv08CodingManagerPrompt(original))
     return {prompt:original,applied:false,reason:'NOT_SCOPED_NORMAL_CODING_MANAGER'};
@@ -44,7 +44,14 @@ export function compactCodingManagerPrompt(prompt,{requiredExistingPaths,newFile
   const inventory=original.slice(CODING_MANAGER_PREFIX.length,boundary);
   const tail=original.slice(boundary);
   const raw=inventory?inventory.split('\n'):[];
-  const inventoryWasCut=inventory.length===45000;
+  const inventoryAtLimit=inventory.length===45000;
+  // The upstream 45,000-character slice cannot reveal whether the original tree
+  // was longer. Require the caller's source-backed truncation attestation.
+  if(inventoryAtLimit&&typeof inventoryTruncated!=='boolean')
+    return {prompt:original,applied:false,reason:'INVENTORY_TRUNCATION_UNKNOWN'};
+  if(inventoryTruncated===true&&!inventoryAtLimit)
+    return {prompt:original,applied:false,reason:'INVENTORY_TRUNCATION_METADATA_MISMATCH'};
+  const inventoryWasCut=inventoryAtLimit&&inventoryTruncated===true;
   if(inventoryWasCut)raw.pop();
   if(raw.some(x=>!managerInventoryPath(x)))return {prompt:original,applied:false,reason:'INVENTORY_INVALID'};
   if(requiredExistingPaths===undefined)return {prompt:original,applied:false,reason:'REQUIRED_EXISTING_PATHS_UNAVAILABLE'};
@@ -93,13 +100,13 @@ export function compactCodingManagerPrompt(prompt,{requiredExistingPaths,newFile
   const next=CODING_MANAGER_PREFIX+marker+selected.join('\n')+tail;
   return {prompt:next,applied:true,reason:'INVENTORY_COMPACTED',inputBytes:byteLength(original),outputBytes:byteLength(next),selectedPaths:selected.length,originalPaths:paths.length,requiredExistingPaths:required.length};
 }
-export function managerLocalRequestBody(model,prompt,{compactCodingContext=process.env.TIGERIQ_NV08_COMPACT_CODING_CONTEXT==='true',requiredExistingPaths,newFilePaths=[]}={}){
+export function managerLocalRequestBody(model,prompt,{compactCodingContext=process.env.TIGERIQ_NV08_COMPACT_CODING_CONTEXT==='true',requiredExistingPaths,newFilePaths=[],inventoryTruncated}={}){
   // Disabled by default. When enabled, invalid or incomplete context is a
   // policy stop before HTTP inference; never send the oversized original as fallback.
   const original=String(prompt||'');
   let requestPrompt=original;
   if(compactCodingContext===true){
-    const candidate=compactCodingManagerPrompt(original,{requiredExistingPaths,newFilePaths});
+    const candidate=compactCodingManagerPrompt(original,{requiredExistingPaths,newFilePaths,inventoryTruncated});
     if(candidate.applied===true)requestPrompt=candidate.prompt;
     else if(!['NOT_SCOPED_NORMAL_CODING_MANAGER','ALREADY_BOUNDED'].includes(candidate.reason))
       throw managerPolicyError(candidate.reason);
