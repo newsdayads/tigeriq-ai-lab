@@ -244,7 +244,7 @@ export async function runBoundedManagerDecision({prompt,acquire,invoke,onSuccess
     for(let attempt=0;attempt<2;attempt++){
       try{
         const text=await invoke(resource,attempt===0?prompt:strictManagerRetryPrompt(prompt));
-        const decision=resourceId==='NV08'&&isNv08CodingManagerPrompt(prompt)?parseCodingManagerJson(text):parseManagerJson(text);
+        const decision=(resource.employee_id??resourceId)==='NV08'&&isNv08CodingManagerPrompt(prompt)?parseCodingManagerJson(text):parseManagerJson(text);
         await onSuccess?.(resource,{attempt:attempt+1,text});
         return {decision,resource,failures,providerAttempts:providerIndex+1,outputAttempts:attempt+1};
       }catch(error){

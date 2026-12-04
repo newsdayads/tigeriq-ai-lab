@@ -86,3 +86,23 @@ test('NV08 blocked singular response never yields executable job',async()=>{
   const r=await runBoundedManagerDecision({prompt:long,acquire:async()=>({id:'NV08'}),invoke:async()=>{calls++;return JSON.stringify(v);},maxProviders:1});
   assert.equal(calls,1);assert.deepEqual(r.decision,v);
 });
+
+test('NV08 parser uses employee identity rather than opaque resource ID',async()=>{
+  const valid={status:'continue',summary:'ok',job:{title:'fix',instruction:'fix path',paths:['apps/target/manager.mjs']}};
+  let calls=0;
+  const r=await runBoundedManagerDecision({prompt:long,acquire:async()=>({id:'res:ollama:qwen3-8b:nv08-manager:core',employee_id:'NV08',provider:'ollama'}),invoke:async()=>{calls++;return JSON.stringify(valid)},maxProviders:1});
+  assert.deepEqual(r.decision,valid);assert.equal(calls,1);
+});
+test('NV08 rejects legacy jobs array even when opaque resource ID is present',async()=>{
+  const invalid={status:'continue',summary:'ok',jobs:[{title:'fix',prompt:'fix path'}]};
+  const valid={status:'continue',summary:'ok',job:{title:'fix',instruction:'fix path',paths:['apps/target/manager.mjs']}};
+  let calls=0;
+  const r=await runBoundedManagerDecision({prompt:long,acquire:async()=>({id:'res:ollama:qwen3-8b:nv08-manager:core',employee_id:'NV08'}),invoke:async()=>JSON.stringify(++calls===1?invalid:valid),maxProviders:1});
+  assert.deepEqual(r.decision,valid);assert.equal(calls,2);
+});
+test('explicit non-NV08 employee identity does not enter NV08 parser',async()=>{
+  const valid={status:'continue',summary:'ok',jobs:[{title:'fix',prompt:'fix path'}]};
+  let calls=0;
+  const r=await runBoundedManagerDecision({prompt:long,acquire:async()=>({id:'NV08',employee_id:'NV09'}),invoke:async()=>{calls++;return JSON.stringify(valid)},maxProviders:1});
+  assert.deepEqual(r.decision,valid);assert.equal(calls,1);
+});
