@@ -352,7 +352,7 @@ export function enforceR12SelfHealCanaryChanges({objective='',instruction='',cha
 }
 
 export function validateObjectiveRoutingInput({targetEmployee=null,currentPr=null,targetHead=null}={}){
-  const employee=assertNv21CoreTargetNotAdmitted(targetEmployee);
+  const employee=String(targetEmployee||'').trim().toUpperCase();
   if(employee&&!/^NV\d{2,3}$/.test(employee)){
     const e=new Error('CODING_TARGET_EMPLOYEE_INVALID');e.code='CODING_TARGET_EMPLOYEE_INVALID';throw e;
   }
