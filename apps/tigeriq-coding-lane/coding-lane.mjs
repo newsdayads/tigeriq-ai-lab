@@ -1389,7 +1389,7 @@ async function managerTick(){
       const existingJob=(await pool.query("select 1 from tigeriq_coding_jobs where objective_id=$1 and status in ('queued','running','review','waiting_ci','waiting_resource','waiting_owner') limit 1",[o.id])).rows[0];
       if(!existingJob){
         const jobId=`CODEJOB-${randomUUID()}`;
-        await pool.query("insert into tigeriq_coding_jobs(id,objective_id,title,instruction,paths,status,employee_id,target_employee_id) values($1,$2,$3,$4,$5,'queued','NV21','NV21')",[jobId,`NV21 Typed Coding · ${o.id}`,JSON.stringify(typedReq),JSON.stringify(typedReq.editable)]);
+        await pool.query("insert into tigeriq_coding_jobs(id,objective_id,title,instruction,paths,status,employee_id,target_employee_id) values($1,$2,$3,$4,$5,'queued','NV21','NV21')",[jobId,o.id,`NV21 Typed Coding · ${o.id}`,JSON.stringify(typedReq),JSON.stringify(typedReq.editable)]);
       }
       return;
     }catch(error){
