@@ -19,6 +19,7 @@ const EXPECTED = {
     selfUpdate: false,
     agentDownloads: { enabled: false },
     noAgentUpdate: 1,
+    agentSignLock: true,
     lockAgentDownload: true,
     agentAllowedIP: '127.0.0.1',
     agentAllowedIPNewAgents: '127.0.0.1',

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import {
   nv07UserSessionPreflightIdentity,
@@ -15,6 +15,9 @@ import {
   runNv07GatewayReadMetadataV2,
   runNv07GatewayReadMetadataCanary,
   assertShellCommandAllowed,
+  authenticodeSignerInventorySpec,
+  evaluateAuthenticodeSignerInventory,
+  readAuthenticodeSignerInventory,
   assertTigerIQTaskName,
   trustedTigerIQTaskActionData,
   parseTaskListCsv,
@@ -522,7 +525,7 @@ describe('OpenClaw PC01 guarded local operator', () => {
 
   it('parses task_list CSV into a bounded TigerIQ-only inventory', () => {
     const csv = [
-      String.raw`"PC01","\\TigerIQ Core 24x7","10/1/2026 12:00:00 AM","Ready","Interactive/Background","9/30/2026 5:00:00 PM","0","SYSTEM","node D:\\TigerIQ\\Runtime\\core.mjs","N/A","","Enabled","","","SYSTEM","","","Every 5 minutes","Minute","5:00:00 PM","9/30/2026"`,
+      String.raw`"PC01","\\TigerIQ Core 24x7","10/1/2026 12:00:00 AM","Ready","Interactive/Background","9/30/2026 5:00:00 PM","0","SYSTEM","node D:\TigerIQ\Runtime\core.mjs","N/A","","Enabled","","","SYSTEM","","","Every 5 minutes","Minute","5:00:00 PM","9/30/2026"`,
       String.raw`"PC01","\\Microsoft\\Windows\\Defrag\\ScheduledDefrag","N/A","Ready","Background","N/A","0","SYSTEM","defrag.exe","","","Enabled","","","SYSTEM","","","Weekly","Weekly","3:00:00 AM","9/30/2026"`,
       String.raw`"PC01","\\TigerIQ Quote Test","N/A","Disabled","Background","N/A","1","SYSTEM","cmd /c echo ""hello,world""","","","Disabled","","","SYSTEM","","","At startup","At system startup","",""`,
     ].join('\r\n');
@@ -696,7 +699,7 @@ describe('OpenClaw PC01 guarded local operator', () => {
     expect(bridge).toContain('New-ScheduledTaskPrincipal -UserId $ExpectedUser -LogonType Interactive -RunLevel Highest');
     expect(bridge).toContain("Unregister-ScheduledTask -TaskName $TaskName");
     expect(bridge).toContain("taskDeleted=$true");
-    expect(bridge).not.toMatch(/-Password\\b|\\/RP\\b|LogonType\\s+Password/i);
+    expect(bridge).not.toMatch(/-Password\b|\/RP\b|LogonType\s+Password/i);
   });
 
   it('keeps current CI artifact signing metadata-pinned and fixed-purpose', async () => {
@@ -741,7 +744,7 @@ describe('OpenClaw PC01 guarded local operator', () => {
     expect(runner).not.toMatch(/ConvertFrom-SecureString|SecureStringToBSTR|PtrToString|Clipboard|Set-Clipboard/i);
     expect(bridge).toContain('New-ScheduledTaskPrincipal -UserId $ExpectedUser -LogonType Interactive -RunLevel Highest');
     expect(bridge).toContain('taskDeleted=$true');
-    expect(bridge).not.toMatch(/-Password\\b|\\/RP\\b|LogonType\\s+Password/i);
+    expect(bridge).not.toMatch(/-Password\b|\/RP\b|LogonType\s+Password/i);
   });
   it('publishes the v0.20 Core release manifest only from the pinned signed APK', async () => {
     const source = await readFile(new URL('../apps/openclaw-tigeriq-runtime/operator.mjs', import.meta.url), 'utf8');
@@ -814,7 +817,7 @@ describe('OpenClaw PC01 guarded local operator', () => {
     expect(bridge).toContain("taskDeleted=$true");
     expect(runner).toContain("taskRunLevel='Highest'");
     expect(source).toContain("taskRunLevel: 'Highest'");
-    expect(bridge).not.toMatch(/-Password\\b|\\/RP\\b|LogonType\\s+Password/i);
+    expect(bridge).not.toMatch(/-Password\b|\/RP\b|LogonType\s+Password/i);
   });
 
   it('keeps v0.20 signer ACL bootstrap fixed to read-only access on exactly three canonical files', async () => {
@@ -1007,7 +1010,7 @@ describe('Power Automate Desktop guarded UI contract', () => {
     expect(source).toContain('[double]::IsInfinity($n)');
     expect(source).toContain('[double]::IsNaN($n)');
     expect(source).not.toContain('[math]::Round($r.');
-    expect((source.match(/Convert-FiniteUiNumber \\$r\\./g) ?? []).length).toBe(8);
+    expect((source.match(/Convert-FiniteUiNumber \$r\./g) ?? []).length).toBe(8);
   });
 });
 
@@ -1167,5 +1170,173 @@ describe('Agent Desktop bridge in existing TigerIQ MCP lane', () => {
     expect(assertPadUiRequest({ action: 'pad_click', name: 'Launch', x: 100, y: 200 })).toEqual({ action: 'pad_click', name: 'Launch' });
     expect(() => assertPadUiRequest({ action: 'pad_keys', key: 'ALT+TAB' })).toThrow('TIGERIQ_PAD_KEY_NOT_ALLOWED');
     expect(() => assertPadUiRequest({ action: 'pad_set_value', name: 'Input', value: 'ok' })).not.toThrow();
+  });
+});
+
+
+describe('GH-5853 read-only Authenticode signer inventory', () => {
+  const cert = {
+    thumbprint: 'A'.repeat(40), subject: 'CN=TigerIQ Approved Publisher',
+    issuer: 'CN=Example Code Signing CA',
+    notBefore: '2026-01-01T00:00:00.000Z', notAfter: '2027-01-01T00:00:00.000Z',
+    currentlyValid: true, hasPrivateKey: true,
+  };
+  const payload = (overrides = {}) => ({
+    schema: 'TIGERIQ_AUTHENTICODE_SIGNER_INVENTORY_V1',
+    executionIdentity: 'PC01\\wdragons12x',
+    stores: [
+      { path: 'Cert:\\CurrentUser\\My', accessible: true, certificateCount: 1, currentlyValidCount: 1, truncated: false, certificates: [{ ...cert }] },
+      { path: 'Cert:\\LocalMachine\\My', accessible: true, certificateCount: 0, currentlyValidCount: 0, truncated: false, certificates: [] },
+    ],
+    ...overrides,
+  });
+
+  it('uses only fixed PowerShell arguments and the two approved certificate stores', () => {
+    const spec = authenticodeSignerInventorySpec();
+    expect(spec.exe).toBe('powershell.exe');
+    expect(spec.shell).toBe(false);
+    expect(spec.userInputAccepted).toBe(false);
+    expect(spec.readsPrivateKeyMaterial).toBe(false);
+    expect(spec.args.slice(0, 2)).toEqual(['-NoProfile', '-NonInteractive']);
+    expect(spec.args).not.toContain('-ExecutionPolicy');
+    expect(spec.args).not.toContain('RemoteSigned');
+    expect(spec.args[2]).toBe('-Command');
+    expect(spec.args[3]).toContain('Cert:\\CurrentUser\\My');
+    expect(spec.args[3]).toContain('Cert:\\LocalMachine\\My');
+    expect(spec.args[3]).toContain('2.5.29.37');
+    expect(spec.args[3]).toContain('1.3.6.1.5.5.7.3.3');
+    expect(spec.args[3]).toContain('X509EnhancedKeyUsageExtension');
+    expect(spec.args[3]).toContain('CopyFrom');
+    expect(spec.args[3]).toContain('EnhancedKeyUsages');
+    expect(spec.args[3]).not.toMatch(/Export-PfxCertificate|Export-Certificate|Export-Clixml|Get-Content.*password/i);
+  });
+
+  it('accepts exact public metadata and reports complete inventory without exporting key material', () => {
+    const result = evaluateAuthenticodeSignerInventory({
+      exitCode: 0, stdout: JSON.stringify(payload()),
+    });
+    expect(result).toMatchObject({
+      status: 'COMPLETE', complete: true, executionIdentity: 'PC01\\wdragons12x',
+      ekuOid: '1.3.6.1.5.5.7.3.3', trustAssessment: 'NOT_PERFORMED',
+      stores: [
+        { certificateCount: 1, currentlyValidCount: 1, certificates: [{ thumbprint: 'A'.repeat(40), hasPrivateKey: true }] },
+        { certificateCount: 0, currentlyValidCount: 0, certificates: [] },
+      ],
+    });
+    expect(Object.keys(result.stores[0].certificates[0]).sort()).toEqual([
+      'currentlyValid', 'hasPrivateKey', 'issuer', 'notAfter', 'notBefore', 'subject', 'thumbprint',
+    ]);
+    expect(JSON.stringify(result)).not.toMatch(/privateKeyBytes|pfx|password|BEGIN CERTIFICATE/i);
+  });
+
+  it('returns PARTIAL when either certificate store cannot be read', () => {
+    const value = payload();
+    value.stores[1] = {
+      path: 'Cert:\\LocalMachine\\My', accessible: false,
+      certificateCount: 0, currentlyValidCount: 0, truncated: false, certificates: [],
+    };
+    expect(evaluateAuthenticodeSignerInventory({
+      exitCode: 0, stdout: JSON.stringify(value),
+    })).toMatchObject({ status: 'PARTIAL', complete: false, stores: [{ accessible: true }, { accessible: false }] });
+  });
+
+  it('marks bounded inventories PARTIAL instead of silently claiming completeness', () => {
+    const value = payload();
+    const many = Array.from({ length: 20 }, (_, index) => ({ ...cert, thumbprint: String(index).padStart(40, '0') }));
+    value.stores[0] = {
+      path: 'Cert:\\CurrentUser\\My', accessible: true,
+      certificateCount: 21, currentlyValidCount: 21, truncated: true, certificates: many,
+    };
+    expect(evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(value) }))
+      .toMatchObject({ status: 'PARTIAL', complete: false, stores: [{ certificateCount: 21, truncated: true }, { certificateCount: 0, truncated: false }] });
+  });
+
+  it('rejects contradictory bounded inventory totals', () => {
+    const rows = valid => Array.from({ length: 20 }, (_, i) => ({
+      ...cert, thumbprint: String(i).padStart(40, '0'), currentlyValid: valid,
+    }));
+    const evaluate = value => evaluateAuthenticodeSignerInventory({
+      exitCode: 0, stdout: JSON.stringify(value),
+    });
+    const cases = [
+      [false, { certificateCount: 1, currentlyValidCount: 1, truncated: true, certificates: rows(true) }],
+      [false, { certificateCount: 20, currentlyValidCount: 20, truncated: true, certificates: rows(true) }],
+      [false, { currentlyValidCount: 0 }],
+      [false, { certificateCount: 21, currentlyValidCount: 0, truncated: true, certificates: rows(true) }],
+      [false, { certificateCount: 21, currentlyValidCount: 21, truncated: true, certificates: rows(false) }],
+      [true, { certificateCount: 21, currentlyValidCount: 21, truncated: true, certificates: rows(true) }],
+      [true, { certificateCount: 21, currentlyValidCount: 1, truncated: true, certificates: rows(false) }],
+      [true, {}],
+    ];
+    for (const [valid, overrides] of cases) {
+      const value = payload();
+      Object.assign(value.stores[0], overrides);
+      if (valid) expect(() => evaluate(value)).not.toThrow();
+      else expect(() => evaluate(value)).toThrow('AUTHENTICODE_INVENTORY_STORE_INVALID');
+    }
+  });
+
+  it('rejects a reversed certificate validity interval even when reported currently valid', () => {
+    const value = payload();
+    const certificate = value.stores[0].certificates[0];
+    [certificate.notBefore, certificate.notAfter] = [certificate.notAfter, certificate.notBefore];
+    expect(() => evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(value) }))
+      .toThrow('AUTHENTICODE_INVENTORY_CERTIFICATE_INVALID');
+  });
+
+  it('rejects invalid UTC calendar timestamps and reversed sub-millisecond intervals', () => {
+    const cases = [
+      ['1', '2027-01-01T00:00:00.000Z'],
+      ['2026-02-30T00:00:00.000Z', '2027-01-01T00:00:00.000Z'],
+      ['2026-01-01T24:00:00.000Z', '2027-01-01T00:00:00.000Z'],
+      ['2026-01-01T00:00:00.0000002Z', '2026-01-01T00:00:00.0000001Z'],
+      // Mixed fractional precision must compare by normalized UTC instant, not raw text.
+      ['2026-01-01T00:00:00.0000001Z', '2026-01-01T00:00:00.000000Z'],
+    ];
+    for (const [notBefore, notAfter] of cases) {
+      const value = payload();
+      Object.assign(value.stores[0].certificates[0], { notBefore, notAfter });
+      expect(() => evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(value) }))
+        .toThrow('AUTHENTICODE_INVENTORY_CERTIFICATE_INVALID');
+    }
+    const valid = payload();
+    Object.assign(valid.stores[0].certificates[0], {
+      notBefore: '2024-02-29T00:00:00.0000001Z',
+      notAfter: '2027-01-01T00:00:00.0000000Z',
+    });
+    expect(evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(valid) }).status)
+      .toBe('COMPLETE');
+
+    const mixedPrecisionValid = payload();
+    Object.assign(mixedPrecisionValid.stores[0].certificates[0], {
+      notBefore: '2026-01-01T00:00:00.000000Z',
+      notAfter: '2026-01-01T00:00:00.0000001Z',
+    });
+    expect(evaluateAuthenticodeSignerInventory({
+      exitCode: 0, stdout: JSON.stringify(mixedPrecisionValid),
+    }).status).toBe('COMPLETE');
+  });
+
+  it('fails closed for wrong store order, malformed certificates, extra secret fields and invalid JSON', () => {
+    const wrongStore = payload();
+    wrongStore.stores.reverse();
+    expect(() => evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(wrongStore) })).toThrow('AUTHENTICODE_INVENTORY_STORE_INVALID');
+    const badCert = payload();
+    badCert.stores[0].certificates[0].privateKey = 'must-not-be-returned';
+    expect(() => evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: JSON.stringify(badCert) })).toThrow('AUTHENTICODE_INVENTORY_CERTIFICATE_INVALID');
+    expect(() => evaluateAuthenticodeSignerInventory({ exitCode: 0, stdout: '{bad' })).toThrow('AUTHENTICODE_INVENTORY_INVALID_JSON');
+    expect(() => evaluateAuthenticodeSignerInventory({ exitCode: 1, stdout: '{}' })).toThrow('AUTHENTICODE_INVENTORY_FAILED');
+    expect(() => evaluateAuthenticodeSignerInventory({ exitCode: 0, timedOut: true, stdout: '{}' })).toThrow('AUTHENTICODE_INVENTORY_TIMEOUT');
+  });
+
+  it('does not spawn PowerShell off Windows and uses a fixed no-input command on Windows', async () => {
+    const spawnImpl = vi.fn().mockResolvedValue({ exitCode: 0, timedOut: false, stdout: JSON.stringify(payload()) });
+    await expect(readAuthenticodeSignerInventory({ platform: 'linux', spawnImpl })).rejects.toThrow('AUTHENTICODE_INVENTORY_WINDOWS_REQUIRED');
+    expect(spawnImpl).not.toHaveBeenCalled();
+    const result = await readAuthenticodeSignerInventory({ platform: 'win32', spawnImpl });
+    expect(result.status).toBe('COMPLETE');
+    expect(spawnImpl).toHaveBeenCalledWith('powershell.exe', expect.any(Array), expect.objectContaining({
+      cwd: 'D:\\TigerIQ', timeoutSec: 20,
+    }));
   });
 });

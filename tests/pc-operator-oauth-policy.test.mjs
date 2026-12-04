@@ -16,9 +16,9 @@ const call = (toolName, verifiedPrincipal) => authorizeVerifiedTool({
   toolName, verifiedPrincipal, issuerUrl, resourceUrl, nowSeconds,
 });
 
-test('23 remaining tool names are covered exactly once; retired Paperclip names stay unavailable', () => {
-  assert.equal(Object.keys(TOOL_SCOPE_POLICY).length, 23);
-  assert.equal(new Set(Object.keys(TOOL_SCOPE_POLICY)).size, 23);
+test('24 tool names are covered exactly once; retired Paperclip names stay unavailable', () => {
+  assert.equal(Object.keys(TOOL_SCOPE_POLICY).length, 24);
+  assert.equal(new Set(Object.keys(TOOL_SCOPE_POLICY)).size, 24);
   for (const name of ['paperclip_lab_preflight', 'paperclip_lab_health', 'paperclip_lab_broker_install']) {
     assert.equal(Object.hasOwn(TOOL_SCOPE_POLICY, name), false);
     assert.equal(call(name, valid()).ok, false);
@@ -59,7 +59,9 @@ test('missing subject and expired principal denied', () => {
   assert.equal(call('file_read', { ...valid(), sub: '' }).ok, false);
   assert.equal(call('file_read', { ...valid(), exp: nowSeconds }).ok, false);
 });
-test('read-only principal can access read metadata only', () => {
+test('read-only principal can access read metadata and signer inventory only', () => {
+  assert.equal(call('authenticode_signer_inventory', valid(['mcp:read'])).ok, true);
+  assert.equal(call('authenticode_signer_inventory', valid(['mcp:read'])).requiresCoreLease, false);
   assert.equal(call('file_list', valid(['mcp:read'])).ok, true);
   assert.equal(call('file_list', valid(['mcp:read'])).requiresCoreLease, false);
   assert.equal(call('shell_exec', valid(['mcp:read'])).ok, false);

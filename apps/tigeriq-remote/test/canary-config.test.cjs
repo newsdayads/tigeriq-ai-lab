@@ -10,10 +10,14 @@ const config = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'canary-con
 const clone = () => structuredClone(config);
 
 test('baseline canary config passes every required security invariant', () => {
+  assert.equal(config.settings.agentSignLock, true);
   assert.deepEqual(validateCanaryConfig(config), []);
 });
 
 const negativeFixtures = [
+  ['Agent server signing lock disabled', c => { c.settings.agentSignLock = false; }],
+  ['Agent server signing lock omitted', c => { delete c.settings.agentSignLock; }],
+  ['Agent server signing lock is not boolean', c => { c.settings.agentSignLock = 'true'; }],
   ['TLS agent pin bypass', c => { c.settings.ignoreAgentHashCheck = true; }],
   ['MFA disabled globally', c => { c.settings.no2FactorAuth = true; }],
   ['RDP client enabled', c => { c.domains[''].mstsc = true; }],

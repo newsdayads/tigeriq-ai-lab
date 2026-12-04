@@ -192,6 +192,179 @@ async function runShell({ command, cwd, shell = 'powershell', timeoutSec = 60 })
   return { ...result, shell: useCmd ? 'cmd' : 'powershell' };
 }
 
+
+const AUTHENTICODE_CODE_SIGNING_EKU = '1.3.6.1.5.5.7.3.3';
+const AUTHENTICODE_INVENTORY_SCHEMA = 'TIGERIQ_AUTHENTICODE_SIGNER_INVENTORY_V1';
+const AUTHENTICODE_INVENTORY_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  "$now = [DateTime]::UtcNow",
+  "$storePaths = @('Cert:\\CurrentUser\\My', 'Cert:\\LocalMachine\\My')",
+  "$storeResults = foreach ($storePath in $storePaths) {",
+  "  try {",
+  "    $allCertificates = @(Get-ChildItem -LiteralPath $storePath -ErrorAction Stop)",
+  "    $signers = @($allCertificates | Where-Object {",
+  "      $ekuExtension = $_.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' } | Select-Object -First 1",
+  "      $ekuOids = @()",
+  "      if ($ekuExtension) {",
+  "        $typedEku = New-Object System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension",
+  "        $typedEku.CopyFrom($ekuExtension)",
+  "        $ekuOids = @($typedEku.EnhancedKeyUsages | ForEach-Object { [string]$_.Value })",
+  "      }",
+  "      $ekuOids -contains '1.3.6.1.5.5.7.3.3'",
+  "    })",
+  "    $metadata = @($signers | Select-Object -First 20 | ForEach-Object {",
+  "      [pscustomobject]@{",
+  "        thumbprint = [string]$_.Thumbprint",
+  "        subject = [string]$_.Subject",
+  "        issuer = [string]$_.Issuer",
+  "        notBefore = $_.NotBefore.ToUniversalTime().ToString('o')",
+  "        notAfter = $_.NotAfter.ToUniversalTime().ToString('o')",
+  "        currentlyValid = ($_.NotBefore.ToUniversalTime() -le $now -and $_.NotAfter.ToUniversalTime() -ge $now)",
+  "        hasPrivateKey = [bool]$_.HasPrivateKey",
+  "      }",
+  "    })",
+  "    [pscustomobject]@{",
+  "      path = $storePath",
+  "      accessible = $true",
+  "      certificateCount = $signers.Count",
+  "      currentlyValidCount = @($signers | Where-Object { $_.NotBefore.ToUniversalTime() -le $now -and $_.NotAfter.ToUniversalTime() -ge $now }).Count",
+  "      truncated = ($signers.Count -gt 20)",
+  "      certificates = $metadata",
+  "    }",
+  "  } catch {",
+  "    [pscustomobject]@{",
+  "      path = $storePath",
+  "      accessible = $false",
+  "      certificateCount = 0",
+  "      currentlyValidCount = 0",
+  "      truncated = $false",
+  "      certificates = @()",
+  "    }",
+  "  }",
+  "}",
+  "[pscustomobject]@{",
+  "  schema = 'TIGERIQ_AUTHENTICODE_SIGNER_INVENTORY_V1'",
+  "  executionIdentity = [Security.Principal.WindowsIdentity]::GetCurrent().Name",
+  "  stores = @($storeResults)",
+  "} | ConvertTo-Json -Depth 6 -Compress",
+].join('\n');
+
+export function authenticodeSignerInventorySpec() {
+  return Object.freeze({
+    exe: 'powershell.exe',
+    args: ['-NoProfile', '-NonInteractive', '-Command', AUTHENTICODE_INVENTORY_SCRIPT],
+    cwd: DEFAULT_ROOT,
+    timeoutSec: 20,
+    shell: false,
+    userInputAccepted: false,
+    readsPrivateKeyMaterial: false,
+  });
+}
+
+function exactObjectKeys(value, expected) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    && Object.keys(value).sort().join(',') === [...expected].sort().join(',');
+}
+
+function canonicalAuthenticodeUtcTimestamp(value) {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,7}))?Z$/.exec(value);
+  if (!match || match[1].startsWith('0000-')) return null;
+  const fraction = (match[2] || '').padEnd(7, '0');
+  const date = new Date(match[1] + '.' + fraction.slice(0, 3) + 'Z');
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 19) !== match[1]) return null;
+  return match[1] + '.' + fraction + 'Z';
+}
+
+export function evaluateAuthenticodeSignerInventory({ exitCode, timedOut = false, stdout = '' } = {}) {
+  if (timedOut) throw new Error('AUTHENTICODE_INVENTORY_TIMEOUT');
+  if (exitCode !== 0) throw new Error('AUTHENTICODE_INVENTORY_FAILED');
+  let payload;
+  try { payload = JSON.parse(String(stdout || '').trim()); }
+  catch { throw new Error('AUTHENTICODE_INVENTORY_INVALID_JSON'); }
+  if (!exactObjectKeys(payload, ['schema', 'executionIdentity', 'stores'])
+    || payload.schema !== AUTHENTICODE_INVENTORY_SCHEMA
+    || typeof payload.executionIdentity !== 'string'
+    || !payload.executionIdentity.trim() || payload.executionIdentity.length > 256
+    || !Array.isArray(payload.stores) || payload.stores.length !== 2) {
+    throw new Error('AUTHENTICODE_INVENTORY_SCHEMA_INVALID');
+  }
+  const expectedPaths = ['Cert:\\CurrentUser\\My', 'Cert:\\LocalMachine\\My'];
+  const stores = payload.stores.map((store, index) => {
+    if (!exactObjectKeys(store, ['path', 'accessible', 'certificateCount', 'currentlyValidCount', 'truncated', 'certificates'])
+      || store.path !== expectedPaths[index]
+      || typeof store.accessible !== 'boolean'
+      || !Number.isSafeInteger(store.certificateCount) || store.certificateCount < 0
+      || !Number.isSafeInteger(store.currentlyValidCount) || store.currentlyValidCount < 0
+      || store.currentlyValidCount > store.certificateCount
+      || typeof store.truncated !== 'boolean'
+      || !Array.isArray(store.certificates) || store.certificates.length > 20
+      || (!store.truncated && store.certificates.length !== store.certificateCount)
+      || (store.truncated && (store.certificateCount <= 20 || store.certificates.length !== 20))
+      || (!store.accessible && (store.certificateCount !== 0 || store.currentlyValidCount !== 0 || store.certificates.length !== 0 || store.truncated))) {
+      throw new Error('AUTHENTICODE_INVENTORY_STORE_INVALID');
+    }
+    const certificates = store.certificates.map((certificate) => {
+      const notBefore = canonicalAuthenticodeUtcTimestamp(certificate?.notBefore);
+      const notAfter = canonicalAuthenticodeUtcTimestamp(certificate?.notAfter);
+      if (!exactObjectKeys(certificate, ['thumbprint', 'subject', 'issuer', 'notBefore', 'notAfter', 'currentlyValid', 'hasPrivateKey'])
+        || typeof certificate.thumbprint !== 'string' || !/^[A-Fa-f0-9]{40}$/.test(certificate.thumbprint)
+        || typeof certificate.subject !== 'string' || certificate.subject.length > 512
+        || typeof certificate.issuer !== 'string' || certificate.issuer.length > 512
+        || notBefore === null || notAfter === null || notAfter < notBefore
+        || typeof certificate.currentlyValid !== 'boolean'
+        || typeof certificate.hasPrivateKey !== 'boolean') {
+        throw new Error('AUTHENTICODE_INVENTORY_CERTIFICATE_INVALID');
+      }
+      return {
+        thumbprint: certificate.thumbprint.toUpperCase(),
+        subject: certificate.subject,
+        issuer: certificate.issuer,
+        notBefore: certificate.notBefore,
+        notAfter: certificate.notAfter,
+        currentlyValid: certificate.currentlyValid,
+        hasPrivateKey: certificate.hasPrivateKey,
+      };
+    });
+    const visibleValidCount = certificates.filter(c => c.currentlyValid).length;
+    const hiddenCount = store.certificateCount - certificates.length;
+    if (store.currentlyValidCount < visibleValidCount || store.currentlyValidCount > visibleValidCount + hiddenCount) {
+      throw new Error('AUTHENTICODE_INVENTORY_STORE_INVALID');
+    }
+    return {
+      path: store.path,
+      accessible: store.accessible,
+      certificateCount: store.certificateCount,
+      currentlyValidCount: store.currentlyValidCount,
+      truncated: store.truncated,
+      certificates,
+    };
+  });
+  const complete = stores.every(store => store.accessible && !store.truncated);
+  return {
+    schema: AUTHENTICODE_INVENTORY_SCHEMA,
+    status: complete ? 'COMPLETE' : 'PARTIAL',
+    complete,
+    executionIdentity: payload.executionIdentity.trim(),
+    ekuOid: AUTHENTICODE_CODE_SIGNING_EKU,
+    trustAssessment: 'NOT_PERFORMED',
+    stores,
+  };
+}
+
+export async function readAuthenticodeSignerInventory({
+  platform = process.platform,
+  spawnImpl = spawnBounded,
+} = {}) {
+  if (platform !== 'win32') throw new Error('AUTHENTICODE_INVENTORY_WINDOWS_REQUIRED');
+  const spec = authenticodeSignerInventorySpec();
+  const result = await spawnImpl(spec.exe, spec.args, {
+    cwd: spec.cwd,
+    timeoutSec: spec.timeoutSec,
+  });
+  return evaluateAuthenticodeSignerInventory(result);
+}
+
 const CLI_ANYTHING_WRITER_ROOT = 'D:\\TigerIQ\\State\\cli-anything-writer';
 const CLI_ANYTHING_WRITER_UPSTREAM_BLOB = '59a50348b33c878dec576f4e8d6b7591d0a420d5';
 const CLI_ANYTHING_WRITER_GIT_BLOB_SHA = 'b6d0fa5a7265c15b0ec8fc0c15ec1b871c0abdb3';
@@ -2711,6 +2884,8 @@ export async function executePcAction(input, options = {}) {
     data = await runNv07GatewayReadMetadataV2();
   } else if (action === 'nv07_read_metadata_canary_v3') {
     data = await runNv07GatewayReadMetadataV3();
+  } else if (action === 'authenticode_signer_inventory') {
+    data = await readAuthenticodeSignerInventory();
   } else if (action === 'task_list') {
     data = await listTigerIQTasks();
   } else if (action === 'android_worker_release_build') {
@@ -2796,6 +2971,7 @@ export async function executePcAction(input, options = {}) {
       inheritedSecretEnvironment: false,
       destructiveDelete: false,
       taskListReadOnly: action === 'task_list',
+      authenticodeSignerInventoryReadOnly: action === 'authenticode_signer_inventory',
       androidReleaseBuild: ['android_worker_release_build','android_worker_sign_current_ci_artifact','android_worker_sign_v020_ci_artifact','android_worker_sign_v020_user_context','android_worker_sign_v021_ci_artifact'].includes(action),
       userContextSigner: ['android_worker_sign_current_ci_artifact','android_worker_sign_v020_user_context','android_worker_sign_v021_ci_artifact'].includes(action),
       signerAclBootstrap: action === 'android_worker_grant_v020_signer_read_acl',
