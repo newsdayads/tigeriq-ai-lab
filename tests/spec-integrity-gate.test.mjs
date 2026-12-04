@@ -611,3 +611,89 @@ test('GH5948: existing coding step compiler invokes real spec preflight before d
   assert.doesNotThrow(()=>compileCodingStepPacket(input));
   assert.throws(()=>compileCodingStepPacket({...input,job:{...job,acceptance:['TBD']}}),/SPEC_PREFLIGHT_FAILED/);
 });
+
+test('GH5948: verifyCodingCanaryProductGate accepts pc01_local_ci_runner and enforces strict per-AC Spec Gate', async () => {
+  const { createHash } = await import('node:crypto');
+  const { compileCodingStepPacket, verifyCodingCanaryProductGate } = await import('../apps/tigeriq-coding-lane/step-contract.mjs');
+  const { buildLocalCiProductEvidence } = await import('../apps/tigeriq-coding-lane/coding-lane.mjs');
+  const content = 'export const ok = true;\n';
+  const bytes = Buffer.from(content, 'utf8');
+  const blobSha = createHash('sha1').update(Buffer.concat([Buffer.from('blob ' + bytes.length + '\0'), bytes])).digest('hex');
+
+  const packet = compileCodingStepPacket({
+    objectiveId: 'O-LOCAL-1',
+    sourceRevision: 'r1',
+    sourceHeadSha: VALID_SHA_A,
+    allowedPaths: ['src/app.js'],
+    job: {
+      step_id: 'T-LOCAL-1',
+      title: 'Fix frontend',
+      instruction: 'Fix frontend app',
+      paths: ['src/app.js'],
+      deliverable_type: 'frontend',
+      required_changed_paths: ['src/app.js'],
+      steps: ['Edit', 'Verify'],
+      acceptance: ['Frontend builds cleanly'],
+      evidence_required: ['CI Verify'],
+      required_checks: ['CI Verify'],
+    },
+  });
+
+  const evidence = buildLocalCiProductEvidence({
+    cwd: process.cwd(),
+    sourceHeadSha: VALID_SHA_A,
+    repositoryFullName: 'newsdayads/tigeriq-ai-lab',
+    changedPaths: ['src/app.js'],
+    runLocalCiImpl: () => ({
+      checkRuns: (packet.required_checks || ['CI Verify']).map((name, idx) => ({
+        id: 123456 + idx,
+        name,
+        status: 'completed',
+        conclusion: 'success',
+      })),
+    }),
+  });
+
+  const res = await verifyCodingCanaryProductGate({
+    packet,
+    sourceHeadSha: VALID_SHA_A,
+    prHeadSha: VALID_SHA_A,
+    repositoryFullName: 'newsdayads/tigeriq-ai-lab',
+    changedPaths: ['src/app.js'],
+    readSource: async () => ({ content, sha: blobSha }),
+    fetchEvidence: async () => evidence,
+    evaluateProduct: async ({ sourceHeadSha }) => ({ pass: true, status: 'ACCEPTED', sourceHeadSha }),
+  });
+  assert.equal(res.pass, true);
+  assert.equal(res.specAcceptance.status, 'ACCEPTED');
+
+  // Multi-AC step without per-AC specReceipts must fail closed (never map 1 generic check to all ACs)
+  const multiPacket = compileCodingStepPacket({
+    objectiveId: 'O-LOCAL-2',
+    sourceRevision: 'r1',
+    sourceHeadSha: VALID_SHA_A,
+    allowedPaths: ['src/app.js'],
+    job: {
+      step_id: 'T-LOCAL-2',
+      title: 'Fix frontend 2',
+      instruction: 'Fix frontend app 2',
+      paths: ['src/app.js'],
+      deliverable_type: 'frontend',
+      required_changed_paths: ['src/app.js'],
+      steps: ['Edit', 'Verify'],
+      acceptance: ['AC one', 'AC two'],
+      evidence_required: ['CI Verify'],
+      required_checks: ['CI Verify'],
+    },
+  });
+  await assert.rejects(() => verifyCodingCanaryProductGate({
+    packet: multiPacket,
+    sourceHeadSha: VALID_SHA_A,
+    prHeadSha: VALID_SHA_A,
+    repositoryFullName: 'newsdayads/tigeriq-ai-lab',
+    changedPaths: ['src/app.js'],
+    readSource: async () => ({ content, sha: blobSha }),
+    fetchEvidence: async () => evidence,
+    evaluateProduct: async ({ sourceHeadSha }) => ({ pass: true, status: 'ACCEPTED', sourceHeadSha }),
+  }), /SPEC_ACCEPTANCE_FAILED/);
+});

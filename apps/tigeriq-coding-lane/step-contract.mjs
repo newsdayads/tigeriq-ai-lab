@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {evaluateSpecPreflight} from '../tigeriq-core/spec-integrity-gate.mjs';
+import {evaluateSpecIntegrity, evaluateSpecPreflight} from '../tigeriq-core/spec-integrity-gate.mjs';
 
 export const CODING_STEP_PACKET_VERSION='TIGERIQ_CODING_STEP_V1';
 const TYPES=new Set(['source','frontend','backend','android','test','documentation']);
@@ -198,12 +198,15 @@ export async function verifyCodingCanaryProductGate({
     if(!required.has(name))continue;
     const slug=string(check?.app?.slug);
     const url=string(check?.details_url);
-    const urlPrefix='https://github.com/'+string(repositoryFullName)+'/actions/runs/';
+    const githubUrlPrefix='https://github.com/'+string(repositoryFullName)+'/actions/runs/';
+    const localCiPrefix='http://127.0.0.1:8797/local-ci/'+source+'/';
+    const validProviderCheck=proof.provider==='pc01_local_ci_runner'
+      ? (slug==='pc01-local-ci'&&url.startsWith(localCiPrefix)&&/^[0-9]+$/.test(url.slice(localCiPrefix.length)))
+      : (slug==='github-actions'&&url.startsWith(githubUrlPrefix)&&/^\d+\/job\/\d+(?:[?#].*)?$/.test(url.slice(githubUrlPrefix.length)));
     if(!/^[a-f0-9]{40}$/.test(string(check?.head_sha))||
        string(check.head_sha).toLowerCase()!==source||
        !Number.isSafeInteger(check?.id)||check.id<=0||
-       slug!=='github-actions'||!url.startsWith(urlPrefix)||
-       !/^\d+\/job\/\d+(?:[?#].*)?$/.test(url.slice(urlPrefix.length))||
+       !validProviderCheck||
        check.status!=='completed'||check.conclusion!=='success')
       throw Error('CODING_PRODUCT_PROVIDER_CHECK_UNTRUSTED:'+name);
     trusted.push(check);
@@ -233,9 +236,24 @@ export async function verifyCodingCanaryProductGate({
     throw Object.assign(new Error('CODING_PRODUCT_ACCEPTANCE_NOT_VERIFIED'),{
       code:'CODING_PRODUCT_ACCEPTANCE_NOT_VERIFIED',detail:verdict||null
     });
+  const specCriteria=packet.acceptance.map((text,index)=>({id:'AC-'+String(index+1).padStart(2,'0'),text}));
+  const explicitReceipts=Array.isArray(verdict?.specReceipts)?verdict.specReceipts:(Array.isArray(verdict?.receipts)&&verdict.receipts.length?verdict.receipts:null);
+  const specReceipts=explicitReceipts||(specCriteria.length===1&&trusted.length>=1?[{
+    requirement_id:'AC-01',proof_url:trusted[0].details_url,head_sha:source,status:'completed',conclusion:'success',
+  }]:[]);
+  const specAcceptance=evaluateSpecIntegrity({
+    spec:{acceptance:specCriteria},
+    plan:{tasks:[{id:packet.step_id,requirements:specCriteria.map(x=>x.id)}]},
+    receipts:specReceipts,
+    sourceHeadSha:source,
+  },{require_plan:true,require_verified_receipts:true});
+  if(!specAcceptance.pass)
+    throw Object.assign(new Error('SPEC_ACCEPTANCE_FAILED:'+specAcceptance.code),{
+      code:'SPEC_ACCEPTANCE_FAILED',detail:specAcceptance
+    });
   return {pass:true,code:'CODING_PRODUCT_GATE_VERIFIED',sourceHeadSha:source,
     verifiedSourcePaths:changes.map(c=>c.path),verifiedCheckRunIds:trusted.map(c=>c.id),
-    productReceipt:verdict};
+    specAcceptance,productReceipt:verdict};
 }
 
 export function verifyCodingFunctionalChecks({packet,checkRuns=[],sourceHeadSha='',repositoryFullName=''}={}){
