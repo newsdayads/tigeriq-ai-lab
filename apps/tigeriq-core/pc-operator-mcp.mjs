@@ -14,6 +14,7 @@ import {
   heartbeatSharedResourceLease,
   releaseSharedResourceLease,
 } from './shared-resource-lease.mjs';
+import { executeNv21WithSingleLease } from '../tigeriq-coding-lane/nv21-opencode-adapter.mjs';
 
 const { Pool } = pg;
 const win = path.win32;
@@ -70,6 +71,7 @@ export const PC_OPERATOR_MCP_TOOLS = Object.freeze([
   // Coordination & Workforce
   'rdc_pool_status',
   'work_order_status',
+  'nv21_typed_dispatch',
 ]);
 
 const NV06_RESOURCE_ID = 'res:openclaw:operator-local:default:pc01';
@@ -433,7 +435,8 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
           });
         }
         const isMutating = MUTATING_GENERAL_TOOLS.has(name);
-        if (isMutating && !allowMutation) return mcpReply({
+        const requiresAuth = isMutating || name === 'nv21_typed_dispatch';
+        if (requiresAuth && !allowMutation) return mcpReply({
           ok: false, action: name, reason: 'MCP_EXISTING_AUTH_REQUIRED',
         });
         if (!isMutating) return handler(args);
@@ -1157,6 +1160,48 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
     },
     async ({ workOrder }) => {
       return pcOperatorWorkOrderLookup(workOrder);
+    }
+  );
+
+  // 25. nv21_typed_dispatch
+  wrapTool(
+    authorizedTools,
+    'nv21_typed_dispatch',
+    'Thực thi tác vụ coding typed public-or-synthetic qua NV21 với một Core lease duy nhất.',
+    {
+      workOrder: z.string().min(1).describe('Mã Work Order gắn phạm vi (ví dụ: GH-5935)'),
+      objectiveId: z.string().optional().describe('Mã objective nếu có'),
+      sourceRevision: z.string().min(7).describe('Git SHA nguồn đang chạy'),
+      resourceScope: z.string().min(1).describe('Phạm vi tài nguyên được duyệt'),
+      data_class: z.literal('public-or-synthetic').describe('Chỉ cho phép public-or-synthetic'),
+      prompt: z.string().min(1).max(12000),
+      files: z.record(z.string(), z.string()),
+      editable: z.array(z.string()).min(1),
+      verify: z.string().min(1).max(32768),
+    },
+    async (args, jobId) => {
+      const db = leaseDb === undefined ? existingCoreLeaseDb() : leaseDb;
+      if (!db) {
+        throw new Error('NV21_CORE_LEASE_DB_UNAVAILABLE');
+      }
+      const workId = jobId || `JOB-NV21-MCP-${randomUUID()}`;
+      return await executeNv21WithSingleLease({
+        db,
+        leaseApi,
+        workId,
+        workOrder: args.workOrder,
+        objectiveId: args.objectiveId || null,
+        sourceRevision: args.sourceRevision,
+        resourceScope: args.resourceScope,
+        lane: 'mcp_nv21_typed',
+        request: {
+          data_class: args.data_class,
+          prompt: args.prompt,
+          files: args.files,
+          editable: args.editable,
+          verify: args.verify,
+        },
+      });
     }
   );
 }

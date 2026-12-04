@@ -180,6 +180,11 @@ const openclawResource={
   id:OPENCLAW_EMPLOYEE_ID,employeeId:OPENCLAW_EMPLOYEE_ID,resourceId:OPENCLAW_RESOURCE_ID,name:'PC Operator · OpenClaw',provider:OPENCLAW_PROVIDER,model:OPENCLAW_MODEL,req:[],rank:5,
   accountBinding:'default',runtimeBinding:'pc01',costTier:'LOCAL',zeroOutOfPocket:true,capabilities:['pc_operator'],
 };
+const nv21Resource={
+  id:'NV21',employeeId:'NV21',resourceId:'res:opencode:worker-v1:default:pc01-wsl',
+  name:'OpenCode Typed Coder · WSL v2.4.3',provider:'opencode',model:'deepseek-v4.1-flash-free',req:[],rank:15,
+  accountBinding:'default',runtimeBinding:'pc01_wsl_bridge',costTier:'FREE',zeroOutOfPocket:true,capabilities:['coding_typed'],
+};
 // Owner-scoped NV07 bootstrap slot is opted in only by PC01 runtime policy.
 // Even when provisioned, keep it OFFLINE for normal inference routing.
 const NV07_BOOTSTRAP_RESOURCE_ENABLED=process.env.TIGERIQ_NV07_BOOTSTRAP_RESOURCE_ENABLED==='1';
@@ -196,6 +201,7 @@ const resources = [
   nv10Resource,
   ...(NV07_BOOTSTRAP_RESOURCE_ENABLED?[nv07BootstrapResource]:[]),
   openclawResource,
+  nv21Resource,
   R('NV11','Groq','groq',process.env.TIGERIQ_GROQ_MODEL || 'openai/gpt-oss-120b',[['GROQ_API_KEY'],['TIGERIQ_GROQ_FREE_TIER_VERIFIED','true']],10),
   R('NV12','Gemini','gemini',process.env.TIGERIQ_GEMINI_MODEL || 'gemini-3.5-flash-lite',[['GEMINI_API_KEY'],['TIGERIQ_GEMINI_FREE_TIER_VERIFIED','true']],20),
   R('NV13','OpenRouter','openrouter','openrouter/free',[['OPENROUTER_API_KEY']],30),
@@ -725,6 +731,17 @@ async function refreshResources() {
       if(!availability.ok)health='OFFLINE';
       else if(effectiveCooldownActive&&['ERROR','RATE_LIMITED'].includes(old?.health_state))health=old.health_state;
       else health=recentlyVerified?'ONLINE':'READY';
+    }
+    else if (r.provider === 'opencode') {
+      try {
+        const bridgeBase = String(process.env.TIGERIQ_NV21_BRIDGE_URL || 'http://127.0.0.1:8082').replace(/\/$/, '');
+        const bridgeHealth = await fetchJson(`${bridgeBase}/health`, {}, 2000);
+        credential = 'LOCAL';
+        health = bridgeHealth?.ok ? 'ONLINE' : 'OFFLINE';
+      } catch {
+        credential = 'LOCAL';
+        health = 'OFFLINE';
+      }
     }
     else if (r.provider === 'ollama') {
       try {
