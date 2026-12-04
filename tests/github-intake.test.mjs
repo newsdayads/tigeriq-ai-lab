@@ -2010,3 +2010,25 @@ test('GH-5290 native Owner triage may not publish completed status before dual a
       checklistAccepted?'NATIVE_CORE_JOB_NOT_VERIFIED':'GITHUB_CHECKLIST_PENDING');
   }
 });
+
+test('explicit AUTO_QUEUE=EXCLUDED* and TIGERIQ_EXECUTABLE=false remain denied under optOut=true',()=>{
+  const base={number:5943,state:'open',title:'[P1][CORE] NV10 pause',labels:[],html_url:'https://example/5943'};
+  for(const extra of [
+    'AUTO_QUEUE=EXCLUDED',
+    'AUTO_QUEUE=EXCLUDED_OWNER_RUNTIME_PAUSE_PENDING',
+    'TIGERIQ_EXECUTABLE=false',
+  ]){
+    const body=[
+      'PRIORITY=P1',
+      'OWNER_POLICY=AUTO',
+      'RESOURCE_SCOPE=CORE_NV10_PAUSE',
+      'NO_PAID_COST=true',
+      'NO_CREDENTIAL_CHANGE=true',
+      'NO_SECURITY_BOUNDARY_CHANGE=true',
+      'NO_DESTRUCTIVE=true',
+      extra,
+    ].join('\n');
+    const admission=safeAutoWorkAdmission({...base,body},{optOut:true});
+    assert.strictEqual(admission.eligible,false);
+  }
+});

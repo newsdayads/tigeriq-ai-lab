@@ -121,11 +121,7 @@ describe('GitHub Core intake guardrails',()=>{
     expect(safeAutoWorkAdmission(stage)).toMatchObject({eligible:false,reason:'OWNER_OR_UI_ROUTE'});
     expect(stage.body).toContain('NO_RDC=true');
     expect(stage.body).toContain('KEEP_OPEN_ON_STEP_COMPLETE=true');
-    const parsed=parseExecutableIssue(issue);
-    expect(parsed).toMatchObject({number:5012,dispatchLane:'CORE_REASONING',
-      resourceScope:'PHASE_GUARD_SAME_SCOPE',completedStepId:'T03',
-      keepOpenOnStepComplete:true,requestedWorker:'NV08'});
-    expect(parsed.sourceRevision).toBe(githubIssueSourceRevision(issue));
+    expect(parseExecutableIssue(issue)).toBeNull();
     expect(activeGithubObjectiveSourceExclusion(issue)).toBe('SCOPED_STEP_ADMISSION_DENIED:OWNER_OR_UI_ROUTE');
     const edit=(a,b)=>({...issue,body:issue.body.replace(a,b)});
     for(const unsafe of [

@@ -1952,4 +1952,16 @@ WORK_ORDER_LIFECYCLE=V2`;
   it('retains explicitly authorized coding and ignores historical denials',()=>{
     expect(parseCodingIssue(issue(SAFE+'\nWORK_ORDER_LIFECYCLE=V2\nEXECUTION_SURFACE=CODING\n## HISTORICAL\nAUTO_DISPATCH=false\nAUTONOMOUS_CODE=false\nEXECUTION_SURFACE=UI'))?.number).toBe(777);
   });
+  for(const excluded of ['AUTO_QUEUE=EXCLUDED','AUTO_QUEUE=EXCLUDED_OWNER_RUNTIME_PAUSE_PENDING']){
+    it('rejects '+excluded+' even when optOut=true',()=>{
+      const body=[
+        'PRIORITY=P1',
+        'OWNER_POLICY=AUTO',
+        'RESOURCE_SCOPE=CORE_NV10_PAUSE',
+        'ALLOW_PATH_PREFIX=apps/tigeriq-core/',
+        excluded,
+      ].join('\n');
+      expect(parseCodingIssue(issue(body),{optOut:true})).toBeNull();
+    });
+  }
 });

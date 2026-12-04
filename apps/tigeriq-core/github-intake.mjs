@@ -766,7 +766,7 @@ export function safeAutoWorkAdmission(issue,{optOut=process.env.TIGERIQ_OPT_OUT_
   const body=String(issue.body||'');
   const title=String(issue.title||'');
   const explicitExclusion=explicitAutoExecutionExclusion(body);
-  if(explicitExclusion&&!optOut)return {eligible:false,reason:explicitExclusion};
+  if(explicitExclusion)return {eligible:false,reason:explicitExclusion};
   const publicEvidenceRequest=validatePublicEvidenceKeys(body);
   if(publicEvidenceRequest.unsupported.length)return {eligible:false,reason:'PUBLIC_EVIDENCE_KEYS_UNSUPPORTED',unsupportedPublicEvidenceKeys:publicEvidenceRequest.unsupported};
   const androidProductExclusion=androidProductAutoExecutionExclusion(issue);
