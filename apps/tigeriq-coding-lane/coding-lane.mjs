@@ -352,7 +352,7 @@ export function enforceR12SelfHealCanaryChanges({objective='',instruction='',cha
 }
 
 export function validateObjectiveRoutingInput({targetEmployee=null,currentPr=null,targetHead=null}={}){
-  const employee=assertNv21CoreTargetNotAdmitted(targetEmployee);
+  const employee=String(targetEmployee||'').trim().toUpperCase();
   if(employee&&!/^NV\d{2,3}$/.test(employee)){
     const e=new Error('CODING_TARGET_EMPLOYEE_INVALID');e.code='CODING_TARGET_EMPLOYEE_INVALID';throw e;
   }
@@ -1386,10 +1386,12 @@ async function managerTick(){
   if(isNv21CoreTarget(o.target_employee)){
     try{
       const typedReq=assertNv21TypedObjectiveAdmitted({targetEmployee:o.target_employee,priority:o.priority,objective:o.objective});
+      const busyNv21=(await pool.query("select 1 from tigeriq_coding_jobs where (employee_id='NV21' or target_employee_id='NV21') and status in ('queued','running') limit 1")).rows[0];
+      if(busyNv21)return;
       const existingJob=(await pool.query("select 1 from tigeriq_coding_jobs where objective_id=$1 and status in ('queued','running','review','waiting_ci','waiting_resource','waiting_owner') limit 1",[o.id])).rows[0];
       if(!existingJob){
         const jobId=`CODEJOB-${randomUUID()}`;
-        await pool.query("insert into tigeriq_coding_jobs(id,objective_id,title,instruction,paths,status,employee_id,target_employee_id) values($1,$2,$3,$4,$5,'queued','NV21','NV21')",[jobId,`NV21 Typed Coding · ${o.id}`,JSON.stringify(typedReq),JSON.stringify(typedReq.editable)]);
+        await pool.query("insert into tigeriq_coding_jobs(id,objective_id,title,instruction,paths,status,employee_id,target_employee_id) values($1,$2,$3,$4,$5,'queued','NV21','NV21')",[jobId,o.id,`NV21 Typed Coding · ${o.id}`,JSON.stringify(typedReq),JSON.stringify(typedReq.editable)]);
       }
       return;
     }catch(error){
@@ -2110,7 +2112,7 @@ async function runJob(j){
       runWorker:(req)=>runNv21TypedWorker(req),
     });
     await pool.query("update tigeriq_coding_jobs set status='done',result=$2,completed_at=now(),next_attempt_at=null where id=$1",[j.id,JSON.stringify(receipt)]);
-    await pool.query("update tigeriq_coding_objectives set status='completed',summary=$2,completed_at=now(),next_attempt_at=null,updated_at=now() where id=$1",[objectiveRow.id,`NV21_TYPED_PASS:${receipt.job||receipt.requestHash}`]);
+    await pool.query("update tigeriq_coding_objectives set status='completed',summary=$2,next_attempt_at=null,updated_at=now() where id=$1",[objectiveRow.id,`NV21_TYPED_PASS:${receipt.job||receipt.requestHash}`]);
     return receipt;
   }
   await refreshCoreResourceHealth();
