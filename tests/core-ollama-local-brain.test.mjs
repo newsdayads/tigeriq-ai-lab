@@ -25,14 +25,14 @@ test('Core Manager reserves dedicated NV08 Ollama without visiting cloud NV API'
 });
 
 test('GitHub auto-work shares the approved zero-cost roster and routing policy',()=>{
-  assert.match(source,/CORE_AUTOWORK_EMPLOYEES = Object\.freeze\(\[OLLAMA_EMPLOYEE_ID,'NV11','NV12'\]\.filter\(id=>!isRetiredCloudApi\(id\)\)\)/);
+  assert.match(source,/CORE_AUTOWORK_EMPLOYEES = Object\.freeze\(\['NV11','NV12'\]\.filter\(id=>!isRetiredCloudApi\(id\)\)\)/);
   assert.match(claimJob,/employeeAllowlist=j\.kind==='github_api_autowork'\?githubAutoworkEmployeeAllowlist\(j,CORE_AUTOWORK_EMPLOYEES\):stabilityAllowlist/);
   assert.match(claimJob,/profile:effectiveCoreJobRoutingProfile\(j\)/);
   assert.match(queueProjection,/new Set\(githubAutoworkEmployeeAllowlist\(job,CORE_AUTOWORK_EMPLOYEES\)\)/);
-  const base=['NV10','NV11','NV12'];
-  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork'},base),['NV10']);
-  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork',objective_metadata:{targetWorker:'NV17'}},base),['NV10']);
-  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork',objective_metadata:{targetWorker:'NV17',ownerDirect:true,admissionMode:'SAFE_P1_P5_POLICY'}},base),['NV10']);
+  const base=['NV11','NV12'];
+  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork'},base),[]);
+  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork',objective_metadata:{targetWorker:'NV17'}},base),[]);
+  assert.deepEqual(githubAutoworkEmployeeAllowlist({kind:'github_api_autowork',objective_metadata:{targetWorker:'NV17',ownerDirect:true,admissionMode:'SAFE_P1_P5_POLICY'}},base),[]);
   assert.equal(githubAutoworkZeroCostResource({kind:'github_api_autowork'},{cost_tier:'PAID'}),false);
   assert.match(queueProjection,/effectiveCoreJobRoutingProfile\(job\)/);
   assert.doesNotMatch(queueProjection,/NV13|NV14|NV15|NV16|NV17|NV18|NV19|NV20/);
@@ -96,7 +96,7 @@ test('NV08 is manager-only and cannot receive general/review/coding work',()=>{
   }
 });
 
-test('NV08 and NV10 have distinct IDs, NV08 is no longer retired in roster',()=>{
+test('NV08 and NV10 identities remain distinct while NV10 history is retained',()=>{
   assert.match(source,/CORE_MANAGER_EMPLOYEE_ID = 'NV08'/);
   assert.match(source,/OLLAMA_EMPLOYEE_ID = 'NV10'/);
   const roster=completeRoster(new Map([

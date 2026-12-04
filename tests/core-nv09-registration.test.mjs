@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
+import { periodicLocalProbeMode } from '../apps/tigeriq-core/local-work-admission.mjs';
 import {
   HEALTH_STATES,
   NV09_EMPLOYEE_ID,
@@ -160,7 +161,7 @@ test('bounded inference exposes ERROR when timeout settle cannot be confirmed', 
   assert.strictEqual(getRegisteredModels().find(x=>x.employee_id==='NV09').health,HEALTH_STATES.ERROR);
 });
 
-test('Core wires NV09 as isolated on-demand local coder without changing NV10',()=>{
+test('Core keeps NV09 isolated and preserves the NV10 Owner pause',()=>{
   const core=readFileSync(new URL('../apps/tigeriq-core/core.mjs',import.meta.url),'utf8');
   assert.match(core,/const NV09_TIMEOUT_MS/);
   assert.match(core,/R\(NV09_EMPLOYEE_ID,'Core AI Coder · Ollama Qwen3.5 9B','ollama',NV09_MODEL/);
@@ -168,10 +169,13 @@ test('Core wires NV09 as isolated on-demand local coder without changing NV10',(
   assert.match(core,/nv09Resource\.runtimeBinding = 'ollama_on_demand'/);
   assert.match(core,/const resources = \[\s*nv08Resource,\s*nv09Resource,\s*nv10Resource,/);
   assert.match(core,/employee_id not in \(\$1,\$2,\$3\)/);
-  assert.match(core,/if\(row\.runtime_binding==='ollama_on_demand'\)continue/);
+  assert.match(core,/if\(isOwnerStoppedEmployee\(row\.employee_id\)\|\|periodicLocalProbeMode\(row\)==='metadata_only'\)continue/);
+  assert.equal(periodicLocalProbeMode({runtime_binding:'ollama_on_demand'}),'metadata_only');
+  assert.equal(periodicLocalProbeMode({employee_id:'NV09',provider:'ollama',runtime_binding:'ollama_on_demand'}),'metadata_only');
   assert.match(core,/url\.pathname==='\/api\/nv09\/canary'/);
   assert.match(core,/event\('NV09_CANARY_PASS'/);
   assert.match(core,/if\(r\.work_state==='ON_DEMAND'\) return 'ON_DEMAND'/);
   assert.match(core,/const nv10Resource = R\(OLLAMA_EMPLOYEE_ID,'Core API Doctor · Ollama Qwen3 4B','ollama'/);
-  assert.match(core,/nv10Resource\.capabilities = \['general','reasoning','review',API_DOCTOR_CAPABILITY\]/);
+  assert.match(core,/nv10Resource\.capabilities = \[\]/);
+  assert.match(core,/nv10Resource\.enabled = false/);
 });
