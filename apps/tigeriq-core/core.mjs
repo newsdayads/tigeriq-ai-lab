@@ -97,10 +97,14 @@ const SURFSENSE_SUMMARY_MODEL = process.env.TIGERIQ_SURFSENSE_SUMMARY_MODEL?.tri
 const CORE_MANAGER_EMPLOYEE_ID = 'NV08';
 const CORE_MANAGER_MODEL = process.env.TIGERIQ_CORE_MANAGER_MODEL?.trim() || 'qwen3:8b';
 const OLLAMA_EMPLOYEE_ID = 'NV10';
-// NV08 is manager-only. NV10 remains the local API Doctor; approved zero-cost
-// GitHub coordination may also use provisioned FREE NV11/NV12 when LOCAL is
-// not an explicit Work Order constraint. The router rejects paid resources.
-const CORE_AUTOWORK_EMPLOYEES = Object.freeze([OLLAMA_EMPLOYEE_ID,'NV11','NV12'].filter(id=>!isRetiredCloudApi(id)));
+// Owner Registry V63: NV10 is stopped until a new explicit Owner resume decision.
+const OWNER_STOPPED_EMPLOYEE_IDS = new Set(['NV10']);
+function isOwnerStoppedEmployee(employeeId=''){
+  return OWNER_STOPPED_EMPLOYEE_IDS.has(String(employeeId||'').trim().toUpperCase());
+}
+// NV08 is manager-only. NV10 remains registered for history but is excluded
+// from every new admission path while Owner-stopped.
+const CORE_AUTOWORK_EMPLOYEES = Object.freeze(['NV11','NV12'].filter(id=>!isRetiredCloudApi(id)));
 const NV09_TIMEOUT_MS = Math.max(30000, Number(process.env.TIGERIQ_NV09_TIMEOUT_MS || 240000));
 const OPENCLAW_GATEWAY_HEALTH_URL = process.env.TIGERIQ_OPENCLAW_GATEWAY_HEALTH_URL?.trim() || 'http://127.0.0.1:18789/health';
 const OPENCLAW_ACTIVATION_FILE = process.env.TIGERIQ_OPENCLAW_ACTIVATION_FILE?.trim() || 'D:\\TigerIQ\\State\\openclaw-core-resource-enabled.json';
@@ -169,7 +173,9 @@ const nv09Resource = R(NV09_EMPLOYEE_ID,'Core AI Coder · Ollama Qwen3.5 9B','ol
 nv09Resource.capabilities = ['coding_local','review'];
 nv09Resource.runtimeBinding = 'ollama_on_demand';
 const nv10Resource = R(OLLAMA_EMPLOYEE_ID,'Core API Doctor · Ollama Qwen3 4B','ollama',process.env.TIGERIQ_OLLAMA_MODEL || 'qwen3:4b',[],90);
-nv10Resource.capabilities = ['general','reasoning','review',API_DOCTOR_CAPABILITY];
+nv10Resource.capabilities = [];
+nv10Resource.enabled = false;
+nv10Resource.ownerStopped = true;
 const openclawResource={
   id:OPENCLAW_EMPLOYEE_ID,employeeId:OPENCLAW_EMPLOYEE_ID,resourceId:OPENCLAW_RESOURCE_ID,name:'PC Operator · OpenClaw',provider:OPENCLAW_PROVIDER,model:OPENCLAW_MODEL,req:[],rank:5,
   accountBinding:'default',runtimeBinding:'pc01',costTier:'LOCAL',zeroOutOfPocket:true,capabilities:['pc_operator'],
@@ -292,11 +298,13 @@ async function surfSenseSearch(query, limit=6) {
   if(!sources.length){const e=new Error('SURFSENSE_NO_RESULTS');e.kind='invalid_response';throw e;} return sources;
 }
 async function summarizeSurfSense(evidence, query) {
+  if(isOwnerStoppedEmployee(OLLAMA_EMPLOYEE_ID))throw Object.assign(new Error('EMPLOYEE_OWNER_STOPPED:NV10'),{kind:'configuration',code:'EMPLOYEE_OWNER_STOPPED'});
   const started=Date.now();
   const body=await fetchJson('http://127.0.0.1:11434/api/generate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:SURFSENSE_SUMMARY_MODEL,prompt:`Answer using ONLY the supplied sources. Cite claims as [1], [2], etc. Be concise. If evidence is insufficient, say so.\nQuestion: ${query}\n\nSources:\n${evidence}`,stream:false,options:{temperature:0,num_predict:180}})},90000);
   const text=String(body?.response||'').trim(); if(!text){const e=new Error('OLLAMA_RESEARCH_EMPTY');e.kind='invalid_response';throw e;} return {text,latencyMs:Date.now()-started};
 }
 async function runSurfSenseResearch(query, limit=6) {
+  if(isOwnerStoppedEmployee(OLLAMA_EMPLOYEE_ID))throw Object.assign(new Error('EMPLOYEE_OWNER_STOPPED:NV10'),{kind:'configuration',code:'EMPLOYEE_OWNER_STOPPED'});
   const id=`JOB-${randomUUID()}`; await pool.query("insert into tigeriq_jobs(id,title,prompt,capability,kind,status,started_at) values($1,$2,$3,'reasoning','research','running',now())",[id,`Research: ${query}`.slice(0,200),query]);
   try { const sources=await surfSenseSearch(query,limit); const evidence=sources.map(x=>`[${x.index}] ${x.title}\nURL: ${x.url}\n${x.snippet}`).join('\n\n'); const local=await summarizeSurfSense(evidence,query);
     const ollama=resources.find(x=>x.id===OLLAMA_EMPLOYEE_ID&&x.provider==='ollama'); const result={text:local.text,sources,researchProvider:'surfsense',aiProvider:'ollama',employeeId:OLLAMA_EMPLOYEE_ID,resourceId:ollama?.resourceId||null,model:SURFSENSE_SUMMARY_MODEL,latencyMs:local.latencyMs}; await pool.query("update tigeriq_jobs set status='done',employee_id=$2,resource_id=$3,provider='ollama',result=$4,lease_until=null,completed_at=now() where id=$1",[id,OLLAMA_EMPLOYEE_ID,ollama?.resourceId||null,JSON.stringify(result)]); await event('SURFSENSE_RESEARCH_DONE',{jobId:id,employeeId:OLLAMA_EMPLOYEE_ID,resourceId:ollama?.resourceId||null,provider:'ollama'}); return {ok:true,jobId:id,...result};
@@ -425,6 +433,7 @@ export function watsonxRetryDecision(body,attempt,maxRetries=2){
 }
 
 async function invokeProvider(r, prompt, providerContext={}) {
+  if(isOwnerStoppedEmployee(r?.id))throw Object.assign(new Error('EMPLOYEE_OWNER_STOPPED:NV10'),{kind:'configuration',code:'EMPLOYEE_OWNER_STOPPED'});
   switch (r.provider) {
     case 'ollama': {
       return withPc01LocalInferenceSlot(pool,async()=>{
@@ -691,7 +700,8 @@ async function refreshResources() {
     // NV07 authenticates through a user-bound CLI session, not an API key.
     // Only a fresh protected native receipt may establish runtime readiness.
     // The bootstrap-only slot stays OFFLINE and cannot enter normal routing.
-    if(r.id==='NV07'){credential='SESSION_UNVERIFIED';health='OFFLINE';}
+    if(isOwnerStoppedEmployee(r.id)){credential='BLOCKED';health='OFFLINE';}
+    else if(r.id==='NV07'){credential='SESSION_UNVERIFIED';health='OFFLINE';}
     else if (r.provider === 'openclaw') { const gateway=await probeOpenClawGateway(); credential='LOCAL'; health=gateway.ok?'ONLINE':'OFFLINE'; }
     else if (r.id === NV09_EMPLOYEE_ID) {
       credential='LOCAL';
@@ -745,6 +755,10 @@ async function refreshResources() {
     await pool.query(`insert into tigeriq_resources(employee_id,name,provider,model,credential_state,health_state,work_state,current_job_id,capabilities,rank,updated_at)
       values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())
       on conflict(employee_id) do update set name=excluded.name,provider=excluded.provider,model=excluded.model,credential_state=excluded.credential_state,health_state=excluded.health_state,work_state=excluded.work_state,current_job_id=excluded.current_job_id,capabilities=excluded.capabilities,rank=excluded.rank,updated_at=now()`,[r.id,r.name,r.provider,r.model,credential,health,work,old?.current_job_id||null,r.capabilities,r.rank]);
+    if(isOwnerStoppedEmployee(r.id)){
+      await pool.query("update tigeriq_ai_resources set enabled=false,credential_state='BLOCKED',health_state='OFFLINE',work_state=case when current_job_id is null then 'PAUSED' else 'BUSY' end,updated_at=now() where resource_id=$1",[r.resourceId]);
+      await pool.query("update tigeriq_resources set credential_state='BLOCKED',health_state='OFFLINE',work_state=case when current_job_id is null then 'PAUSED' else 'BUSY' end,updated_at=now() where employee_id=$1",[r.id]);
+    }
     if(r.provider==='openclaw')await pool.query("update tigeriq_ai_resources set enabled=$2,credential_state='LOCAL',health_state=$3,work_state=case when current_job_id is null then $4 else 'BUSY' end,updated_at=now() where resource_id=$1",[r.resourceId,openClawResourceActivated(),health,health==='ONLINE'?'IDLE':'OFFLINE']);
   }
 }
@@ -1131,7 +1145,7 @@ function withFunctionalRoutingEvidence(resource,evidence){
 }
 
 async function candidates(capability='general',options={}){
-  const q=await pool.query(`select * from tigeriq_ai_resources where enabled=true and employee_id not in ('NV11','NV12','NV13','NV14','NV15','NV16','NV17','NV18','NV19','NV20') and credential_state in ('LOCAL','READY') and health_state in ('READY','ONLINE') and current_job_id is null`);
+  const q=await pool.query(`select * from tigeriq_ai_resources where enabled=true and employee_id<>'NV10' and employee_id not in ('NV11','NV12','NV13','NV14','NV15','NV16','NV17','NV18','NV19','NV20') and credential_state in ('LOCAL','READY') and health_state in ('READY','ONLINE') and current_job_id is null`);
   const taskKind=String(options.taskKind||'general');
   const [stats,functionalEvidence]=await Promise.all([taskPerformance(taskKind),routingFunctionalEvidence()]);
   const rows=q.rows
@@ -1143,7 +1157,18 @@ async function claimResource(capability,jobId,excluded=[],options={}){
   const taskKind=String(options.taskKind||'general'),profile=deriveRoutingProfile({requested:options.profile,taskKind,capability});
   // Never lease NV08 outside an actual Core Manager decision.
   if(capability==='manager'&&(taskKind!=='manager'||!String(jobId).startsWith('MGR-')))return null;
-  const q=await pool.query(`select * from tigeriq_ai_resources where enabled=true and employee_id not in ('NV11','NV12','NV13','NV14','NV15','NV16','NV17','NV18','NV19','NV20') and credential_state in ('LOCAL','READY') and health_state in ('READY','ONLINE') and current_job_id is null`);
+  // An empty GitHub auto-work allowlist must deny before any DB read, reprobe or claim.
+  // Intersect caller/retry targets with the canonical roster; never let a preferred
+  // employee or retry target bypass the same admission fence.
+  if(taskKind==='github_api_autowork'){
+    const canonical=new Set(githubAutoworkEmployeeAllowlist({kind:taskKind},CORE_AUTOWORK_EMPLOYEES));
+    const scoped=(Array.isArray(options.employeeAllowlist)?options.employeeAllowlist:[])
+      .map(id=>String(id||'').trim().toUpperCase())
+      .filter(id=>canonical.has(id));
+    if(!scoped.length)return null;
+    options={...options,employeeAllowlist:scoped};
+  }
+  const q=await pool.query(`select * from tigeriq_ai_resources where enabled=true and employee_id<>'NV10' and employee_id not in ('NV11','NV12','NV13','NV14','NV15','NV16','NV17','NV18','NV19','NV20') and credential_state in ('LOCAL','READY') and health_state in ('READY','ONLINE') and current_job_id is null`);
   const [stats,initialFunctionalEvidence]=await Promise.all([taskPerformance(taskKind),routingFunctionalEvidence()]);
   const preferredEmployeeId=String(options.preferredEmployeeId||'').trim().toUpperCase();
   const employeeAllowlist=new Set((Array.isArray(options.employeeAllowlist)?options.employeeAllowlist:[]).map((id)=>String(id||'').trim().toUpperCase()).filter(Boolean));
@@ -1365,6 +1390,7 @@ async function owner4595CanaryOnce(){
 async function probeResource(resourceOrEmployeeId){
   const r=resources.find(x=>x.resourceId===resourceOrEmployeeId||x.id===resourceOrEmployeeId);
   if(!r)throw new Error('RESOURCE_NOT_FOUND');
+  if(isOwnerStoppedEmployee(r.id))throw Object.assign(new Error('EMPLOYEE_OWNER_STOPPED:NV10'),{kind:'configuration',code:'EMPLOYEE_OWNER_STOPPED'});
   if(!reqReady(r)&&!['ollama','openclaw'].includes(r.provider))throw new Error('RESOURCE_CREDENTIAL_NOT_READY');
   const probeWorkId=`CORE-PROBE:${r.resourceId}:${randomUUID()}`;
   const sharedLease=await acquireSharedResourceLease(pool,{
@@ -1409,7 +1435,7 @@ async function probeResource(resourceOrEmployeeId){
     if(!released)await event('SHARED_RESOURCE_LEASE_RELEASE_MISSED',{employeeId:r.id,resourceId:r.resourceId,workId:probeWorkId,role:'probe',lane:'core_probe'});
   }
 }
-async function probeReadyResources(){const rows=(await pool.query("select resource_id,employee_id,provider,runtime_binding,credential_state,health_state,current_job_id,last_seen_at,cooldown_until from tigeriq_ai_resources where enabled=true and credential_state in ('LOCAL','READY') and current_job_id is null order by rank")).rows;const functionalEvidence=await routingFunctionalEvidence();const now=Date.now();for(const row of rows){if(periodicLocalProbeMode(row)==='metadata_only')continue;const cooldownMs=row.cooldown_until?Date.parse(String(row.cooldown_until)):NaN;if(Number.isFinite(cooldownMs)&&cooldownMs>now)continue;const neverSeen=!row.last_seen_at,staleOnline=row.health_state==='ONLINE'&&row.last_seen_at&&(now-new Date(row.last_seen_at).getTime())>=FUNCTIONAL_SUCCESS_TTL_MS;const readiness=functionalRoutingReadiness(withFunctionalRoutingEvidence(row,functionalEvidence),{nowMs:now,requireEvidence:true});const functionalProbeDue=['READY','ONLINE'].includes(String(row.health_state||'').toUpperCase())&&!readiness.ready&&String(readiness.reason||'').startsWith('functional_');if(!neverSeen&&!staleOnline&&!functionalProbeDue)continue;try{await probeResource(row.resource_id);}catch{}}}
+async function probeReadyResources(){const rows=(await pool.query("select resource_id,employee_id,provider,runtime_binding,credential_state,health_state,current_job_id,last_seen_at,cooldown_until from tigeriq_ai_resources where enabled=true and credential_state in ('LOCAL','READY') and current_job_id is null order by rank")).rows;const functionalEvidence=await routingFunctionalEvidence();const now=Date.now();for(const row of rows){if(isOwnerStoppedEmployee(row.employee_id)||periodicLocalProbeMode(row)==='metadata_only')continue;const cooldownMs=row.cooldown_until?Date.parse(String(row.cooldown_until)):NaN;if(Number.isFinite(cooldownMs)&&cooldownMs>now)continue;const neverSeen=!row.last_seen_at,staleOnline=row.health_state==='ONLINE'&&row.last_seen_at&&(now-new Date(row.last_seen_at).getTime())>=FUNCTIONAL_SUCCESS_TTL_MS;const readiness=functionalRoutingReadiness(withFunctionalRoutingEvidence(row,functionalEvidence),{nowMs:now,requireEvidence:true});const functionalProbeDue=['READY','ONLINE'].includes(String(row.health_state||'').toUpperCase())&&!readiness.ready&&String(readiness.reason||'').startsWith('functional_');if(!neverSeen&&!staleOnline&&!functionalProbeDue)continue;try{await probeResource(row.resource_id);}catch{}}}
 async function apiDoctorRecentResourceEvents(resourceId){
   return (await pool.query(`select seq,ts,type,task_kind,data from tigeriq_events where resource_id=$1 and type in ('RESOURCE_SUCCESS','RESOURCE_PROBE_OK','RESOURCE_FAILURE','RESOURCE_PROBE_FAIL') and ts>=now()-interval '12 hours' order by seq desc limit 30`,[resourceId])).rows;
 }
@@ -1456,6 +1482,7 @@ async function apiDoctorPostRepairValidationAttempts(resourceId,handoffAt){
 async function runApiDoctorPostRepairValidation(resource,existingHandoff){
   const r=resources.find(x=>x.resourceId===resource.resource_id);
   if(!r)return {ok:false,reason:'resource_definition_missing'};
+  if(isOwnerStoppedEmployee(r.id))return {ok:false,reason:'owner_stopped'};
   const signature=String(existingHandoff?.data?.signature||'');
   const id=`API-VAL-${randomUUID()}`;
   const prompt='Provide one short useful sentence confirming this provider can complete a normal TigerIQ Core reasoning request.';
@@ -1776,18 +1803,19 @@ async function invokeApiDoctorLocal(prompt,model){
   return parseApiDoctorDecision(body?.response||'');
 }
 async function runApiDoctorAnalysisJob(items,scanSignature){
+  if(isOwnerStoppedEmployee(OLLAMA_EMPLOYEE_ID))return {skipped:'OWNER_STOPPED_NV10'};
   // API Doctor is background work. Defer on another local NV's active inference;
   // do not create a failed Doctor job or burn provider retry budgets.
   try { return await withPc01LocalInferenceSlot(pool,()=>runApiDoctorAnalysisJobInSlot(items,scanSignature),{waitMs:0}); }
   catch(error){if(localInferenceBusy(error))return {skipped:'local_inference_busy'};throw error;}
 }
 async function runApiDoctorAnalysisJobInSlot(items,scanSignature){
+  if(isOwnerStoppedEmployee(OLLAMA_EMPLOYEE_ID))return {skipped:'OWNER_STOPPED_NV10'};
   const recent=(await pool.query("select 1 from tigeriq_events where type in ('API_DOCTOR_ANALYSIS_DONE','API_DOCTOR_ANALYSIS_FAILED') and data->>'signature'=$1 and ts>now()-($2::text||' milliseconds')::interval limit 1",[scanSignature,String(Math.max(API_DOCTOR_ANALYSIS_DEDUPE_MS,API_DOCTOR_SAME_STATE_WINDOW_MS))])).rows[0];
   if(recent)return {skipped:'deduped'};
   const recentUnavailable=(await pool.query("select 1 from tigeriq_events where type='API_DOCTOR_ANALYSIS_SKIPPED' and data->>'signature'=$1 and data->>'reason'='nv10_unavailable' and ts>now()-($2::text||' milliseconds')::interval limit 1",[scanSignature,String(API_DOCTOR_ANALYSIS_DEDUPE_MS)])).rows[0];
   if(recentUnavailable)return {skipped:'deduped_nv10_unavailable'};
-  // NV10 is the sole local coordinator for github_api_autowork.
-  // Avoid starving accepted Owner work with recurring optional API Doctor inference.
+  // NV10 is Owner-stopped; no optional API Doctor inference may be scheduled.
   // Only a dispatchable, due, still-active work item can defer diagnostics.
   const localBacklog=(await pool.query(`
     select count(*)::int as pending from tigeriq_jobs j
@@ -1838,6 +1866,7 @@ async function runApiDoctorAnalysisJobInSlot(items,scanSignature){
   }
 }
 async function runApiDoctorScan(){
+  if(isOwnerStoppedEmployee(OLLAMA_EMPLOYEE_ID))return {ok:false,skipped:'OWNER_STOPPED_NV10'};
   const rows=(await pool.query("select * from tigeriq_ai_resources where enabled=true and employee_id<>$1 order by employee_id",[OLLAMA_EMPLOYEE_ID])).rows.filter(resource=>apiDoctorScannableEmployeeId(resource.employee_id));
   const actions=[];
   for(const resource of rows){
@@ -4932,7 +4961,7 @@ async function loop(){
       if(t-lastOpenClawObjectiveReconcile>3000){await reconcileCoreDirectPcOperatorObjectives();await reconcileCoreOpenClawBoundedObjectives();lastOpenClawObjectiveReconcile=t;}
       if(!managerTickRunning&&t-lastManager>MANAGER_IDLE_MS){lastManager=t;managerTickRunning=true;void managerTick().catch(error=>console.error(JSON.stringify({event:'MANAGER_TICK_ERROR',error:String(error?.message||error)}))).finally(()=>{managerTickRunning=false;});}
       if(t-lastProbe>60000){await probeReadyResources();lastProbe=t;}
-      if(!apiDoctorScanRunning&&t-lastApiDoctor>API_DOCTOR_INTERVAL_MS){lastApiDoctor=t;apiDoctorScanRunning=true;void runApiDoctorScan().catch(error=>console.error(JSON.stringify({event:'API_DOCTOR_SCAN_ERROR',error:String(error?.message||error)}))).finally(()=>{apiDoctorScanRunning=false;});}
+      if(!isOwnerStoppedEmployee(OLLAMA_EMPLOYEE_ID)&&!apiDoctorScanRunning&&t-lastApiDoctor>API_DOCTOR_INTERVAL_MS){lastApiDoctor=t;apiDoctorScanRunning=true;void runApiDoctorScan().catch(error=>console.error(JSON.stringify({event:'API_DOCTOR_SCAN_ERROR',error:String(error?.message||error)}))).finally(()=>{apiDoctorScanRunning=false;});}
       if(t-lastFailureLearning>FAILURE_LEARNING_INTERVAL_MS){lastFailureLearning=t;await runFailureLearningScan();}
       if(t-lastContinuousVerifyRecovery>=60000){
         lastContinuousVerifyRecovery=t;

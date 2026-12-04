@@ -34,7 +34,7 @@ test('NV08/NV09/NV10 share one atomic inference slot; occupied returns busy',asy
   assert.equal(await withPc01LocalInferenceSlot(pool,async()=> 'NV09',{waitMs:0}),'NV09');
   assert.equal(pool.state.releases,2);
 });
-test('inference failure releases slot so NV10 can continue',async()=>{
+test('inference failure releases the shared slot after an existing invocation',async()=>{
   const pool=fakePool();
   await assert.rejects(withPc01LocalInferenceSlot(pool,async()=>{throw new Error('MODEL_TIMEOUT')}),/MODEL_TIMEOUT/);
   assert.equal(await withPc01LocalInferenceSlot(pool,async()=> 'NV10'),'NV10');
@@ -48,7 +48,7 @@ test('Core Manager, API Doctor, NV API repair and Coding share gate without role
   const coding=readFileSync(new URL('../apps/tigeriq-coding-lane/coding-lane.mjs',import.meta.url),'utf8');
   assert.match(core,/withPc01LocalInferenceSlot\(pool,async\(\)=>/);
   assert.match(core,/runApiDoctorAnalysisJobInSlot/);
-  assert.match(core,/CORE_AUTOWORK_EMPLOYEES = Object\.freeze\(\[OLLAMA_EMPLOYEE_ID,'NV11','NV12'\]\)/);
+  assert.match(core,/CORE_AUTOWORK_EMPLOYEES = Object\.freeze\(\['NV11','NV12'\]/);
   assert.match(coding,/selectCodingWorker/);
   assert.match(coding,/withPc01LocalInferenceSlot\(pool,/);
   assert.match(coding,/const ordered=\[initial,\.\.\.eligible\.filter/);

@@ -118,15 +118,11 @@ describe('GitHub Core intake guardrails',()=>{
     expect(safeAutoWorkAdmission(issue).eligible).toBe(false);
     const stage=scopedReadOnlyStepIssue(issue);
     expect(stage).not.toBeNull();
-    expect(safeAutoWorkAdmission(stage).eligible).toBe(true);
+    expect(safeAutoWorkAdmission(stage)).toMatchObject({eligible:false,reason:'OWNER_OR_UI_ROUTE'});
     expect(stage.body).toContain('NO_RDC=true');
     expect(stage.body).toContain('KEEP_OPEN_ON_STEP_COMPLETE=true');
-    const parsed=parseExecutableIssue(issue);
-    expect(parsed).toMatchObject({number:5012,dispatchLane:'CORE_REASONING',
-      resourceScope:'PHASE_GUARD_SAME_SCOPE',completedStepId:'T03',
-      keepOpenOnStepComplete:true,requestedWorker:'NV08'});
-    expect(parsed.sourceRevision).toBe(githubIssueSourceRevision(issue));
-    expect(activeGithubObjectiveSourceExclusion(issue)).toBe('');
+    expect(parseExecutableIssue(issue)).toBeNull();
+    expect(activeGithubObjectiveSourceExclusion(issue)).toBe('SCOPED_STEP_ADMISSION_DENIED:OWNER_OR_UI_ROUTE');
     const edit=(a,b)=>({...issue,body:issue.body.replace(a,b)});
     for(const unsafe of [
       edit('STEP_AUTO_DISPATCH=true','STEP_AUTO_DISPATCH=false'),
@@ -1033,9 +1029,7 @@ describe('GitHub Core intake guardrails',()=>{
     expect(parseExecutableIssue({...base,number:1875,title:'default review',body:reviewBody.replace('PREFERRED_REVIEWER=NV03\n','')})).toBeNull();
     const fallbackReview=reviewBody.replace('PREFERRED_REVIEWER=NV03','PREFERRED_REVIEWER=NV17')
       +'\nREVIEW_FALLBACK_EMPLOYEE=NV17\nREVIEW_FALLBACK_REASON=NV03_UNAVAILABLE';
-    expect(parseExecutableIssue({...base,number:1876,title:'API review fallback',body:fallbackReview})).toMatchObject({
-      capability:'review',dispatchLane:'CORE_REVIEW',requestedWorker:'NV17',targetWorker:'NV17'
-    });
+    expect(parseExecutableIssue({...base,number:1876,title:'retired NV17 API review fallback',body:fallbackReview})).toBeNull();
     const staleNv10=reviewBody
       .replace('PREFERRED_REVIEWER=NV03','PREFERRED_REVIEWER=NV10')
       +'\nTARGET_EMPLOYEE=NV10\nASSIGNED_EXECUTOR=NV10';
@@ -1049,12 +1043,8 @@ describe('GitHub Core intake guardrails',()=>{
       'AUTO_QUEUE=INCLUDED','NO_PRODUCTION_RELEASE=true','NO_PAID_COST=true',
       'NO_CREDENTIAL_CHANGE=true','NO_SECURITY_BOUNDARY_CHANGE=true','NO_DESTRUCTIVE=true'
     ].join('\n');
-    expect(parseExecutableIssue({...base,number:1878,title:'dynamic safe routing',body})).toMatchObject({
-      admissionMode:'SAFE_P1_P5_POLICY',dispatchLane:'CORE_REASONING',requestedWorker:'NV17',targetWorker:null
-    });
-    expect(parseExecutableIssue({...base,number:1879,title:'strict safe routing',body:body+'\nCORE_TARGET_STRICT=true'})).toMatchObject({
-      targetWorker:'NV17'
-    });
+    expect(parseExecutableIssue({...base,number:1878,title:'retired NV17 non-strict assignment',body})).toBeNull();
+    expect(parseExecutableIssue({...base,number:1879,title:'retired NV17 strict assignment',body:body+'\nCORE_TARGET_STRICT=true'})).toBeNull();
   });
 
   it('sync fairly rotates all pending GitHub objective statuses with active as tie-breaker',()=>{

@@ -51,7 +51,8 @@ test('display-name updates do not change roles, model tags, or resource IDs',()=
   assert.match(core,/NV08'|CORE_MANAGER_EMPLOYEE_ID = 'NV08'/);
   assert.match(core,/nv08Resource\.capabilities = \['manager'\]/);
   assert.match(core,/nv09Resource\.capabilities = \['coding_local','review'\]/);
-  assert.match(core,/nv10Resource\.capabilities = \['general','reasoning','review',API_DOCTOR_CAPABILITY\]/);
+  assert.match(core,/nv10Resource\.capabilities = \[\]/);
+  assert.match(core,/nv10Resource\.enabled = false/);
   assert.match(core,/capabilities:\['pc_operator'\]/);
   assert.match(core,/CORE_MANAGER_MODEL = process\.env\.TIGERIQ_CORE_MANAGER_MODEL\?\.trim\(\) \|\| 'qwen3:8b'/);
   assert.match(core,/process\.env\.TIGERIQ_OLLAMA_MODEL \|\| 'qwen3:4b'/);

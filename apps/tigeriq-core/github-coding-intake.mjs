@@ -180,7 +180,7 @@ export function parseCodingIssue(issue,{optOut=process.env.TIGERIQ_OPT_OUT_P1_P5
   const autoQueue=currentCodingValue(body,'AUTO_QUEUE').toUpperCase();
   const state=currentCodingValue(body,'CURRENT_STATE').toUpperCase();
   const legacyState=currentCodingValue(body,'STATE').toUpperCase();
-  if(!optOut&&(autoQueue==='EXCLUDED'||autoQueue.startsWith('EXCLUDED_')))return null;
+  if(autoQueue==='EXCLUDED'||autoQueue.startsWith('EXCLUDED_'))return null;
   const displayState=currentCodingValue(body,'DISPLAY_STATE').toUpperCase();
   // A Canonical Work Order awaiting independent review or physical-device
   // evidence is not eligible for Coding Lane dispatch or retry.

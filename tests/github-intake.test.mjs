@@ -6,7 +6,7 @@ beforeEach(() => resetGithubSharedClientForTests());
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { processGitHubIssue, classifyRisk, isZeroCost } from '../apps/tigeriq-coding-lane/github-intake.mjs';
-import { GITHUB_MATERIALIZE_BATCH_DEFAULT, GITHUB_RECONCILE_INTERVAL_MS, MAX_SAME_REVISION_FALLBACK_REARMS, buildGithubPcOperatorPrompt, cleanupTerminalObjectiveJobs, declaredBlockedBySpec, materializeGithubIssues, parseExecutableIssue, parsePcOperatorDirectAction, reconcileSatisfiedDeclaredBlockers, reconcileSupersededActiveGithubObjective, githubObjectiveEncodedSourceRevision, githubActiveObjectiveSourceIsSuperseded, reusableAcceptedSiblingMetadata, safeAutoWorkAdmission, sameRevisionFallbackRearmDecision, syncGithubOutcomes, workOrderDedupIdentity } from '../apps/tigeriq-core/github-intake.mjs';
+import { GITHUB_MATERIALIZE_BATCH_DEFAULT, GITHUB_RECONCILE_INTERVAL_MS, MAX_SAME_REVISION_FALLBACK_REARMS, buildGithubPcOperatorPrompt, cleanupTerminalObjectiveJobs, declaredBlockedBySpec, materializeGithubIssues, parseExecutableIssue, parsePcOperatorDirectAction, reconcileSatisfiedDeclaredBlockers, reconcileSupersededActiveGithubObjective, githubObjectiveEncodedSourceRevision, githubActiveObjectiveSourceIsSuperseded, reusableAcceptedSiblingMetadata, safeAutoWorkAdmission, activeGithubObjectiveSourceExclusion, scopedReadOnlyStepIssue, sameRevisionFallbackRearmDecision, syncGithubOutcomes, workOrderDedupIdentity } from '../apps/tigeriq-core/github-intake.mjs';
 import { parseOpenWorkIssue } from '../api/live-status.mjs';
 
 test('isZeroCost checks label correctly', () => {
@@ -694,6 +694,58 @@ test('safe P1-P5 policy fails closed on P0, Owner/HOLD, dependency, App Chrome, 
     [{...base,labels:[{name:'tigeriq:terminal-blocked'}]},'TERMINAL_BLOCKED'],
   ];
   for(const [issue,reason] of cases)assert.deepStrictEqual({eligible:safeAutoWorkAdmission(issue).eligible,reason:safeAutoWorkAdmission(issue).reason},{eligible:false,reason});
+});
+
+test('scoped read-only source step is excluded when its NV08 packet fails current routing admission',()=>{
+  const issue={
+    number:5943,
+    state:'open',
+    title:'[P1][CORE] scoped source analysis',
+    labels:[],
+    body:[
+      'PRIORITY=P1',
+      'OWNER_DIRECT=true',
+      'OWNER_HOLD=false',
+      'OWNER_CONTROLLED=false',
+      'OWNER_POLICY=AUTO',
+      'TIGERIQ_EXECUTABLE=true',
+      'RESOURCE_SCOPE=CORE_NV10_PAUSE',
+      'PROJECT_ID=TIGERIQ',
+      'WORKSTREAM_ID=CORE',
+      'STEP_AUTHORITY=OWNER_READ_ONLY',
+      'STEP_AUTO_DISPATCH=true',
+      'STEP_STATUS=READY',
+      'STEP_ROLE=SOURCE_ANALYSIS',
+      'STEP_WORKER=NV08',
+      'STEP_ACTION=GITHUB_SOURCE_READ_ONLY',
+      'STEP_INDEPENDENT_OF_BLOCKER=true',
+      'STEP_ID=R01',
+      'STEP_TASK=Read the canonical source evidence for this bounded step',
+      'MUTATION_OWNER=NONE',
+      'NO_PAID_COST=true',
+      'NO_CREDENTIAL_CHANGE=true',
+      'NO_SECURITY_BOUNDARY_CHANGE=true',
+      'NO_DESTRUCTIVE=true',
+      'NO_DIRECT_MAIN=true',
+      'NO_PRODUCTION_RELEASE=true',
+      'CURRENT_STATE=READY',
+      '## STRUCTURED_PROGRESS_CHECKLIST',
+      '- [ ] R01 — Read canonical source evidence',
+      '- [ ] R02 — Preserve the parent gate',
+    ].join('\n'),
+  };
+  const scoped=scopedReadOnlyStepIssue(issue);
+  assert.ok(scoped,'the explicitly authorized read-only step should be recognized');
+  assert.equal(safeAutoWorkAdmission(scoped).reason,'OWNER_OR_UI_ROUTE',
+    'NV08_MANAGER_ONLY must remain a dispatch denial, not gain reasoning authority');
+  assert.equal(activeGithubObjectiveSourceExclusion(issue),
+    'SCOPED_STEP_ADMISSION_DENIED:OWNER_OR_UI_ROUTE',
+    'an active objective must not remain active after its scoped step is denied');
+
+  const waiting={...issue,body:issue.body.replace('CURRENT_STATE=READY','CURRENT_STATE=WAITING_PARENT_GATE')};
+  assert.equal(scopedReadOnlyStepIssue(waiting),null);
+  assert.equal(activeGithubObjectiveSourceExclusion(waiting),'',
+    'transient dependency waits retain the existing rearm policy');
 });
 
 test('generic API intake does not intercept explicit NV03/NV04 UI targets',()=>{
@@ -1897,7 +1949,7 @@ test('github_review job validates reviewer evidence before terminal done write',
 
 test('github_api_autowork excludes archived FREE API roster while preserving explicit LOCAL',()=>{
   const core=readFileSync(new URL('../apps/tigeriq-core/core.mjs',import.meta.url),'utf8').replace(/\r\n/g,'\n');
-  assert.match(core,/const CORE_AUTOWORK_EMPLOYEES = Object\.freeze\(\[OLLAMA_EMPLOYEE_ID,'NV11','NV12'\]\.filter\(id=>!isRetiredCloudApi\(id\)\)\)/);
+  assert.match(core,/const CORE_AUTOWORK_EMPLOYEES = Object\.freeze\(\['NV11','NV12'\]\.filter\(id=>!isRetiredCloudApi\(id\)\)\)/);
   assert.match(core,/const employeeAllowlist=j\.kind==='github_api_autowork'\?githubAutoworkEmployeeAllowlist\(j,CORE_AUTOWORK_EMPLOYEES\):stabilityAllowlist/);
   assert.match(core,/profile:effectiveCoreJobRoutingProfile\(j\)/);
   assert.match(core,/taskKind==='github_api_autowork'\s*\? new Set\(githubAutoworkEmployeeAllowlist\(job,CORE_AUTOWORK_EMPLOYEES\)\)/);
@@ -1956,5 +2008,27 @@ test('GH-5290 native Owner triage may not publish completed status before dual a
     assert.notEqual(pool.objectives[0].metadata.githubResultReported,true);
     assert.equal(pool.objectives[0].metadata.githubOwnerTriagePendingReason,
       checklistAccepted?'NATIVE_CORE_JOB_NOT_VERIFIED':'GITHUB_CHECKLIST_PENDING');
+  }
+});
+
+test('explicit AUTO_QUEUE=EXCLUDED* and TIGERIQ_EXECUTABLE=false remain denied under optOut=true',()=>{
+  const base={number:5943,state:'open',title:'[P1][CORE] NV10 pause',labels:[],html_url:'https://example/5943'};
+  for(const extra of [
+    'AUTO_QUEUE=EXCLUDED',
+    'AUTO_QUEUE=EXCLUDED_OWNER_RUNTIME_PAUSE_PENDING',
+    'TIGERIQ_EXECUTABLE=false',
+  ]){
+    const body=[
+      'PRIORITY=P1',
+      'OWNER_POLICY=AUTO',
+      'RESOURCE_SCOPE=CORE_NV10_PAUSE',
+      'NO_PAID_COST=true',
+      'NO_CREDENTIAL_CHANGE=true',
+      'NO_SECURITY_BOUNDARY_CHANGE=true',
+      'NO_DESTRUCTIVE=true',
+      extra,
+    ].join('\n');
+    const admission=safeAutoWorkAdmission({...base,body},{optOut:true});
+    assert.strictEqual(admission.eligible,false);
   }
 });
