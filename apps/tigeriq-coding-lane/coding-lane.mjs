@@ -8,7 +8,16 @@ import {createHash,randomUUID} from 'node:crypto';
 import {Pool} from 'pg';
 import {withPc01LocalInferenceSlot} from '../tigeriq-core/pc01-local-inference-slot.mjs';
 import {invokeNv09PreferredLocal,nv09PolystrataMode,nv09PolystrataEnabled,NV09_POLYSTRATA_MODEL} from './nv09-polystrata.mjs';
-import {assertNv21CoreTargetNotAdmitted,isNv21CoreTarget} from './nv21-core-admission-guard.mjs';
+import {
+  assertNv21TypedObjectiveAdmitted,
+  extractNv21TypedRequest,
+  isNv21CoreTarget,
+} from './nv21-core-admission-guard.mjs';
+import {
+  executeNv21WithSingleLease,
+  NV21_WORKER_EXPECTED_SHA256,
+  runNv21TypedWorker,
+} from './nv21-opencode-adapter.mjs';
 import {branchName,checkGateState,extractCanonicalAllowedPaths,isRetryableAiError,parseJsonObject,safeRepoPath,validateChanges} from './policy.mjs';
 import {assertSafeFileChange} from './safety-guard.mjs';
 import {compactPromptForChanges,currentFilesFromPrompt,expandCompactChanges,installAiJsonTransport,parseModelJson} from './ai-json-transport.mjs';
@@ -1375,8 +1384,18 @@ async function managerTick(){
   const q=await pool.query("select * from tigeriq_coding_objectives where status='active' and (next_attempt_at is null or next_attempt_at<=now()) and not exists(select 1 from tigeriq_coding_jobs j where j.objective_id=tigeriq_coding_objectives.id and j.status in ('queued','running','review','waiting_ci','waiting_resource','waiting_owner')) order by case priority when 'P0' then 0 when 'P1' then 1 else 2 end,created_at limit 1");
   const o=q.rows[0];if(!o)return;
   if(isNv21CoreTarget(o.target_employee)){
-    await pool.query("update tigeriq_coding_objectives set status='blocked',summary=$2,next_attempt_at=null,updated_at=now() where id=$1 and status='active'",[o.id,'NV21 requires native Core admission and lease binding; stale direct Coding Lane objective denied.']);
-    return;
+    try{
+      const typedReq=assertNv21TypedObjectiveAdmitted({targetEmployee:o.target_employee,priority:o.priority,objective:o.objective});
+      const existingJob=(await pool.query("select 1 from tigeriq_coding_jobs where objective_id=$1 and status in ('queued','running','review','waiting_ci','waiting_resource','waiting_owner') limit 1",[o.id])).rows[0];
+      if(!existingJob){
+        const jobId=`CODEJOB-${randomUUID()}`;
+        await pool.query("insert into tigeriq_coding_jobs(id,objective_id,title,instruction,paths,status,employee_id,target_employee_id) values($1,$2,$3,$4,$5,'queued','NV21','NV21')",[jobId,`NV21 Typed Coding · ${o.id}`,JSON.stringify(typedReq),JSON.stringify(typedReq.editable)]);
+      }
+      return;
+    }catch(error){
+      await pool.query("update tigeriq_coding_objectives set status='blocked',summary=$2,next_attempt_at=null,updated_at=now() where id=$1 and status='active'",[o.id,String(error?.code||error?.message||error).slice(0,1000)]);
+      return;
+    }
   }
   try{
     await assertCanonicalSourceWorkOrderExecutable(o.objective);
@@ -2057,10 +2076,45 @@ async function reviewPr(reviewer,j,diff,implementerId,extraExclude=[],canonicalO
      summary:'PR #{PR} technically verified at '+sha+'; waiting for Owner release authorization'};
  }
 async function runJob(j){
-  assertNv21CoreTargetNotAdmitted(j.target_employee_id);
+  let objectiveRow=null;
+  try{
+    objectiveRow=(await pool.query('select id,objective,target_employee,priority from tigeriq_coding_objectives where id=$1',[j.objective_id])).rows[0]||null;
+  }catch(dbErr){
+    const e=new Error(`NV21_OBJECTIVE_LOOKUP_FAILED:${String(dbErr?.message||dbErr)}`);
+    e.code='NV21_OBJECTIVE_LOOKUP_FAILED';
+    throw e;
+  }
+  if(!objectiveRow){
+    const e=new Error('NV21_OBJECTIVE_NOT_FOUND');
+    e.code='NV21_OBJECTIVE_NOT_FOUND';
+    throw e;
+  }
+  if(isNv21CoreTarget(j.target_employee_id)||isNv21CoreTarget(objectiveRow.target_employee)){
+    const typedReq=assertNv21TypedObjectiveAdmitted({
+      targetEmployee:'NV21',
+      priority:objectiveRow.priority,
+      objective:objectiveRow.objective,
+      typedRequest:extractNv21TypedRequest(j.instruction)||extractNv21TypedRequest(objectiveRow.objective),
+    });
+    await pool.query("update tigeriq_coding_jobs set employee_id='NV21',status='running' where id=$1",[j.id]);
+    j.employee_id='NV21';
+    const receipt=await executeNv21WithSingleLease({
+      db:pool,
+      workId:j.id,
+      workOrder:objectiveRow.id,
+      objectiveId:objectiveRow.id,
+      sourceRevision:process.env.TIGERIQ_INSTALLED_HEAD||'local',
+      resourceScope:'CORE_CODING_LANE_NV21_TYPED_DISPATCH',
+      lane:'coding_lane',
+      request:typedReq,
+      runWorker:(req)=>runNv21TypedWorker(req),
+    });
+    await pool.query("update tigeriq_coding_jobs set status='done',result=$2,completed_at=now(),next_attempt_at=null where id=$1",[j.id,JSON.stringify(receipt)]);
+    await pool.query("update tigeriq_coding_objectives set status='completed',summary=$2,completed_at=now(),next_attempt_at=null,updated_at=now() where id=$1",[objectiveRow.id,`NV21_TYPED_PASS:${receipt.job||receipt.requestHash}`]);
+    return receipt;
+  }
   await refreshCoreResourceHealth();
   j.paths=Array.isArray(j.paths)?j.paths:j.paths||[];
-  const objectiveRow=(await pool.query('select objective from tigeriq_coding_objectives where id=$1',[j.objective_id])).rows[0];
   const canonicalObjective=String(objectiveRow?.objective||j.instruction||'').slice(0,24000);
   const ciRepairMode=codingCiRepairMode(canonicalObjective,j.instruction);
   const canary=codingP0CanaryApplies(canonicalObjective);
@@ -2353,7 +2407,7 @@ export async function codingSnapshotObjectives(db){
 
 async function snapshot(){const objectives=await codingSnapshotObjectives(pool);const jobs=(await pool.query('select * from tigeriq_coding_jobs order by created_at desc limit 30')).rows;const nowMs=Date.now();return {ok:true,service:'tigeriq-coding-lane',host:HOST,port:PORT,pid:process.pid,maxParallel:MAX_PARALLEL,coreHealthFresh:Boolean(coreResourceHealth.fetchedAt&&nowMs-coreResourceHealth.fetchedAt<=CORE_RESOURCE_HEALTH_TTL_MS),coreHealthReadback:codingCoreHealthReadback(coreResourceHealth,coreHealthReadback,{nowMs,ttlMs:CORE_RESOURCE_HEALTH_TTL_MS}),activeAiResources:[...busyAiResources],freeAiResources:selectableResources([]).map(x=>x.id),reviewPolicy:codingOwnerReviewWaiver()||{kind:'independent'},resources:resources.map(x=>({id:x.id,provider:x.provider,model:x.model,busy:busyAiResources.has(x.id),coreEligible:coreResourceEligible(x,nowMs)})),objectives,jobs}}
 async function body(req){let s='';for await(const c of req){s+=c;if(s.length>65536)throw new Error('BODY_TOO_LARGE')}return s?JSON.parse(s):{}}
-const server=createServer(async(req,res)=>{const u=new URL(req.url||'/','http://localhost');try{if(req.method==='GET'&&u.pathname==='/health'){res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify({ok:true,service:'tigeriq-coding-lane',pid:process.pid,resources:resources.length,nv09LocalPolicy:{mode:nv09PolystrataMode(process.env.TIGERIQ_NV09_POLYSTRATA),preferredModel:NV09_POLYSTRATA_MODEL,fallbackModel:resources.find(x=>x.id==='NV09')?.model||null}}))}if(req.method==='GET'&&u.pathname==='/api/status'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});return res.end(JSON.stringify(await snapshot()))}if(req.method==='GET'&&u.pathname==='/api/issue-status'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});return res.end(JSON.stringify(await codingIssueStatusSnapshot(pool,u.searchParams.get('issue'))))}if(req.method==='POST'&&u.pathname==='/api/objectives'){const b=await body(req);if(!String(b.objective||'').trim()){res.writeHead(400);return res.end('objective_required')}const routing=validateObjectiveRoutingInput(b);const id=`CODEOBJ-${randomUUID()}`;const priority=['P0','P1','P2'].includes(b.priority)?b.priority:'P1';await pool.query('insert into tigeriq_coding_objectives(id,objective,priority,target_employee,current_pr,target_head) values($1,$2,$3,$4,$5,$6)',[id,String(b.objective).slice(0,12000),priority,routing.targetEmployee,routing.currentPr,routing.targetHead]);res.writeHead(201,{'content-type':'application/json'});return res.end(JSON.stringify({ok:true,id}))}res.writeHead(404);res.end('not_found')}catch(e){res.writeHead(500,{'content-type':'application/json'});res.end(JSON.stringify({ok:false,error:String(e?.message||e)}))}});
+const server=createServer(async(req,res)=>{const u=new URL(req.url||'/','http://localhost');try{if(req.method==='GET'&&u.pathname==='/health'){res.writeHead(200,{'content-type':'application/json'});return res.end(JSON.stringify({ok:true,service:'tigeriq-coding-lane',pid:process.pid,resources:resources.length,nv09LocalPolicy:{mode:nv09PolystrataMode(process.env.TIGERIQ_NV09_POLYSTRATA),preferredModel:NV09_POLYSTRATA_MODEL,fallbackModel:resources.find(x=>x.id==='NV09')?.model||null},nv21TypedAdapter:{enabled:true,workerSha256:NV21_WORKER_EXPECTED_SHA256,dataClass:'public-or-synthetic',leaseMode:'single_shared_lease'}}))}if(req.method==='GET'&&u.pathname==='/api/status'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});return res.end(JSON.stringify(await snapshot()))}if(req.method==='GET'&&u.pathname==='/api/issue-status'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});return res.end(JSON.stringify(await codingIssueStatusSnapshot(pool,u.searchParams.get('issue'))))}if(req.method==='POST'&&u.pathname==='/api/objectives'){const b=await body(req);if(!String(b.objective||'').trim()){res.writeHead(400);return res.end('objective_required')}const routing=validateObjectiveRoutingInput(b);const id=`CODEOBJ-${randomUUID()}`;const priority=/^P[0-5]$/i.test(String(b.priority||'').trim())?String(b.priority).trim().toUpperCase():'P1';let storedObjective=String(b.objective).slice(0,12000);if(isNv21CoreTarget(routing.targetEmployee)){const validTyped=assertNv21TypedObjectiveAdmitted({targetEmployee:routing.targetEmployee,priority,objective:storedObjective,typedRequest:b.typedRequest});if(!extractNv21TypedRequest(storedObjective)){storedObjective=`${storedObjective}\nNV21_TYPED_REQUEST_JSON=${JSON.stringify(validTyped)}`.slice(0,12000);}}await pool.query('insert into tigeriq_coding_objectives(id,objective,priority,target_employee,current_pr,target_head) values($1,$2,$3,$4,$5,$6)',[id,storedObjective,priority,routing.targetEmployee,routing.currentPr,routing.targetHead]);res.writeHead(201,{'content-type':'application/json'});return res.end(JSON.stringify({ok:true,id}))}res.writeHead(404);res.end('not_found')}catch(e){const status=/NV21_|CODING_/.test(String(e?.code||e?.message||''))?400:500;res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify({ok:false,error:String(e?.code||e?.message||e)}))}});
 
 if(process.env.NODE_ENV!=='test'){
   installAiJsonTransport({maxAttempts:1,baseDelayMs:350,attemptTimeoutMs:45000});

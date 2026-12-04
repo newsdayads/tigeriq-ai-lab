@@ -103,9 +103,16 @@ export function classifyWorkOrder(body){
   if(surface==='MOBILE_WORKER'||cap==='mobile_worker'){
     return {...priority,capability:'mobile_worker',surface:'MOBILE_WORKER',assignedExecutor:'',preferredEmployee:preferred,route:'MOBILE_WORKER',workerId:null,autonomous:true};
   }
+  if(assigned&&directOnlyEmployee(assigned)){
+    const typedCodingAllowed=(cap==='coding'||surface==='CODING')&&exactBodyFlag(text,'DATA_CLASS','public-or-synthetic')&&!exactBodyFlag(text,'OWNER_HOLD','true');
+    if(typedCodingAllowed){
+      return {...priority,capability:'coding',surface:surface||'CODING',assignedExecutor:assigned,preferredEmployee:preferred,route:'CODING',workerId:assigned,autonomous:true,typedDispatchOnly:true};
+    }
+    return {...priority,capability:cap,surface,assignedExecutor:'',preferredEmployee:'',route:'HOLD_OWNER',workerId:null,autonomous:false,requestedEmployee:assigned,routingReason:'NV21_TYPED_CODING_PUBLIC_SYNTHETIC_REQUIRED'};
+  }
   if(assigned&&excludedCoreEmployee(assigned)){
     // Explicit assignments require an authorized handoff, never a silent reassignment.
-    return {...priority,capability:cap,surface,assignedExecutor:'',preferredEmployee:'',route:'HOLD_OWNER',workerId:null,autonomous:false,requestedEmployee:assigned,routingReason:directOnlyEmployee(assigned)?'NV21_DIRECT_MCP_ONLY':ownerStoppedEmployee(assigned)?'EMPLOYEE_OWNER_STOPPED':'EMPLOYEE_ARCHIVED_REASSIGN_REQUIRED'};
+    return {...priority,capability:cap,surface,assignedExecutor:'',preferredEmployee:'',route:'HOLD_OWNER',workerId:null,autonomous:false,requestedEmployee:assigned,routingReason:ownerStoppedEmployee(assigned)?'EMPLOYEE_OWNER_STOPPED':'EMPLOYEE_ARCHIVED_REASSIGN_REQUIRED'};
   }
   const roleBlock=assigned?specialistAssignmentBlock(assigned,cap):'';
   if(roleBlock){

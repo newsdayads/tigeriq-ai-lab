@@ -21,8 +21,8 @@ function parseSsePayload(text) {
 }
 
 describe('TigerIQ PC Operator MCP Server', () => {
-  it('exposes exactly the 22 comprehensive tools', () => {
-    expect(PC_OPERATOR_MCP_TOOLS.length).toBe(23);
+  it('exposes exactly the 24 comprehensive tools', () => {
+    expect(PC_OPERATOR_MCP_TOOLS.length).toBe(24);
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_preflight');
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_health');
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_broker_install');
@@ -49,6 +49,7 @@ describe('TigerIQ PC Operator MCP Server', () => {
     expect(PC_OPERATOR_MCP_TOOLS).toContain('evidence_record');
     expect(PC_OPERATOR_MCP_TOOLS).toContain('rdc_pool_status');
     expect(PC_OPERATOR_MCP_TOOLS).toContain('work_order_status');
+    expect(PC_OPERATOR_MCP_TOOLS).toContain('nv21_typed_dispatch');
   });
 
   it('handles GET /mcp/health check endpoint', async () => {
@@ -68,7 +69,7 @@ describe('TigerIQ PC Operator MCP Server', () => {
       const json = await res.json();
       expect(json.ok).toBe(true);
       expect(json.version).toBe('2.0.0');
-      expect(json.toolsCount).toBe(23);
+      expect(json.toolsCount).toBe(24);
       expect(json.tools).toEqual(PC_OPERATOR_MCP_TOOLS);
     } finally {
       server.close();
@@ -993,5 +994,81 @@ describe('GH-5291 PAD action-row double click precedence', () => {
     expect(invoke).toContain("$forceDoubleClick = $AllowClickFallback -and ([string]$Request.value -eq 'double')");
     expect(invoke.indexOf('$forceDoubleClick')).toBeLessThan(invoke.indexOf('InvokePattern]::Pattern'));
     expect(invoke).toContain("$clickCount = if ($forceDoubleClick) { 2 } else { 1 }");
+  });
+});
+
+describe('GH-5935 nv21_typed_dispatch OAuth and single-lease enforcement', () => {
+  it('enforces OAuth pc01:execute scope and fails closed when Core lease DB is unavailable', async () => {
+    const { authorizeVerifiedTool } = await import('../apps/tigeriq-core/pc-operator-oauth-policy.mjs');
+    const issuerUrl = 'https://pc01.tigeriq.io.vn/';
+    const resourceUrl = 'https://pc01.tigeriq.io.vn/mcp';
+    const basePrincipal = {
+      verified: true,
+      sub: 'windows:S-1-5-21-100',
+      iss: issuerUrl,
+      aud: [resourceUrl],
+      exp: Math.floor(Date.now() / 1000) + 300,
+    };
+    const denied = authorizeVerifiedTool({
+      verifiedPrincipal: { ...basePrincipal, scopes: ['mcp:read'] },
+      toolName: 'nv21_typed_dispatch',
+      issuerUrl,
+      resourceUrl,
+    });
+    expect(denied.ok).toBe(false);
+    expect(denied.reason).toBe('OAUTH_INSUFFICIENT_SCOPE');
+
+    const allowed = authorizeVerifiedTool({
+      verifiedPrincipal: { ...basePrincipal, scopes: ['mcp:read', 'pc01:execute'] },
+      toolName: 'nv21_typed_dispatch',
+      issuerUrl,
+      resourceUrl,
+    });
+    expect(allowed.ok).toBe(true);
+    expect(allowed.requiresCoreLease).toBe(true);
+
+    const handler = createPcOperatorMcpHandler({
+      existingSecret: 'test-secret-0123456789abcdef0123456789abcdef',
+      leaseDb: null,
+    });
+    const server = createServer(async (req, res) => {
+      const url = new URL(req.url, 'http://localhost');
+      const handled = await handler(req, res, url);
+      if (!handled) res.writeHead(404).end();
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = server.address().port;
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/mcp`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: 'Bearer test-secret-0123456789abcdef0123456789abcdef',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 99,
+          method: 'tools/call',
+          params: {
+            name: 'nv21_typed_dispatch',
+            arguments: {
+              workOrder: 'GH-5935',
+              sourceRevision: 'c67b2ad',
+              resourceScope: 'CORE_CODING_LANE_NV21_TYPED_DISPATCH',
+              data_class: 'public-or-synthetic',
+              prompt: 'Fix greet',
+              files: { 'app.js': 'export const x = 1;' },
+              editable: ['app.js'],
+              verify: 'process.exit(0)',
+            },
+          },
+        }),
+      });
+      const parsed = parseSsePayload(await res.text());
+      expect(parsed.ok).toBe(false);
+      expect(parsed.error).toBe('NV21_CORE_LEASE_DB_UNAVAILABLE');
+    } finally {
+      server.close();
+    }
   });
 });

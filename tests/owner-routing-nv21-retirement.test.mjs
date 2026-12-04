@@ -4,10 +4,13 @@ import {classifyWorkOrder,resolveQuotaFailoverChain} from '../apps/tigeriq-core/
 import {githubAutoworkEmployeeAllowlist,githubAutoworkZeroCostResource} from '../apps/tigeriq-core/objective-local-routing.mjs';
 import {isRetiredCloudApi} from '../apps/shared/legacy-cloud-api-retirement.mjs';
 
-test('NV21 is direct MCP only; explicit Core routing cannot claim it',()=>{
+test('NV21 requires explicit DATA_CLASS=public-or-synthetic and coding capability',()=>{
   const r=classifyWorkOrder('PRIORITY=P1\nTARGET_EMPLOYEE=NV21\nCAPABILITY=coding');
   assert.equal(r.route,'HOLD_OWNER');assert.equal(r.autonomous,false);
-  assert.equal(r.workerId,null);assert.equal(r.routingReason,'NV21_DIRECT_MCP_ONLY');
+  assert.equal(r.workerId,null);assert.equal(r.routingReason,'NV21_TYPED_CODING_PUBLIC_SYNTHETIC_REQUIRED');
+  const ok=classifyWorkOrder('PRIORITY=P1\nTARGET_EMPLOYEE=NV21\nCAPABILITY=coding\nDATA_CLASS=public-or-synthetic');
+  assert.equal(ok.route,'CODING');assert.equal(ok.autonomous,true);
+  assert.equal(ok.workerId,'NV21');assert.equal(ok.typedDispatchOnly,true);
 });
 test('stopped and archived employee assignments require explicit reassignment',()=>{
   for(const id of ['NV01','NV05',...Array.from({length:10},(_,i)=>'NV'+(11+i))]){

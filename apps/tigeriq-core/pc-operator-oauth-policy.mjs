@@ -25,6 +25,7 @@ const restrictedTools = {
   test_run: ['pc01:execute'],
   evidence_record: ['pc01:write'],
   writer_create_odt: ['pc01:write'],
+  nv21_typed_dispatch: ['pc01:execute'],
 };
 export const TOOL_SCOPE_POLICY = Object.freeze({
   ...Object.fromEntries(readTools.map(name => [name, Object.freeze(['mcp:read'])])),
