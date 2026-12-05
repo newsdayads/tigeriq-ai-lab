@@ -1,0 +1,12 @@
+{
+  "versionCode": 369,
+  "versionName": "1.2.23",
+  "latestVersionCode": 369,
+  "latestVersionName": "1.2.23",
+  "apkUrl": "https://raw.githubusercontent.com/newsdayads/tigeriq-ai-lab/apk-dist/UltraCar_latest.apk",
+  "sha256": "07FA280005D71C0D4E38C085C3077ED01B66497E1E3EB54B0C2ED4D7999F038E",
+  "mandatory": false,
+  "releaseNotes": "TigerIQ UltraCar v1.2.23 (BUILD 369) — Bản chuẩn Golden Stable đã nghiệm thu Z Fold 2 / DeX: sửa lề trái dùng đúng DeX density (gz2/ya1) & ẩn FloatingQuickBar khi mất focus (không che đáy)",
+  "certificateSha256": "71617043EACE89E5F220EA9168B0A9592808111B0F17EAA219F5E6ECEB569558",
+  "driveFileName": "UltraCar_v1.2.23.apk"
+}

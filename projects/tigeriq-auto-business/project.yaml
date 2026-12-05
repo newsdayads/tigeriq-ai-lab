@@ -1,0 +1,28 @@
+schema: tigeriq.project.v2
+id: tigeriq-auto-business
+name: TigerIQ Auto Business
+kind: project
+portfolio_group_id: tigeriq-auto-business
+order: 40
+source_roots:
+  - projects/tigeriq-auto-business
+  - apps/tigeriq-auto-business
+workstreams:
+  - id: autonomy
+    name: Điều phối mục tiêu và tự phục hồi
+    order: 10
+  - id: research
+    name: Nghiên cứu thị trường và thẩm định cơ hội
+    order: 20
+  - id: factory
+    name: Tự sản xuất và kiểm thử sản phẩm mới
+    order: 30
+  - id: commerce
+    name: Bán hàng, giao hàng và chăm sóc khách hàng
+    order: 40
+  - id: finance
+    name: Đối soát doanh thu và tối ưu hiệu quả
+    order: 50
+  - id: acceptance
+    name: Nghiệm thu vận hành liên tục
+    order: 60

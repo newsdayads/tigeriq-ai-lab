@@ -1,0 +1,37 @@
+schema: tigeriq.portfolio.v1
+owner_issue: 4640
+state: owner_approved_implementation_under_review
+source_of_truth: newsdayads/tigeriq-ai-lab@main
+groups:
+  - id: tigeriq-ai
+    name: TigerIQ AI
+    order: 10
+    children: [tigeriq-platform, tigeriq-mobile-worker, tigeriq-live, tigeriq-workflow-lab, tigeriq-app-chrome, tigeriq-game]
+  - id: tigeriq-news
+    name: TigerIQ News / Media
+    order: 20
+    children: [tigeriq-news]
+  - id: tigeriq-auto-business
+    name: TigerIQ Auto Business
+    order: 40
+    children: [tigeriq-auto-business]
+  - id: tigeriq-driver
+    name: TigerIQ Driver
+    order: 50
+    children: [tigeriq-driver]
+  - id: dexcam-personal
+    name: DeXCam Personal
+    order: 60
+    children: [dexcam-personal]
+  - id: tigeriq-coin
+    name: TigerIQ Coin
+    order: 70
+    children: [tigeriq-coin]
+integration:
+  default: isolated
+  cross_project: explicit_scoped_contract_only
+  p0_auto_dispatch: forbidden
+  secrets_sharing: forbidden
+  production_mutation: separate_gated_authorization
+  app_chrome: pc01_local_only
+  coin_mining: disabled
