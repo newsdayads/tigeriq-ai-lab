@@ -1,6 +1,6 @@
 import { isRetiredCloudApi } from '../shared/legacy-cloud-api-retirement.mjs';
 import {createServer} from 'node:http';
-import {managerLocalRequestBody} from '../tigeriq-core/manager-json.mjs';
+import {compactCodingManagerPrompt, managerLocalRequestBody} from '../tigeriq-core/manager-json.mjs';
 import {createNonblockingManagerTick} from './nonblocking-manager-tick.mjs';
 import {codingChatRequestBody,codingChatContent} from '../shared/nvidia-coding-request.mjs';
 import {validateCodingFastHealthResponse} from '../shared/coding-core-health-response.mjs';
@@ -551,7 +551,7 @@ const OLLAMA_BASE_URL=normalizeLocalOllamaBaseUrl(process.env.TIGERIQ_NV09_OLLAM
 const MANAGER_OLLAMA_BASE_URL=normalizeLocalOllamaBaseUrl(process.env.TIGERIQ_CODING_MANAGER_OLLAMA_URL||'http://127.0.0.1:11434');
 const OLLAMA_TIMEOUT_MS=Math.max(15000,Math.min(300000,Number(process.env.TIGERIQ_CODING_OLLAMA_TIMEOUT_MS||240000)));
 // Only Coding Manager planning is timeboxed; Worker/review Ollama requests retain their prior limit.
-export function normalizeManagerOllamaTimeout(value){const n=Number(value);return Math.max(15000,Math.min(120000,Number.isFinite(n)&&n>0?n:45000))}
+export function normalizeManagerOllamaTimeout(value){const n=Number(value);return Math.max(15000,Math.min(180000,Number.isFinite(n)&&n>0?n:90000))}
 const MANAGER_OLLAMA_TIMEOUT_MS=normalizeManagerOllamaTimeout(process.env.TIGERIQ_CODING_MANAGER_OLLAMA_TIMEOUT_MS);
 
 const R=(id,provider,model,ready)=>({id,provider,model,ready});
@@ -1446,6 +1446,15 @@ async function managerTick(){
   const scopeText=canonical.length?`\nCANONICAL ALLOWED PATHS (MUST NOT EXPAND):\n${canonical.join('\n')}\n`:'';
   const liveContextText=liveGithubContextBlock?`\n\n${liveGithubContextBlock}\n`:'';
   let prompt=`You are TigerIQ Coding Manager. Decompose this repository objective into ONE safe coding job. Repository files:\n${tree.join('\n').slice(0,45000)}\n\nOBJECTIVE: ${o.objective}${scopeText}${liveContextText}\nDependencies and backlog eligibility were already validated by Core before this objective reached Coding Lane. When AUTHORITATIVE_GITHUB_CONTEXT is present, it is the authoritative bounded snapshot for referenced issue/PR facts; do not infer different live state. Do NOT block because a DEPENDS_ON issue is not represented in repository files or because you cannot independently confirm a GitHub dependency that is not required by the live-context marker. Decompose only the repository implementation requested here. Use status=blocked ONLY for a concrete hard safety/policy condition such as security, credential, paid cost, Production, destructive action, browser authentication, authorization required, canonical out-of-scope, or unavailable required live GitHub context. Uncertainty, preference, placeholder text, inability to independently reconfirm eligibility outside required live context, or "reason for blocking" are NOT valid blockers. Return ONLY JSON {"status":"continue|blocked","summary":"short","job":{"title":"short Vietnamese work title","instruction":"standalone implementation instruction","paths":["exact/repo/path"]}}. job.title MUST be Vietnamese, concise, and preserve only necessary technical codes such as P0, CORE, API, NVxx, OpenClaw. Max 8 paths. Every item in job.paths MUST identify an EXACT FILE path, NEVER a directory path ending with a slash. Include relevant tests only when they are inside canonical scope. Never select .github/workflows, credentials/secrets, production/deploy config, docs/EXECUTION_BOUNDARY.md, docs/SECURITY.md, scripts/tigeriq-core/run-core.ps1, or main/release controls.`+formatCodingOwnerReviewPolicy(ownerWaiver);
+  if(!canary){
+    const treeSet=new Set(tree);
+    const compacted=compactCodingManagerPrompt(prompt,{
+      requiredExistingPaths:canonical.filter(p=>treeSet.has(p)),
+      newFilePaths:canonical.filter(p=>!treeSet.has(p)),
+      inventoryTruncated:tree.join('\n').length>45000,
+    });
+    if(compacted.applied===true)prompt=compacted.prompt;
+  }
   let managerSkills={evidence:[],contextBlock:''};
   const contractRevision=createHash('sha256').update(JSON.stringify({objective:o.objective,context:liveGithubContext?.fingerprint||null})).digest('hex');
   try{

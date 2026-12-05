@@ -21,8 +21,8 @@ function parseSsePayload(text) {
 }
 
 describe('TigerIQ PC Operator MCP Server', () => {
-  it('exposes exactly the 24 comprehensive tools', () => {
-    expect(PC_OPERATOR_MCP_TOOLS.length).toBe(24);
+  it('exposes exactly the 27 comprehensive tools', () => {
+    expect(PC_OPERATOR_MCP_TOOLS.length).toBe(27);
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_preflight');
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_health');
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_broker_install');
@@ -50,6 +50,9 @@ describe('TigerIQ PC Operator MCP Server', () => {
     expect(PC_OPERATOR_MCP_TOOLS).toContain('rdc_pool_status');
     expect(PC_OPERATOR_MCP_TOOLS).toContain('work_order_status');
     expect(PC_OPERATOR_MCP_TOOLS).toContain('nv21_typed_dispatch');
+    expect(PC_OPERATOR_MCP_TOOLS).toContain('s7_fleet_status');
+    expect(PC_OPERATOR_MCP_TOOLS).toContain('s7_local_inference');
+    expect(PC_OPERATOR_MCP_TOOLS).toContain('spec_gate_verify');
   });
 
   it('handles GET /mcp/health check endpoint', async () => {
@@ -69,7 +72,7 @@ describe('TigerIQ PC Operator MCP Server', () => {
       const json = await res.json();
       expect(json.ok).toBe(true);
       expect(json.version).toBe('2.0.0');
-      expect(json.toolsCount).toBe(24);
+      expect(json.toolsCount).toBe(27);
       expect(json.tools).toEqual(PC_OPERATOR_MCP_TOOLS);
     } finally {
       server.close();

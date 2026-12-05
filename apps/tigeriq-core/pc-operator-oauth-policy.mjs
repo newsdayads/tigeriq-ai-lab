@@ -15,6 +15,7 @@ const readTools = [
   'process_list', 'task_list', 'service_status', 'docker_status',
   'wsl_status', 'ui_window_list', 'core_status', 'ollama_status',
   'log_read', 'rdc_pool_status', 'work_order_status',
+  's7_fleet_status', 'spec_gate_verify',
 ];
 const restrictedTools = {
   file_write: ['pc01:write'],
@@ -26,6 +27,7 @@ const restrictedTools = {
   evidence_record: ['pc01:write'],
   writer_create_odt: ['pc01:write'],
   nv21_typed_dispatch: ['pc01:execute'],
+  s7_local_inference: ['pc01:execute'],
 };
 export const TOOL_SCOPE_POLICY = Object.freeze({
   ...Object.fromEntries(readTools.map(name => [name, Object.freeze(['mcp:read'])])),

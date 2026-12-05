@@ -15,6 +15,8 @@ import {
   releaseSharedResourceLease,
 } from './shared-resource-lease.mjs';
 import { executeNv21WithSingleLease } from '../tigeriq-coding-lane/nv21-opencode-adapter.mjs';
+import { probeS7Fleet, runS7LocalInference } from './s7-local-inference.mjs';
+import { evaluateSpecPreflight, evaluateSpecIntegrity } from './spec-integrity-gate.mjs';
 
 const { Pool } = pg;
 const win = path.win32;
@@ -72,6 +74,9 @@ export const PC_OPERATOR_MCP_TOOLS = Object.freeze([
   'rdc_pool_status',
   'work_order_status',
   'nv21_typed_dispatch',
+  's7_fleet_status',
+  's7_local_inference',
+  'spec_gate_verify',
 ]);
 
 const NV06_RESOURCE_ID = 'res:openclaw:operator-local:default:pc01';
@@ -435,7 +440,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
           });
         }
         const isMutating = MUTATING_GENERAL_TOOLS.has(name);
-        const requiresAuth = isMutating || name === 'nv21_typed_dispatch';
+        const requiresAuth = isMutating || name === 'nv21_typed_dispatch' || name === 's7_local_inference';
         if (requiresAuth && !allowMutation) return mcpReply({
           ok: false, action: name, reason: 'MCP_EXISTING_AUTH_REQUIRED',
         });
@@ -1202,6 +1207,68 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
           verify: args.verify,
         },
       });
+    }
+  );
+
+  // 26. s7_fleet_status
+  wrapTool(
+    authorizedTools,
+    's7_fleet_status',
+    'Kiểm tra trạng thái 7 thiết bị S7 Local AI (dung lượng, binary/model SHA256).',
+    {},
+    async () => probeS7Fleet()
+  );
+
+  // 27. s7_local_inference
+  wrapTool(
+    authorizedTools,
+    's7_local_inference',
+    'Chạy suy luận CPU local trên một S7 thuộc allowlist với dữ liệu public-or-synthetic và một Core lease.',
+    {
+      serial: z.string().min(6).describe('Serial thiết bị S7 đã duyệt'),
+      workOrder: z.string().min(1).describe('Mã Work Order (ví dụ: GH-5955)'),
+      sourceRevision: z.string().min(7).describe('Git SHA nguồn'),
+      data_class: z.literal('public-or-synthetic'),
+      prompt: z.string().min(1).max(1024),
+      maxTokens: z.number().int().min(1).max(128).optional(),
+    },
+    async (args, jobId) => {
+      const db = leaseDb === undefined ? existingCoreLeaseDb() : leaseDb;
+      if (!db) throw new Error('S7_CORE_LEASE_DB_UNAVAILABLE');
+      return await runS7LocalInference(
+        { data_class: args.data_class, prompt: args.prompt, maxTokens: args.maxTokens },
+        {
+          serial: args.serial,
+          db,
+          leaseApi,
+          workId: jobId || `JOB-S7-MCP-${randomUUID()}`,
+          workOrder: args.workOrder,
+          sourceRevision: args.sourceRevision,
+        },
+      );
+    }
+  );
+
+  // 28. spec_gate_verify
+  wrapTool(
+    authorizedTools,
+    'spec_gate_verify',
+    'Đánh giá Spec Gate (#5948) ở chế độ preflight hoặc nghiệm thu cuối strict receipt/SHA.',
+    {
+      mode: z.enum(['preflight', 'strict']).default('preflight'),
+      spec: z.record(z.string(), z.any()),
+      plan: z.record(z.string(), z.any()),
+      receipts: z.array(z.record(z.string(), z.any())).optional(),
+      sourceHeadSha: z.string().optional(),
+    },
+    async ({ mode, spec, plan, receipts, sourceHeadSha }) => {
+      if (mode === 'strict') {
+        return evaluateSpecIntegrity(
+          { spec, plan, receipts: receipts || [], sourceHeadSha },
+          { require_plan: true, require_verified_receipts: true },
+        );
+      }
+      return evaluateSpecPreflight({ spec, plan });
     }
   );
 }
