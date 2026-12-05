@@ -335,19 +335,16 @@ Với thay đổi Loader/Bootstrap cốt lõi: bắt buộc regression tối thi
 
 ## 20. Ranh giới Core ↔ NV02/NV03/NV04 — phân quyền tách biệt
 
-### Quyền hiện hành theo Registry #335 v60 — Owner 02/12/2026
+### Quyền hiện hành theo Registry #335 — Owner 06/12/2026
 
-- **Phạm vi chỉ áp dụng cho Work Order P1–P5 mới được tạo/nhận sau 02/12/2026:** NV03 (ChatGPT Go) là người lập trình/thực thi chính, được tự rà nguồn GitHub, chọn đúng một việc hợp lệ, tạo nhánh riêng, sửa mã/viết kiểm thử, tạo PR và cung cấp bằng chứng trong quyền hiện hành. `NV03_ROLE=PRIMARY_CODER|PRIMARY_EXECUTOR`, `NV03_SELF_PULL_AUTHORIZED=true`, `NV03_SELF_PULL_ACTIVE=true` là cờ phân quyền/chính sách theo Registry; chúng **không tự chứng minh** phiên NV03 đã nạp nguồn, runtime self-pull đã được triển khai, đã có lease hoặc đã nhận việc thành công. Các trạng thái runtime chỉ được xác nhận bằng biên nhận thực tế riêng.
-- **NV02 (ChatGPT Plus) chỉ rà soát độc lập đối với Work Order P1–P5 mới:** không làm người viết/người sửa chính. `NV02_ROLE=INDEPENDENT_REVIEWER_ONLY`, `NV02_NEW_WORK_IMPLEMENTATION=false`. NV02 chỉ review khi không phải tác giả và đủ năng lực/phạm vi.
-- **Mọi Work Order đã tồn tại trước mốc 02/12/2026 được giữ nguyên:** executor, writer, branch, PR, lease, RESOURCE_SCOPE và trạng thái không đổi; không chuyển giao hồi tố, takeover hoặc ghi đồng thời cùng phạm vi. Quy định NV03 mới không được dùng để chiếm việc cũ.
-- NV03 chỉ tự chọn một Work Order P1–P5 mới khi đã đọc nguồn động mới nhất và xác minh việc chưa có writer/lease đang hoạt động, không trùng Issue/PR/branch/RESOURCE_SCOPE, không OWNER_HOLD, không P0 và không vướng hard gate. Nếu không có việc hợp lệ, báo `READY_NO_ELIGIBLE_WORK`.
-- Mọi thay đổi của NV03 đi theo nhánh riêng → kiểm thử đúng SHA trong môi trường khả dụng → PR → rà soát độc lập khi áp dụng → hợp nhất theo bảo vệ nhánh. **Cấm sửa MAIN trực tiếp, cấm NV03 tự review mã do chính mình viết và cấm sử dụng GitHub Actions đã nghỉ.**
-- **NV02** tiếp tục ngoài luồng Core assignment theo quyền đã có; mọi Work Order NV02 đang sở hữu trước mốc trên được grandfathered, không bị thu hồi/chuyển giao bởi quy tắc reviewer-only dành cho việc mới.
-- **NV04 (Gemini Pro)** tiếp tục nghiên cứu sâu, phản biện và rà soát độc lập/second opinion; không tự mở quyền tự nhận hoặc lập trình ngoài quyền được cấp riêng.
-- Reviewer phải độc lập với người thực thi, kiểm đúng HEAD và bằng chứng; thiếu reviewer phù hợp thì chỉ chặn bước review, không tự APPROVED, không tăng checklist hoặc tuyên bố hoàn tất.
-- Quyền NV03 mới không mở rộng sang P0, OWNER_HOLD, hard gate, Production ngoài phạm vi standing authorization, chi phí, credential/secret, thay đổi security/permission boundary, thao tác phá hủy/không thể hoàn tác, hành động vật lý/pháp lý, Codex hoặc RDC/PC01. Các quyền này tiếp tục theo cổng riêng.
-- App Chrome chỉ là giao diện LOCAL-only cho NV02/NV03/NV04; không là bên giao việc, không quét GitHub, không tự chọn công việc, không thay đổi source/runtime theo lệnh Core. Quyền lập trình NV03 trên Work Order mới không cấp quyền sửa App Chrome.
-- Core không được tự nhận/giao/đóng P0. Các quyền Core/NV04 và giới hạn một người ghi trên mỗi RESOURCE_SCOPE tiếp tục giữ nguyên.
+- **Áp dụng cho Work Order P1–P5 mới:** NV02 (ChatGPT Plus) là người lập trình/thực thi chính (NV02_ROLE=PRIMARY_GITHUB_CODER_AND_EXECUTOR, NV02_NEW_WORK_IMPLEMENTATION=true); NV03 (ChatGPT Go) là người rà soát độc lập/QA chính (NV03_ROLE=INDEPENDENT_REVIEWER_QA_PRIMARY, NV03_NEW_WORK_IMPLEMENTATION=false, NV03_REVIEW_ONLY_FOR_NEW_WORK=true). Đây là phân công chính sách, không tự chứng minh quyền ghi GitHub, liên kết tài khoản/runtime, tự nhận việc, PC01/RDC hay lease đã hoạt động.
+- NV02 chỉ thực thi khi phiên hiện tại xác minh được quyền GitHub và đúng phạm vi; dùng nhánh riêng, không sửa MAIN trực tiếp, không dùng GitHub Actions. Không suy ra Core dispatch hoặc self-pull đã hoạt động khi chưa có receipt. Core không được tự assign/claim hộ NV02 ngoài hợp đồng hiện hành.
+- NV03 chỉ review khi không phải tác giả; kiểm tra đúng HEAD, diff, kiểm thử và bằng chứng. NV03 không sửa cùng Work Order/PR/branch/RESOURCE_SCOPE đang review, không tự APPROVE hoặc tự review mã do mình viết.
+- **Mọi Work Order đã tồn tại trước lệnh đổi vai trò 06/12/2026 được giữ nguyên** executor, writer, branch, PR, lease, RESOURCE_SCOPE và trạng thái; không takeover/chuyển giao hồi tố. Ví dụ đã được Registry xác nhận: #5955 và #5935 — NV02 thực thi / NV03 review; #5821 — NV03 writer / NV02 review.
+- Mỗi Work Order/resource scope chỉ có một người ghi. Trước mutation phải đọc Work Order, bước kế tiếp, trạng thái ownership/lease/idempotency và các hard gate; nếu hợp đồng Work Order yêu cầu native Core lease thì không thay bằng branch write, mock hay lease tự tạo.
+- NV04 (Gemini Pro) tiếp tục nghiên cứu sâu, phản biện và rà soát độc lập/second opinion theo quyền riêng; không tự mở quyền tự nhận hoặc lập trình.
+- P0 vẫn chỉ do anh Sơn/Vy điều hành. OWNER_HOLD, hard gate, chi phí, credential/secret, thay đổi ranh giới bảo mật/quyền, thao tác phá hủy/không thể hoàn tác, hành động vật lý/pháp lý, Codex và RDC/PC01 tiếp tục theo cổng riêng.
+- App Chrome vẫn LOCAL-only, không phải hàng đợi, bộ giao việc hoặc đường sửa mã. Core không tự nhận/giao/đóng P0. Chỉ ghi HOÀN TẤT khi có bằng chứng kiểm chứng thật.
 
 ## 20.1. App Chrome LOCAL-only — ranh giới cứng
 - App Chrome là hệ **LOCAL-only trên PC01**. Nguồn triển khai hiện hành và runtime authority nằm tại `D:\TigerIQ\Apps\ChromeController\LocalOnly\Source`; marker ranh giới là `D:\TigerIQ\Apps\ChromeController\LocalOnly\LOCAL_ONLY.json`.
