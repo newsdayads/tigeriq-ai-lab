@@ -116,6 +116,10 @@ def validate_member_layout(stream, infos, central_directory_offset):
 
 def safe_member(info):
     name = info.filename
+    # zipfile truncates central-directory names at NUL in ZipInfo.filename;
+    # reject any normalization before comparing against the local header.
+    if info.orig_filename != name:
+        raise Reject(f"ZIP central-directory filename normalization forbidden: {name!r}")
     if not name or name.startswith(("/", "\\")) or "\\" in name:
         raise Reject(f"unsafe archive path: {name!r}")
     if PurePosixPath(name).is_absolute() or any(p in ("", ".", "..") for p in name.split("/")):
@@ -594,6 +598,27 @@ def self_test():
             raw=bytearray(open(path,"rb").read())
             struct.pack_into(fmt,raw,pos+field_offset,value)
             open(path,"wb").write(raw)
+        def patch_central_name_suffix(path, member, suffix):
+            raw=bytearray(open(path,"rb").read())
+            pos=raw.find(b"PK\\x01\\x02")
+            found=False
+            while pos >= 0:
+                name_len,extra_len,comment_len=struct.unpack_from("<HHH",raw,pos+28)
+                name_start=pos+46
+                name=bytes(raw[name_start:name_start+name_len]).decode("utf-8")
+                if name == member:
+                    raw[name_start+name_len:name_start+name_len]=suffix
+                    struct.pack_into("<H",raw,pos+28,name_len+len(suffix))
+                    found=True
+                    break
+                pos += 46+name_len+extra_len+comment_len
+                pos=raw.find(b"PK\\x01\\x02",pos)
+            if not found: raise AssertionError(f"central entry not found: {member}")
+            eocd=raw.rfind(b"PK\\x05\\x06")
+            if eocd < 0: raise AssertionError("EOCD not found after central-name patch")
+            cd_size=struct.unpack_from("<I",raw,eocd+12)[0]
+            struct.pack_into("<I",raw,eocd+12,cd_size+len(suffix))
+            open(path,"wb").write(raw)
 
         size_underflow=mutated("declared_size_underflow",change=lambda x:x.update({"README.md":b"A"*(1024*1024)}),refresh=True,compression=zipfile.ZIP_STORED)
         prefix_crc=zlib.crc32(b"A"*1024) & 0xffffffff
@@ -658,6 +683,9 @@ def self_test():
         results["member_type_dos_directory"]="REJECTED_AS_EXPECTED"
         results["member_type_regular_positive"]="ACCEPTED_AS_EXPECTED"
         results["member_type_unspecified_positive"]="ACCEPTED_AS_EXPECTED"
+
+        central_nul_suffix=mutated("central_filename_nul_suffix")
+        patch_central_name_suffix(central_nul_suffix,"README.md",b"\\x00shadow")
 
         unsupported=mutated("unsupported")
         patch_central(unsupported,"README.md",10,"<H",99)
@@ -834,6 +862,7 @@ def self_test():
             ("inline_new_image",mutated("inline_new_image",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>const image = new Image(); image.src = "https://example.invalid/x";const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"network/worker API"),
             ("inline_location_navigation",mutated("inline_location_navigation",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>window.location.href = "https://example.invalid";const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"network/worker API"),
             ("inline_obfuscated_websocket",mutated("inline_obfuscated_websocket",change=lambda x:x.update({"pilot-video.html":b'<img src="scene-01.svg"><script>new globalThis["Web"+"Socket"]("wss://attacker.invalid/socket");const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"pinned local scene selector"),
+            ("central_filename_nul_suffix",central_nul_suffix,"ZIP central-directory filename normalization forbidden"),
             ("too_many_entries",mutated("too_many_entries",lambda z:z.writestr("extra.bin",b"x")),"entry-count"),
             ("declared_size_underflow",size_underflow,"stored ZIP size mismatch"),
             ("deflated_size_underflow",deflated_underflow,"actual ZIP member exceeds declared size"),
