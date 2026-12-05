@@ -120,6 +120,10 @@ def safe_member(info):
         raise Reject(f"unsafe archive path: {name!r}")
     if PurePosixPath(name).is_absolute() or any(p in ("", ".", "..") for p in name.split("/")):
         raise Reject(f"unsafe archive path: {name!r}")
+    # The low byte carries DOS attributes even when the creator is DOS/FAT
+    # (create_system == 0); bit 0x10 marks a directory.
+    if info.external_attr & 0x10:
+        raise Reject(f"ZIP directory/file type mismatch: {name!r}")
     unix_mode = (info.external_attr >> 16) & 0xffff
     member_type = stat.S_IFMT(unix_mode)
     if stat.S_ISLNK(unix_mode):
@@ -541,6 +545,7 @@ def verify(path, require_ffprobe=False):
 def self_test():
     # Adversarial ZIP metadata tests for this verifier only, not adm-zip/HyperFrames.
     with tempfile.TemporaryDirectory() as d:
+        results={}
         base=d+"/fixture.zip"
         blobs={n:b"fixture" for n in FILES-{"SHA256SUMS"}}
         blobs["architecture.svg"]=b'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"/>'
@@ -605,6 +610,11 @@ def self_test():
             patch_central(path,"README.md",5,"<B",3)
             patch_central(path,"README.md",38,"<I",(mode & 0xffff) << 16)
 
+        def patch_dos_directory(path):
+            # DOS/FAT archives encode the directory attribute in the low byte.
+            patch_central(path,"README.md",5,"<B",0)
+            patch_central(path,"README.md",38,"<I",0x10)
+
         regular_positive=mutated("member_type_regular_positive")
         patch_unix_mode(regular_positive,stat.S_IFREG | 0o600)
         unspecified_positive=mutated("member_type_unspecified_positive")
@@ -637,6 +647,15 @@ def self_test():
                 raise AssertionError(f"member_type_directory_name_mismatch: wrong rejection: {e}")
         else: raise AssertionError("directory/file type mismatch unexpectedly accepted")
         results["member_type_directory_name_mismatch"]="REJECTED_AS_EXPECTED"
+
+        dos_directory=mutated("member_type_dos_directory")
+        patch_dos_directory(dos_directory)
+        try: verify(dos_directory)
+        except Reject as e:
+            if "ZIP directory/file type mismatch" not in str(e):
+                raise AssertionError(f"member_type_dos_directory: wrong rejection: {e}")
+        else: raise AssertionError("DOS directory attribute unexpectedly accepted")
+        results["member_type_dos_directory"]="REJECTED_AS_EXPECTED"
         results["member_type_regular_positive"]="ACCEPTED_AS_EXPECTED"
         results["member_type_unspecified_positive"]="ACCEPTED_AS_EXPECTED"
 
@@ -667,7 +686,6 @@ def self_test():
         with zipfile.ZipFile(crc) as zf:
             target=next(i for i in zf.infolist() if i.filename=="README.md")
             patch_central(crc,"README.md",16,"<I",(target.CRC ^ 1) & 0xffffffff)
-        results={}
         deflated_path=d+"/deflated_positive.zip"
         with zipfile.ZipFile(deflated_path,"w",compression=zipfile.ZIP_DEFLATED) as out:
             for name,body in full_blobs.items(): out.writestr(name,body)
