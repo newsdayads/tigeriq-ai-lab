@@ -120,8 +120,12 @@ def safe_member(info):
         raise Reject(f"unsafe archive path: {name!r}")
     if PurePosixPath(name).is_absolute() or any(p in ("", ".", "..") for p in name.split("/")):
         raise Reject(f"unsafe archive path: {name!r}")
-    if stat.S_ISLNK((info.external_attr >> 16) & 0xffff):
+    unix_mode = (info.external_attr >> 16) & 0xffff
+    member_type = stat.S_IFMT(unix_mode)
+    if member_type == stat.S_IFLNK:
         raise Reject(f"symlink member forbidden: {name!r}")
+    if member_type not in (0, stat.S_IFREG):
+        raise Reject(f"non-regular ZIP member forbidden: {name!r}")
     if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
         raise Reject(f"unsupported ZIP compression method: {info.compress_type}")
     if info.flag_bits & 0x1:
@@ -622,7 +626,40 @@ def self_test():
         with zipfile.ZipFile(crc) as zf:
             target=next(i for i in zf.infolist() if i.filename=="README.md")
             patch_central(crc,"README.md",16,"<I",(target.CRC ^ 1) & 0xffffffff)
+
+        # Unix ZIP metadata must describe regular files (or omit the type).
+        special_member_types = [
+            ("zip_character_device", stat.S_IFCHR),
+            ("zip_fifo", stat.S_IFIFO),
+            ("zip_socket", stat.S_IFSOCK),
+            ("zip_directory_type_mismatch", stat.S_IFDIR),
+            ("zip_block_device", stat.S_IFBLK),
+        ]
+        special_member_paths = []
+        for fixture_name, file_type in special_member_types:
+            path = mutated(fixture_name)
+            patch_central(path, "README.md", 38, "<I", (file_type | 0o644) << 16)
+            special_member_paths.append((fixture_name, path))
+        regular_mode = mutated("zip_regular_file_mode")
+        patch_central(regular_mode, "README.md", 38, "<I", (stat.S_IFREG | 0o644) << 16)
+        unspecified_mode = mutated("zip_unspecified_file_mode")
+        patch_central(unspecified_mode, "README.md", 38, "<I", 0)
+
         results={}
+        for fixture_name, path in special_member_paths:
+            try: verify(path)
+            except Reject as e:
+                if "non-regular ZIP member forbidden" not in str(e):
+                    raise AssertionError(f"{fixture_name}: wrong rejection: {e}")
+            else:
+                raise AssertionError(f"{fixture_name}: special ZIP member type unexpectedly accepted")
+            results[fixture_name]="REJECTED_AS_EXPECTED"
+        with patch("shutil.which", return_value=None):
+            for fixture_name, path in (("zip_regular_file_mode", regular_mode), ("zip_unspecified_file_mode", unspecified_mode)):
+                outcome = verify(path)
+                if outcome.get("result") != "PASS":
+                    raise AssertionError(f"{fixture_name}: expected PASS, got {outcome!r}")
+                results[fixture_name]="ACCEPTED_AS_EXPECTED"
         deflated_path=d+"/deflated_positive.zip"
         with zipfile.ZipFile(deflated_path,"w",compression=zipfile.ZIP_DEFLATED) as out:
             for name,body in full_blobs.items(): out.writestr(name,body)
