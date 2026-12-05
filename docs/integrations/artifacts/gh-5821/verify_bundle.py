@@ -600,7 +600,7 @@ def self_test():
             open(path,"wb").write(raw)
         def patch_central_name_suffix(path, member, suffix):
             raw=bytearray(open(path,"rb").read())
-            pos=raw.find(b"PK\\x01\\x02")
+            pos=raw.find(b"PK\x01\x02")
             found=False
             while pos >= 0:
                 name_len,extra_len,comment_len=struct.unpack_from("<HHH",raw,pos+28)
@@ -612,9 +612,9 @@ def self_test():
                     found=True
                     break
                 pos += 46+name_len+extra_len+comment_len
-                pos=raw.find(b"PK\\x01\\x02",pos)
+                pos=raw.find(b"PK\x01\x02",pos)
             if not found: raise AssertionError(f"central entry not found: {member}")
-            eocd=raw.rfind(b"PK\\x05\\x06")
+            eocd=raw.rfind(b"PK\x05\x06")
             if eocd < 0: raise AssertionError("EOCD not found after central-name patch")
             cd_size=struct.unpack_from("<I",raw,eocd+12)[0]
             struct.pack_into("<I",raw,eocd+12,cd_size+len(suffix))
@@ -685,7 +685,7 @@ def self_test():
         results["member_type_unspecified_positive"]="ACCEPTED_AS_EXPECTED"
 
         central_nul_suffix=mutated("central_filename_nul_suffix")
-        patch_central_name_suffix(central_nul_suffix,"README.md",b"\\x00shadow")
+        patch_central_name_suffix(central_nul_suffix,"README.md",b"\x00shadow")
 
         unsupported=mutated("unsupported")
         patch_central(unsupported,"README.md",10,"<H",99)
