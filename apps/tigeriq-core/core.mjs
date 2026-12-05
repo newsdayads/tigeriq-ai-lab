@@ -1,4 +1,5 @@
 import { retireIdleCloudApiResources, isRetiredCloudApi } from '../shared/legacy-cloud-api-retirement.mjs';
+import { s7ResourceList, probeS7Device } from './s7-local-inference.mjs';
 import { evaluateGithubAutoworkOutput, reinforceGithubAutoworkPrompt, githubAutoworkAcceptanceRetryEligible, githubAutoworkAcceptanceRetryPrompt } from './github-autowork-acceptance.mjs';
 import {installedLabVersion} from './installed-lab-version.mjs';
 import { createServer } from 'node:http';
@@ -104,7 +105,7 @@ function isOwnerStoppedEmployee(employeeId=''){
 }
 // NV08 is manager-only. NV10 remains registered for history but is excluded
 // from every new admission path while Owner-stopped.
-const CORE_AUTOWORK_EMPLOYEES = Object.freeze(['NV11','NV12'].filter(id=>!isRetiredCloudApi(id)));
+const CORE_AUTOWORK_EMPLOYEES = Object.freeze(['NV09','NV11','NV12'].filter(id=>!isRetiredCloudApi(id)));
 const NV09_TIMEOUT_MS = Math.max(30000, Number(process.env.TIGERIQ_NV09_TIMEOUT_MS || 240000));
 const OPENCLAW_GATEWAY_HEALTH_URL = process.env.TIGERIQ_OPENCLAW_GATEWAY_HEALTH_URL?.trim() || 'http://127.0.0.1:18789/health';
 const OPENCLAW_ACTIVATION_FILE = process.env.TIGERIQ_OPENCLAW_ACTIVATION_FILE?.trim() || 'D:\\TigerIQ\\State\\openclaw-core-resource-enabled.json';
@@ -202,6 +203,7 @@ const resources = [
   ...(NV07_BOOTSTRAP_RESOURCE_ENABLED?[nv07BootstrapResource]:[]),
   openclawResource,
   nv21Resource,
+  ...s7ResourceList(),
   R('NV11','Groq','groq',process.env.TIGERIQ_GROQ_MODEL || 'openai/gpt-oss-120b',[['GROQ_API_KEY'],['TIGERIQ_GROQ_FREE_TIER_VERIFIED','true']],10),
   R('NV12','Gemini','gemini',process.env.TIGERIQ_GEMINI_MODEL || 'gemini-3.5-flash-lite',[['GEMINI_API_KEY'],['TIGERIQ_GEMINI_FREE_TIER_VERIFIED','true']],20),
   R('NV13','OpenRouter','openrouter','openrouter/free',[['OPENROUTER_API_KEY']],30),
@@ -731,6 +733,16 @@ async function refreshResources() {
       if(!availability.ok)health='OFFLINE';
       else if(effectiveCooldownActive&&['ERROR','RATE_LIMITED'].includes(old?.health_state))health=old.health_state;
       else health=recentlyVerified?'ONLINE':'READY';
+    }
+    else if (r.provider === 's7_llamacpp') {
+      try {
+        const probe = await probeS7Device(r.accountBinding);
+        credential = 'LOCAL';
+        health = probe.ready ? 'ONLINE' : 'OFFLINE';
+      } catch {
+        credential = 'LOCAL';
+        health = 'OFFLINE';
+      }
     }
     else if (r.provider === 'opencode') {
       try {
