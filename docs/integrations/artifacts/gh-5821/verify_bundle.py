@@ -120,8 +120,14 @@ def safe_member(info):
         raise Reject(f"unsafe archive path: {name!r}")
     if PurePosixPath(name).is_absolute() or any(p in ("", ".", "..") for p in name.split("/")):
         raise Reject(f"unsafe archive path: {name!r}")
-    if stat.S_ISLNK((info.external_attr >> 16) & 0xffff):
+    unix_mode = (info.external_attr >> 16) & 0xffff
+    member_type = stat.S_IFMT(unix_mode)
+    if stat.S_ISLNK(unix_mode):
         raise Reject(f"symlink member forbidden: {name!r}")
+    if member_type == stat.S_IFDIR or info.is_dir() or name.endswith("/"):
+        raise Reject(f"ZIP directory/file type mismatch: {name!r}")
+    if member_type not in (0, stat.S_IFREG):
+        raise Reject(f"unsupported ZIP member type: {name!r}")
     if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
         raise Reject(f"unsupported ZIP compression method: {info.compress_type}")
     if info.flag_bits & 0x1:
@@ -595,6 +601,45 @@ def self_test():
         patch_local(deflated_underflow,"README.md",22,"<I",1024)
         patch_central(deflated_underflow,"README.md",16,"<I",prefix_crc)
         patch_central(deflated_underflow,"README.md",24,"<I",1024)
+        def patch_unix_mode(path, mode):
+            patch_central(path,"README.md",5,"<B",3)
+            patch_central(path,"README.md",38,"<I",(mode & 0xffff) << 16)
+
+        regular_positive=mutated("member_type_regular_positive")
+        patch_unix_mode(regular_positive,stat.S_IFREG | 0o600)
+        unspecified_positive=mutated("member_type_unspecified_positive")
+        patch_unix_mode(unspecified_positive,0)
+        with patch("shutil.which", return_value=None):
+            assert verify(regular_positive)["result"]=="PASS"
+            assert verify(unspecified_positive)["result"]=="PASS"
+
+        special_members = [
+            ("member_type_character_device", stat.S_IFCHR),
+            ("member_type_fifo", stat.S_IFIFO),
+            ("member_type_socket", stat.S_IFSOCK),
+            ("member_type_block_device", stat.S_IFBLK),
+        ]
+        for fixture_name, file_type in special_members:
+            path=mutated(fixture_name)
+            patch_unix_mode(path,file_type | 0o600)
+            try: verify(path)
+            except Reject as e:
+                if "unsupported ZIP member type" not in str(e):
+                    raise AssertionError(f"{fixture_name}: wrong rejection: {e}")
+            else: raise AssertionError(f"{fixture_name}: special member unexpectedly accepted")
+            results[fixture_name]="REJECTED_AS_EXPECTED"
+
+        directory_mismatch=mutated("member_type_directory_name_mismatch")
+        patch_unix_mode(directory_mismatch,stat.S_IFDIR | 0o700)
+        try: verify(directory_mismatch)
+        except Reject as e:
+            if "ZIP directory/file type mismatch" not in str(e):
+                raise AssertionError(f"member_type_directory_name_mismatch: wrong rejection: {e}")
+        else: raise AssertionError("directory/file type mismatch unexpectedly accepted")
+        results["member_type_directory_name_mismatch"]="REJECTED_AS_EXPECTED"
+        results["member_type_regular_positive"]="ACCEPTED_AS_EXPECTED"
+        results["member_type_unspecified_positive"]="ACCEPTED_AS_EXPECTED"
+
         unsupported=mutated("unsupported")
         patch_central(unsupported,"README.md",10,"<H",99)
         encrypted=mutated("encrypted")
