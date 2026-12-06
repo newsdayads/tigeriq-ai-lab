@@ -110,9 +110,17 @@ def validate_member_layout(stream, infos, central_directory_offset):
         regions.append((start, region_end, info.filename))
 
     regions.sort()
-    for previous, current in zip(regions, regions[1:]):
-        if current[0] < previous[1]:
-            raise Reject(f"overlapping ZIP member regions: {previous[2]!r} and {current[2]!r}")
+    cursor = 0
+    previous_name = None
+    for start, end, name in regions:
+        if start < cursor:
+            raise Reject(f"overlapping ZIP member regions: {previous_name!r} and {name!r}")
+        if start > cursor:
+            raise Reject(f"unaccounted ZIP bytes before member: {name!r}")
+        cursor = end
+        previous_name = name
+    if cursor != central_directory_offset:
+        raise Reject("unaccounted ZIP bytes before central directory")
 
 def safe_member(info):
     name = info.filename
@@ -569,6 +577,23 @@ def self_test():
             synthetic = verify(base)
         if synthetic.get("result") != "PASS":
             raise AssertionError(f"synthetic positive fixture failed: {synthetic!r}")
+
+        # A non-seekable output forces ZIP data descriptors; valid descriptors
+        # are part of the physical member region and must remain accepted.
+        descriptor_path = d + "/data_descriptor_positive.zip"
+        class NonSeekableWriter:
+            def __init__(self, raw): self.raw = raw
+            def write(self, value): return self.raw.write(value)
+            def tell(self): return self.raw.tell()
+        descriptor_items = dict(full_blobs)
+        with open(descriptor_path, "wb") as raw:
+            with zipfile.ZipFile(NonSeekableWriter(raw), "w", compression=zipfile.ZIP_DEFLATED) as out:
+                for name, body in descriptor_items.items(): out.writestr(name, body)
+        with patch("shutil.which", return_value=None):
+            descriptor_outcome = verify(descriptor_path)
+        if descriptor_outcome.get("result") != "PASS":
+            raise AssertionError(f"data_descriptor_positive: expected PASS, got {descriptor_outcome!r}")
+        results["data_descriptor_positive"] = "ACCEPTED_AS_EXPECTED"
         def mutated(name,extra=None,change=None,refresh=False,compression=zipfile.ZIP_STORED):
             items=dict(full_blobs)
             if change: change(items)
@@ -707,6 +732,19 @@ def self_test():
         patch_central(unsupported_flags,"README.md",8,"<H",0x40)
         central_overlap=mutated("member_central_overlap")
         patch_central(central_overlap,"README.md",20,"<I",MAX_ARCHIVE_BYTES)
+        orphan_local_record=mutated("orphan_local_record")
+        orphan_name=b"orphan.bin"
+        orphan_payload=b"x"
+        orphan_crc=zlib.crc32(orphan_payload) & 0xffffffff
+        orphan_record=struct.pack("<IHHHHHIIIHH",0x04034B50,20,0,zipfile.ZIP_STORED,0,0,orphan_crc,len(orphan_payload),len(orphan_payload),len(orphan_name),0)+orphan_name+orphan_payload
+        orphan_raw=bytearray(open(orphan_local_record,"rb").read())
+        orphan_eocd=orphan_raw.rfind(b"PK\\x05\\x06")
+        if orphan_eocd < 0: raise AssertionError("orphan fixture EOCD not found")
+        orphan_cd_offset=struct.unpack_from("<I",orphan_raw,orphan_eocd+16)[0]
+        orphan_raw[orphan_cd_offset:orphan_cd_offset]=orphan_record
+        struct.pack_into("<I",orphan_raw,orphan_eocd+len(orphan_record)+16,orphan_cd_offset+len(orphan_record))
+        open(orphan_local_record,"wb").write(orphan_raw)
+
         region_overlap=mutated("member_region_overlap")
         with zipfile.ZipFile(region_overlap) as zf:
             ordered=sorted(zf.infolist(),key=lambda item:item.header_offset)
@@ -881,6 +919,7 @@ def self_test():
             ("encrypted_member",encrypted,"encrypted ZIP member forbidden"),
             ("unsupported_flags",unsupported_flags,"unsupported ZIP general-purpose flags"),
             ("member_central_overlap",central_overlap,"ZIP member data overlaps central directory"),
+            ("orphan_local_record",orphan_local_record,"unaccounted ZIP bytes before central directory"),
             ("member_region_overlap",region_overlap,"overlapping ZIP member regions"),
             ("bad_crc",crc,"ZIP local/central size or CRC mismatch")
         ]
