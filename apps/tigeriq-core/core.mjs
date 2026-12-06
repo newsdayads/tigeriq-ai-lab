@@ -76,6 +76,8 @@ import {runNv07ApprovedBootstrap,queueNv07ApprovedBootstrap} from './nv07-approv
 import { readNv07GatewayCanarySnapshot } from './nv07-gateway-receipt-observer.mjs';
 import { normalizeNvInferenceRequest, publicNvInferenceResult } from './nv-inference-contract.mjs';
 import { dispatchOwnerCliJob, probeOwnerCliQuota } from './owner-cli-dispatch.mjs';
+import { executeNv21WithSingleLease } from '../tigeriq-coding-lane/nv21-opencode-adapter.mjs';
+import { runS7LocalInference } from './s7-local-inference.mjs';
 
 // T04: no operator-authenticated full-stack mode exists yet. A sandbox flag
 // must never fall through to normal Core init/recovery/manager/claim loops.
@@ -4310,6 +4312,39 @@ const server=createServer(async(req,res)=>{
       await event('OWNER_CLI_JOB_QUEUED',{objectiveId,jobId,resourceScope,difficulty:metadata.difficulty});
       res.writeHead(201,{'content-type':'application/json','cache-control':'no-store'});
       return res.end(JSON.stringify({ok:true,objectiveId,jobId,status:'queued'}));
+    }
+    if(req.method==='POST'&&url.pathname==='/api/internal/mcp/nv21-dispatch'){
+      if(!auth(req)&&!localSelf(req)){res.writeHead(401,{'content-type':'application/json'});return res.end(JSON.stringify({ok:false,error:'unauthorized'}));}
+      const raw=await readRawBody(req,524288);const b=raw?JSON.parse(raw):{};
+      const leaseApi={acquire:acquireSharedResourceLease,heartbeat:heartbeatSharedResourceLease,release:releaseSharedResourceLease};
+      const out=await executeNv21WithSingleLease({
+        db:pool,leaseApi,
+        workId:String(b.workId||`JOB-NV21-MCP-${randomUUID()}`),
+        workOrder:String(b.workOrder||'GH-5935'),
+        objectiveId:b.objectiveId||null,
+        sourceRevision:String(b.sourceRevision||'local'),
+        resourceScope:String(b.resourceScope||'CORE_CODING_LANE_NV21_TYPED_DISPATCH'),
+        lane:String(b.lane||'mcp_nv21_typed'),
+        request:b.request||{},
+      });
+      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
+      return res.end(JSON.stringify(out));
+    }
+    if(req.method==='POST'&&url.pathname==='/api/internal/mcp/s7-inference'){
+      if(!auth(req)&&!localSelf(req)){res.writeHead(401,{'content-type':'application/json'});return res.end(JSON.stringify({ok:false,error:'unauthorized'}));}
+      const raw=await readRawBody(req,65536);const b=raw?JSON.parse(raw):{};
+      const leaseApi={acquire:acquireSharedResourceLease,heartbeat:heartbeatSharedResourceLease,release:releaseSharedResourceLease};
+      const out=await runS7LocalInference(
+        {data_class:b.data_class,prompt:b.prompt,maxTokens:b.maxTokens},
+        {
+          serial:b.serial,db:pool,leaseApi,
+          workId:String(b.workId||`JOB-S7-MCP-${randomUUID()}`),
+          workOrder:String(b.workOrder||'GH-5955'),
+          sourceRevision:String(b.sourceRevision||'local'),
+        },
+      );
+      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
+      return res.end(JSON.stringify(out));
     }
     res.writeHead(404);res.end('not_found');
   }catch(e){res.writeHead(500,{'content-type':'application/json'});res.end(JSON.stringify({ok:false,error:String(e?.message||e)}));}
