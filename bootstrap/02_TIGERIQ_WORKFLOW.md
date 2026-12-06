@@ -357,7 +357,7 @@ NO_SECURITY_BOUNDARY_CHANGE=true
 NO_DESTRUCTIVE_IRREVERSIBLE=true
 
 - Đây là mapping hiện hành cho **Work Order P1–P5 mới**, thay thế mọi wording lịch sử về NV03 tự nhận/thực thi P1–P5. Role designation không cấp quyền GitHub, runtime binding, native dispatch hoặc Core lease.
-- **NV03 (ChatGPT Go)** là coder/executor GitHub chính cho P1–P5 mới; chỉ thực thi qua đường được Owner cho phép, đúng one-writer và lease/admission khi Work Order yêu cầu. Core không assign/dispatch/route/claim/revoke/heartbeat-gate NV02; self-pull chỉ theo đường local đã được ủy quyền và xác minh. Không tự nhận P0.
+- **NV03 (ChatGPT Go)** là coder/executor GitHub chính cho P1–P5 mới; chỉ thực thi qua đường được Owner cho phép, đúng one-writer và lease/admission khi Work Order yêu cầu. Core không assign/dispatch/route/claim/revoke/heartbeat-gate NV03; không suy ra quyền self-pull từ role, chỉ dùng đường local khi được ủy quyền và xác minh. Không tự nhận P0.
 - **NV02 (ChatGPT Plus)** là reviewer/QA độc lập chính cho P1–P5 mới; review-only, không implementation/mutation đối với work đang review và không self-review.
 - Các Work Order đã tồn tại giữ nguyên executor, reviewer, lease, branch, PR, writer và RESOURCE_SCOPE; không hồi tố theo role mapping mới.
 
