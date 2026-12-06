@@ -150,6 +150,9 @@ export async function runNv21TypedWorker(request, {
       }
       return verifyNv21WorkerReceipt(data, { expectedSha256, expectedRequestHash: requestHash });
     }
+    if (String(process.env.USERNAME || '').toUpperCase() === 'SYSTEM' || /systemprofile/i.test(String(process.env.USERPROFILE || ''))) {
+      throw new Error('NV21_BRIDGE_UNAVAILABLE');
+    }
   }
 
   const startedAt = Date.now();
@@ -159,7 +162,11 @@ export async function runNv21TypedWorker(request, {
     throw new Error(`NV21_WORKER_SHA256_MISMATCH:${actualSha}`);
   }
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tigeriq-nv21-'));
+  let baseTmp = os.tmpdir();
+  try {
+    baseTmp = fs.realpathSync.native(baseTmp);
+  } catch {}
+  const tmpDir = fs.mkdtempSync(path.join(baseTmp, 'tigeriq-nv21-'));
   const reqFile = path.join(tmpDir, 'request.json');
   try {
     fs.writeFileSync(reqFile, JSON.stringify(validReq), 'utf8');

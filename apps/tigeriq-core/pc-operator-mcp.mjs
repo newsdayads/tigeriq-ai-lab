@@ -1186,13 +1186,8 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
     },
     async (args, jobId) => {
       const db = leaseDb === undefined ? existingCoreLeaseDb() : leaseDb;
-      if (!db) {
-        throw new Error('NV21_CORE_LEASE_DB_UNAVAILABLE');
-      }
       const workId = jobId || `JOB-NV21-MCP-${randomUUID()}`;
-      return await executeNv21WithSingleLease({
-        db,
-        leaseApi,
+      const payload = {
         workId,
         workOrder: args.workOrder,
         objectiveId: args.objectiveId || null,
@@ -1206,6 +1201,24 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
           editable: args.editable,
           verify: args.verify,
         },
+      };
+      if (!db) {
+        if (leaseDb === null) throw new Error('NV21_CORE_LEASE_DB_UNAVAILABLE');
+        const coreBase = `http://127.0.0.1:${Number(process.env.TIGERIQ_CORE_PORT || 8795)}`;
+        const r = await fetch(`${coreBase}/api/internal/mcp/nv21-dispatch`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(210000),
+        });
+        const data = await r.json().catch(() => ({ ok: false, error: `CORE_HTTP_${r.status}` }));
+        if (!r.ok || data?.ok === false) throw new Error(data?.error || `NV21_CORE_HTTP_${r.status}`);
+        return data;
+      }
+      return await executeNv21WithSingleLease({
+        db,
+        leaseApi,
+        ...payload,
       });
     }
   );
@@ -1234,14 +1247,35 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
     },
     async (args, jobId) => {
       const db = leaseDb === undefined ? existingCoreLeaseDb() : leaseDb;
-      if (!db) throw new Error('S7_CORE_LEASE_DB_UNAVAILABLE');
+      const workId = jobId || `JOB-S7-MCP-${randomUUID()}`;
+      if (!db) {
+        if (leaseDb === null) throw new Error('S7_CORE_LEASE_DB_UNAVAILABLE');
+        const coreBase = `http://127.0.0.1:${Number(process.env.TIGERIQ_CORE_PORT || 8795)}`;
+        const r = await fetch(`${coreBase}/api/internal/mcp/s7-inference`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            serial: args.serial,
+            workId,
+            workOrder: args.workOrder,
+            sourceRevision: args.sourceRevision,
+            data_class: args.data_class,
+            prompt: args.prompt,
+            maxTokens: args.maxTokens,
+          }),
+          signal: AbortSignal.timeout(120000),
+        });
+        const data = await r.json().catch(() => ({ ok: false, error: `CORE_HTTP_${r.status}` }));
+        if (!r.ok || data?.ok === false) throw new Error(data?.error || `S7_CORE_HTTP_${r.status}`);
+        return data;
+      }
       return await runS7LocalInference(
         { data_class: args.data_class, prompt: args.prompt, maxTokens: args.maxTokens },
         {
           serial: args.serial,
           db,
           leaseApi,
-          workId: jobId || `JOB-S7-MCP-${randomUUID()}`,
+          workId,
           workOrder: args.workOrder,
           sourceRevision: args.sourceRevision,
         },

@@ -16,9 +16,9 @@ const call = (toolName, verifiedPrincipal) => authorizeVerifiedTool({
   toolName, verifiedPrincipal, issuerUrl, resourceUrl, nowSeconds,
 });
 
-test('23 remaining tool names are covered exactly once; retired Paperclip names stay unavailable', () => {
-  assert.equal(Object.keys(TOOL_SCOPE_POLICY).length, 23);
-  assert.equal(new Set(Object.keys(TOOL_SCOPE_POLICY)).size, 23);
+test('27 remaining tool names are covered exactly once; retired Paperclip names stay unavailable', () => {
+  assert.equal(Object.keys(TOOL_SCOPE_POLICY).length, 27);
+  assert.equal(new Set(Object.keys(TOOL_SCOPE_POLICY)).size, 27);
   for (const name of ['paperclip_lab_preflight', 'paperclip_lab_health', 'paperclip_lab_broker_install']) {
     assert.equal(Object.hasOwn(TOOL_SCOPE_POLICY, name), false);
     assert.equal(call(name, valid()).ok, false);
