@@ -335,6 +335,33 @@ Với thay đổi Loader/Bootstrap cốt lõi: bắt buộc regression tối thi
 
 ## 20. Ranh giới Core ↔ NV02/NV03/NV04 — phân quyền tách biệt
 
+### OWNER DIRECT — ROLE POLICY 03↔02 — 2026-12-06 (CURRENT)
+SCOPE=NEW_P1_P5_GITHUB_WORK_ORDERS_ONLY
+NV02=PRIMARY_GITHUB_CODER_EXECUTOR
+NV03=INDEPENDENT_REVIEW_QA_PRIMARY
+NV02_NEW_WORK_IMPLEMENTATION=true
+NV03_NEW_WORK_IMPLEMENTATION=false
+EXISTING_WORK_ORDERS_LEASES_BRANCHES_PRS_WRITERS_RESOURCE_SCOPES=UNCHANGED
+#5935=NV03_EXECUTOR|NV02_REVIEWER
+#5821=NV03_WRITER|NV02_REVIEWER
+#5955=NV02_EXECUTOR|NV03_REVIEWER
+ONE_RESOURCE_SCOPE_ONE_WRITER=true
+REVIEWER_MUST_NOT_MUTATE_REVIEWED_WORK=true
+SELF_REVIEW_FORBIDDEN=true
+P0_OWNER_VY_ONLY=true
+NO_DIRECT_MAIN=true
+NO_GITHUB_ACTIONS=true
+NO_PAID_COST=true
+NO_CREDENTIAL_CHANGE=true
+NO_SECURITY_BOUNDARY_CHANGE=true
+NO_DESTRUCTIVE_IRREVERSIBLE=true
+
+- Đây là mapping hiện hành cho **Work Order P1–P5 mới**, thay thế mọi wording lịch sử về NV03 tự nhận/thực thi P1–P5. Role designation không cấp quyền GitHub, runtime binding, native dispatch hoặc Core lease.
+- **NV02 (ChatGPT Plus)** là coder/executor GitHub chính cho P1–P5 mới; chỉ thực thi qua đường được Owner cho phép, đúng one-writer và lease/admission khi Work Order yêu cầu. Core không assign/dispatch/route/claim/revoke/heartbeat-gate NV02; self-pull chỉ theo đường local đã được ủy quyền và xác minh. Không tự nhận P0.
+- **NV03 (ChatGPT Go)** là reviewer/QA độc lập chính cho P1–P5 mới; review-only, không implementation/mutation đối với work đang review và không self-review.
+- Các Work Order đã tồn tại giữ nguyên executor, reviewer, lease, branch, PR, writer và RESOURCE_SCOPE; không hồi tố theo role mapping mới.
+
+
 ### Quyền NV03 hiện hành — Owner 11/10/2026, bổ sung 15/10/2026
 
 - **NV03 chỉ QA/review độc lập** theo Issue #4649 comment `6109979504`; thu hồi ủy quyền chung P1–P5 tự nhận/coding được nêu ngày 10/10. `NV03_SELF_PULL_AUTHORIZED=false`, `NV03_SELF_PULL_ACTIVE=false`, **Core không được giao** cho NV03. Các mục 20.2/20.3 ở dưới là **LỊCH SỬ — ĐÃ BỊ THAY THẾ**, không dùng để bật lease/mutation.
@@ -343,7 +370,7 @@ Với thay đổi Loader/Bootstrap cốt lõi: bắt buộc regression tối thi
 - API read-only `/api/health-live-work` trả `nv03MilestoneQaInbox` để phát hiện; ChatGPT NV03 phải thực sự đọc nguồn và kiểm tra reviewer eligibility trước khi ghi, **không coi API candidate là claim hoặc PASS**. App Chrome LocalOnly giữ nguyên nhiệm vụ duy trì UI.
 
 - **NV02 (ChatGPT Plus)** là UI/subscription worker **ngoài quyền giao việc của Core**. Core KHÔNG được assign, dispatch, route, claim hộ, thu hồi, chuyển việc, heartbeat-gate hoặc tạo `READY_UNASSIGNED` để điều khiển NV02. NV02 chỉ tự nhận việc P1–P5 qua luồng local self-pull đã được Owner ủy quyền riêng; không được tự nhận P0.
-- **NV03 (ChatGPT Go)**: theo lệnh trực tiếp Owner 2026-10-10, được **ủy quyền chuẩn bị chế độ tự chọn/nhận và thực thi P1–P5 đúng năng lực** từ nguồn GitHub khi không có nhiệm vụ/lease Core còn hiệu lực; vẫn ưu tiên rà soát độc lập/QA. Việc tự nhận thật chỉ bật sau khi cổng chuyển chế độ Core↔self-pull, khóa chống tranh việc và kiểm chứng quyền GitHub của NV03 đạt. Trong nhiệm vụ `REVIEW_ONLY` tuyệt đối không sửa mã; khi NV03 thực thi mã phải chuyển kiểm duyệt cho người khác độc lập.
+- **NV03 (ChatGPT Go)**: reviewer/QA độc lập chính cho Work Order P1–P5 MỚI; chỉ thực hiện review đúng immutable SHA/diff/evidence, không sửa code, không mutate `RESOURCE_SCOPE` đang review và không tự duyệt. Các quyền tự nhận/thực thi ghi tại mục 20.2/20.3 là lịch sử, đã bị thay thế bởi Owner role policy ngày 06/12/2026. Work Order hiện hữu được grandfathered, không hồi tố (ví dụ #5935 NV03 executor, #5821 NV03 writer; #5955 giữ NV02 executor).
 - **NV04 (Gemini Pro)** tiếp tục nghiên cứu sâu, phản biện/kiểm duyệt độc lập, được Core giao P1–P5 phù hợp. Tự lấy việc qua GitHub là **phương án chưa kích hoạt**, cần đường đọc/claim GitHub đáng tin cậy cho Gemini và kiểm chứng lease tương tự trước khi bật; không tự mở quyền sửa mã.
 - Core ưu tiên NV03 cho rà soát độc lập, NV04 cho nghiên cứu/second opinion hoặc rà soát thay thế khi phù hợp. Người rà soát phải độc lập với người thực thi, đúng phiên bản mã được kiểm tra, có bằng chứng và kết quả rõ ràng; thiếu tài nguyên phù hợp chỉ chặn đúng bước rà soát, không dừng toàn bộ hàng đợi.
 - Quyền Core giao NV03/NV04 **không mở rộng sang NV02, không cấp quyền sửa App Chrome**, không cho NV03/NV04 tự ý thay đổi mã nguồn hoặc điều hành P0. Mọi hỗ trợ rà soát P0 chỉ theo giao việc có phạm vi rõ của anh Sơn/Vy; Core không tự nhận/giao/đóng P0.
