@@ -123,7 +123,7 @@ export async function runNv21TypedWorker(request, {
   if (bridgeUrl && !process.env.NODE_ENV?.includes('test')) {
     let bridgeHealthy = false;
     try {
-      const health = await fetchImpl(`${bridgeUrl.replace(/\/$/, '')}/health`, { signal: AbortSignal.timeout(2000) });
+      const health = await fetchImpl(`${bridgeUrl.replace(/\/$/, '')}/health`, { signal: AbortSignal.timeout(4000) });
       bridgeHealthy = Boolean(health?.ok);
     } catch {
       bridgeHealthy = false;
@@ -150,7 +150,10 @@ export async function runNv21TypedWorker(request, {
       }
       return verifyNv21WorkerReceipt(data, { expectedSha256, expectedRequestHash: requestHash });
     }
-    if (String(process.env.USERNAME || '').toUpperCase() === 'SYSTEM' || /systemprofile/i.test(String(process.env.USERPROFILE || ''))) {
+    const winUser = String(process.env.USERNAME || '').toUpperCase();
+    let osUser = '';
+    try { osUser = String(os.userInfo()?.username || '').toUpperCase(); } catch {}
+    if (winUser === 'SYSTEM' || osUser === 'SYSTEM' || winUser.endsWith('$') || /systemprofile/i.test(String(process.env.USERPROFILE || ''))) {
       throw new Error('NV21_BRIDGE_UNAVAILABLE');
     }
   }
