@@ -356,11 +356,11 @@ NO_CREDENTIAL_CHANGE=true
 NO_SECURITY_BOUNDARY_CHANGE=true
 NO_DESTRUCTIVE_IRREVERSIBLE=true
 
-- Đây là mapping hiện hành cho **Work Order P1–P5 mới**. Role designation không tự cấp quyền repository, runtime binding, native dispatch hoặc Core lease; NV02 chỉ thực thi qua đường self-pull/local đã được ủy quyền và xác minh, đúng one-writer và lease/admission khi Work Order yêu cầu.
+- Đây là mapping hiện hành cho **Work Order P1–P5 mới**. Role designation không tự cấp quyền repository, runtime binding, native dispatch hoặc Core lease; NV03 chỉ thực thi sau khi xác minh runtime, quyền repository, đường self-pull/dispatch, one-writer và lease/admission khi Work Order yêu cầu.
 - **NV03 (ChatGPT Go)** là coder/executor GitHub chính cho P1–P5 mới. Role designation không tự cấp quyền repository/runtime hoặc chứng minh self-pull đang hoạt động; chỉ thực thi sau khi xác minh runtime, quyền repository, one-writer và lease/admission trước mutation; không tự nhận P0.
 - **NV02 (ChatGPT Plus)** là reviewer/QA độc lập chính cho P1–P5 mới; review-only, không implementation, không sửa code/mutate RESOURCE_SCOPE đang review và không tự duyệt. Reviewer phải khác implementer và xác minh đúng exact SHA/evidence.
 - Các Work Order đã tồn tại giữ nguyên executor, reviewer, lease, branch, PR, writer và RESOURCE_SCOPE; không hồi tố theo role mapping mới.
-- NV03 không tự nhận việc hoặc claim/lease chỉ vì role reviewer; mọi review phải đúng tư cách, đúng immutable SHA và có bằng chứng.
+- NV02 không tự nhận việc hoặc claim/lease chỉ vì role reviewer; mọi review phải đúng tư cách, đúng immutable SHA và có bằng chứng.
 
 ## 20.1. App Chrome LOCAL-only — ranh giới cứng
 - App Chrome là hệ **LOCAL-only trên PC01**. Nguồn triển khai hiện hành và runtime authority nằm tại `D:\TigerIQ\Apps\ChromeController\LocalOnly\Source`; marker ranh giới là `D:\TigerIQ\Apps\ChromeController\LocalOnly\LOCAL_ONLY.json`.
