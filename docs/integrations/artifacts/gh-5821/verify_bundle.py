@@ -694,8 +694,6 @@ def self_test():
                 raise AssertionError(f"member_type_dos_directory: wrong rejection: {e}")
         else: raise AssertionError("DOS directory attribute unexpectedly accepted")
         results["member_type_dos_directory"]="REJECTED_AS_EXPECTED"
-        results["member_type_regular_positive"]="ACCEPTED_AS_EXPECTED"
-        results["member_type_unspecified_positive"]="ACCEPTED_AS_EXPECTED"
 
         central_nul_suffix=mutated("central_filename_nul_suffix")
         patch_central_name_suffix(central_nul_suffix,"README.md",b"\x00shadow")
