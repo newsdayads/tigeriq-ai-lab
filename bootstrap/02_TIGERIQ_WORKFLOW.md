@@ -31,7 +31,7 @@ OWNER_DIRECT=true | WORK_ORDER=GH-5772 | SCOPE=ALL_TIGERIQ_ANDROID_TEST_WORKFLOW
 Version: 4.2
 Status: Source of Truth
 Priority: P0
-Updated: 2026-12-06 (Owner role policy 03-02; NV03 coder/executor, NV02 independent reviewer for NEW P1-P5)
+Updated: 2026-12-06 (Owner role policy 03-02-ĐỔI; NV03 coder/executor, NV02 independent reviewer for NEW P1-P5)
 
 ## OWNER INTERACTION V6 — P0 (14/10/2026)
 - **Cập nhật mẫu iPhone 22/11/2026:** Với mọi phản hồi Owner-facing, nạp V6 mục `OWNER 22/11/2026 — MẪU THẺ ĐƯỢC DUYỆT`; báo cáo nhiều bước theo cùng thẻ bo góc/viền trung tính/icon Lucide/kết luận trong thẻ, tối đa ba kết quả chính, không Markdown bullet. Câu hỏi ngắn linh hoạt, BCCT V5/prompt Copy giữ nguyên. Cách hiển thị do nguồn chuẩn V6 quyết định, không tạo mẫu thứ hai. Áp dụng trong phiên được nạp, không tự nhận toàn bộ chat/host đã cập nhật.
@@ -335,12 +335,12 @@ Với thay đổi Loader/Bootstrap cốt lõi: bắt buộc regression tối thi
 
 ## 20. Ranh giới Core ↔ NV02/NV03/NV04 — phân quyền tách biệt
 
-### OWNER DIRECT — ROLE POLICY 02↔03 — 2026-12-06 (CURRENT)
+### OWNER DIRECT — ROLE POLICY 03↔02 — 2026-12-06 (CURRENT)
 SCOPE=NEW_P1_P5_GITHUB_WORK_ORDERS_ONLY
-NV02=PRIMARY_GITHUB_CODER_EXECUTOR
-NV03=INDEPENDENT_REVIEW_QA_PRIMARY
-NV02_NEW_WORK_IMPLEMENTATION=true
-NV03_NEW_WORK_IMPLEMENTATION=false
+NV03=PRIMARY_GITHUB_CODER_EXECUTOR
+NV02=INDEPENDENT_REVIEW_QA_PRIMARY
+NV03_NEW_WORK_IMPLEMENTATION=true
+NV02_NEW_WORK_IMPLEMENTATION=false
 EXISTING_WORK_ORDERS_LEASES_BRANCHES_PRS_WRITERS_RESOURCE_SCOPES=UNCHANGED
 #5935=NV02_EXECUTOR|NV03_REVIEWER
 #5821=NV03_WRITER|NV02_REVIEWER
@@ -357,8 +357,8 @@ NO_SECURITY_BOUNDARY_CHANGE=true
 NO_DESTRUCTIVE_IRREVERSIBLE=true
 
 - Đây là mapping hiện hành cho **Work Order P1–P5 mới**. Role designation không tự cấp quyền repository, runtime binding, native dispatch hoặc Core lease; NV02 chỉ thực thi qua đường self-pull/local đã được ủy quyền và xác minh, đúng one-writer và lease/admission khi Work Order yêu cầu.
-- **NV02 (ChatGPT Plus)** là coder/executor GitHub chính cho P1–P5 mới. Phải xác minh quyền repository, runtime, đường self-pull và lease/admission trước mutation; không tự nhận P0.
-- **NV03 (ChatGPT Go)** là reviewer/QA độc lập chính cho P1–P5 mới; review-only, không implementation, không sửa code/mutate RESOURCE_SCOPE đang review và không tự duyệt. Reviewer phải khác implementer và xác minh đúng exact SHA/evidence.
+- **NV03 (ChatGPT Go)** là coder/executor GitHub chính cho P1–P5 mới. Role designation không tự cấp quyền repository/runtime hoặc chứng minh self-pull đang hoạt động; chỉ thực thi sau khi xác minh runtime, quyền repository, one-writer và lease/admission trước mutation; không tự nhận P0.
+- **NV02 (ChatGPT Plus)** là reviewer/QA độc lập chính cho P1–P5 mới; review-only, không implementation, không sửa code/mutate RESOURCE_SCOPE đang review và không tự duyệt. Reviewer phải khác implementer và xác minh đúng exact SHA/evidence.
 - Các Work Order đã tồn tại giữ nguyên executor, reviewer, lease, branch, PR, writer và RESOURCE_SCOPE; không hồi tố theo role mapping mới.
 - NV03 không tự nhận việc hoặc claim/lease chỉ vì role reviewer; mọi review phải đúng tư cách, đúng immutable SHA và có bằng chứng.
 
