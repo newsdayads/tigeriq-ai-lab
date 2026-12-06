@@ -1,4 +1,18 @@
-﻿# LIVE STATE CHECKPOINT — 2026-12-06 — REGISTRY V73 / CODING READINESS
+# LIVE STATE CHECKPOINT — 2026-12-07 — REGISTRY V81 / BOOTSTRAP SYNC
+
+RDC_DECISION=NO_RDC | REASON=GitHub source synchronization only; no PC01/native action | WORK_ORDER=#280
+- Registry #335 V81 is authoritative for NEW P1–P5 Work Orders: NV03 (ChatGPT Go) primary coder/executor; NV02 (ChatGPT Plus) independent reviewer/QA, review-only.
+- Existing Work Orders, active leases, branches, PRs, writers and RESOURCE_SCOPE remain unchanged: #5935 NV02 executor/NV03 reviewer; #5821 NV03 writer/NV02 reviewer; #5955 NV02 executor/NV03 reviewer; #5853 NV02 executor/NV03 QA.
+- One-writer/resource-scope, no-self-review, P0/Vy-only, OWNER_HOLD and all hard gates remain intact. NV02/NV03 self-pull remain false.
+- Role designation does not grant repository write permission, runtime binding, native dispatch, PC01/RDC access or Core lease. Runtime and native dispatch remain NOT_VERIFIED; Core lease remains required where each Work Order contract requires it.
+- Bootstrap synchronization is proposed on PR #5974, branch `nv03/03-02-role-policy-v81-20261207`. PR is DRAFT and unmerged; independent NV02 review of the final exact HEAD is pending. PRs #5972 (V80), #5971 (V79), #5970 (V78), and #5969 (V77) are superseded and must not be merged.
+- Main was not changed directly. GitHub Actions were not used. No runtime, device, Production, credential, permission-boundary, paid or destructive action occurred.
+
+RESULT=REGISTRY_V81_RECORDED|BOOTSTRAP_SYNC=PR_DRAFT|MAIN_MUTATION=NONE
+NEXT=NV02_INDEPENDENT_REVIEW_OF_FINAL_EXACT_HEAD
+DONE=BOOTSTRAP_SYNC_PROPOSED_ONLY
+
+﻿# HISTORICAL CHECKPOINT — 2026-12-06 — REGISTRY V73 / CODING READINESS
 
 RDC_DECISION=NO_RDC | REASON=GitHub source and open-queue readback only; no PC01/native action | WORK_ORDER=#280
 - Registry #335 V73 is authoritative for NEW P1–P5 Work Orders: NV03 (ChatGPT Go) coder/executor; NV02 (ChatGPT Plus) independent reviewer/QA. Existing Work Orders remain grandfathered: #5935 NV02 executor/NV03 reviewer; #5821 NV03 writer/NV02 reviewer; #5955 NV02 executor/NV03 reviewer; #5853 NV02 executor/NV03 QA.
