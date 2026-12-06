@@ -31,7 +31,7 @@ OWNER_DIRECT=true | WORK_ORDER=GH-5772 | SCOPE=ALL_TIGERIQ_ANDROID_TEST_WORKFLOW
 Version: 4.2
 Status: Source of Truth
 Priority: P0
-Updated: 2026-12-06 (Registry #335 V73; NV03 coder/executor, NV02 independent reviewer for NEW P1-P5)
+Updated: 2026-12-07 (Registry #335 V81; NV03 coder/executor, NV02 independent reviewer for NEW P1-P5)
 
 ## OWNER INTERACTION V6 — P0 (14/10/2026)
 - **Cập nhật mẫu iPhone 22/11/2026:** Với mọi phản hồi Owner-facing, nạp V6 mục `OWNER 22/11/2026 — MẪU THẺ ĐƯỢC DUYỆT`; báo cáo nhiều bước theo cùng thẻ bo góc/viền trung tính/icon Lucide/kết luận trong thẻ, tối đa ba kết quả chính, không Markdown bullet. Câu hỏi ngắn linh hoạt, BCCT V5/prompt Copy giữ nguyên. Cách hiển thị do nguồn chuẩn V6 quyết định, không tạo mẫu thứ hai. Áp dụng trong phiên được nạp, không tự nhận toàn bộ chat/host đã cập nhật.
@@ -335,7 +335,7 @@ Với thay đổi Loader/Bootstrap cốt lõi: bắt buộc regression tối thi
 
 ## 20. Ranh giới Core ↔ NV02/NV03/NV04 — phân quyền tách biệt
 
-### OWNER DIRECT — ROLE POLICY 03↔02 — 2026-12-06 (CURRENT; REGISTRY #335 V73)
+### OWNER DIRECT — ROLE POLICY 03↔02 — 2026-12-07 (CURRENT; REGISTRY #335 V81)
 SCOPE=NEW_P1_P5_GITHUB_WORK_ORDERS_ONLY
 NV03=PRIMARY_GITHUB_CODER_EXECUTOR
 NV02=INDEPENDENT_REVIEW_QA_PRIMARY
@@ -369,7 +369,7 @@ NATIVE_DISPATCH=NOT_VERIFIED
 PC01_RDC_AND_NATIVE_DISPATCH=NOT_VERIFIED
 CORE_LEASE=REQUIRED_WHERE_WORK_ORDER_CONTRACT_REQUIRES
 
-- Đây là mapping hiện hành theo Registry #335 V73 cho **Work Order P1–P5 mới**. **NV03 (ChatGPT Go)** là coder/executor chính; **NV02 (ChatGPT Plus)** là reviewer/QA độc lập, review-only.
+- Đây là mapping hiện hành theo Registry #335 V81 cho **Work Order P1–P5 mới**. **NV03 (ChatGPT Go)** là coder/executor chính; **NV02 (ChatGPT Plus)** là reviewer/QA độc lập, review-only.
 - Role designation không tự cấp quyền repository, runtime binding, native dispatch, PC01/RDC, self-pull hoặc Core lease. NV03 chỉ thực thi sau khi xác minh runtime, quyền repository, dispatch, one-writer và lease/admission khi Work Order yêu cầu.
 - Các Work Order đã tồn tại giữ nguyên executor, reviewer, lease, branch, PR, writer và RESOURCE_SCOPE; không hồi tố theo role mapping mới.
 - Reviewer phải khác implementer, không mutate RESOURCE_SCOPE đang review và xác minh đúng immutable SHA/evidence; self-review bị cấm.
