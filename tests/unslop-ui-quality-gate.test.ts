@@ -43,7 +43,7 @@ test('webui shortcut loads all three ACTIVE design skills in default bounded con
     'image-to-ui-implementation',
     'visual-quality-gate',
   ]);
-  expect(result.totalChars).toBeLessThanOrEqual(6000);
+  expect(result.totalChars).toBeLessThanOrEqual(6500);
   expect(result.contextBlock).toContain('references/unslop-ui-audit.md');
   expect(result.contextBlock).toContain('astryx-adoption.md');
   expect(result.skipped.filter((s: { reason: string }) => s.reason === 'CONTEXT_BUDGET')).toEqual([]);
@@ -56,5 +56,5 @@ test('design Skill contracts fit Windows CRLF with verified agency reference res
     return n + source.replace(/\r?\n/g, '\r\n').length;
   }, 0);
   // PC01 installed pinned agency reference added 324 chars; loader holds 120 chars headroom.
-  expect(windowsChars).toBeLessThanOrEqual(6000 - 324 - 120);
+  expect(windowsChars).toBeLessThanOrEqual(6500 - 324 - 120);
 });

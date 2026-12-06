@@ -17,6 +17,7 @@ import {
 import { executeNv21WithSingleLease } from '../tigeriq-coding-lane/nv21-opencode-adapter.mjs';
 import { probeS7Fleet, runS7LocalInference } from './s7-local-inference.mjs';
 import { evaluateSpecPreflight, evaluateSpecIntegrity } from './spec-integrity-gate.mjs';
+import { assertAdbCommandAllowed } from './adb-safety-guard.mjs';
 
 const { Pool } = pg;
 const win = path.win32;
@@ -672,6 +673,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
       timeoutSec: z.number().optional().describe('Thời gian chờ tối đa (giây, mặc định 60, tối đa 300)'),
     },
     async ({ command, cwd = DEFAULT_ROOT, shell = 'powershell', timeoutSec = 60 }) => {
+      assertAdbCommandAllowed(command);
       const safeCwd = assertPathSafety(cwd);
       const isCmd = shell === 'cmd';
       const isWin = process.platform === 'win32';

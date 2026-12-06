@@ -24,8 +24,8 @@ describe('Vy Owner goal-to-evidence bootstrap', () => {
     expect(vy).toMatch(/State: CANDIDATE/);
     expect(vy).toContain('unregistered CANDIDATE');
     expect(vy).toContain('does not force native ChatGPT');
-    expect(registry).toMatch(/- id: vy-owner-collaboration\n\s+title: Vy Owner Collaboration\n\s+state: CANDIDATE/);
-    expect(registry).toContain('  - id: vy-owner-collaboration\n');
+    expect(registry).toMatch(/- id: vy-owner-collaboration\r?\n\s+title: Vy Owner Collaboration\r?\n\s+state: CANDIDATE/);
+    expect(registry).toMatch(/  - id: vy-owner-collaboration\r?\n/);
     expect(compiler).toContain('function');
   });
 

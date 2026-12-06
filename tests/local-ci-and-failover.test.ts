@@ -212,13 +212,13 @@ describe('Local CI Gate & Zero-Drop AI Failover', () => {
 
   it('accepts OWNER_DIRECT auto-resume P1-P5 issues without requiring 12 legacy flags', () => {
     const parsed = parseCodingIssue({
-      number: 5611,
+      number: 5999,
       state: 'open',
-      title: '[P1][TIGERIQ NEWS][EDITORIAL V2] Auto resume test',
-      html_url: 'https://github.com/newsdayads/tigeriq-ai-lab/issues/5611',
+      title: '[P1][CORE] Auto resume test',
+      html_url: 'https://github.com/newsdayads/tigeriq-ai-lab/issues/5999',
       body: 'OWNER_DIRECT=true\nRESUME_POLICY=CONDITIONAL_AUTO_AFTER_VERIFIED_CORE_RECOVERY\n',
     });
     expect(parsed).not.toBeNull();
-    expect(parsed.number).toBe(5611);
+    expect(parsed.number).toBe(5999);
   });
 });

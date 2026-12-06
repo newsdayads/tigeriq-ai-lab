@@ -117,7 +117,7 @@ export function matchAndLoadSkills(objectiveText = '', options = {}) {
   const registryPath = options.registryPath || DEFAULT_REGISTRY;
   const baseDir = resolve(options.baseDir || dirname(registryPath));
   const maxSkills = Math.max(0, Math.min(3, Number(options.maxSkills ?? 3) || 0));
-  const maxChars = Math.max(0, Math.min(6000, Number(options.maxChars ?? 6000) || 0));
+  const maxChars = Math.max(0, Math.min(6500, Number(options.maxChars ?? 6500) || 0));
   const registry = loadSkillRegistry(registryPath);
   const skipped = [];
 
