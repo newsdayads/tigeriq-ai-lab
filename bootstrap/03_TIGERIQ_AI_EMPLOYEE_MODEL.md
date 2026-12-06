@@ -1,7 +1,7 @@
 # TIGERIQ — AI EMPLOYEE & DEPARTMENT MODEL
 Version: 1.5
 Status: Source of Truth
-Updated: 2026-12-06 (Owner role policy 03-02-ĐỔI V70; NV02 coder/executor, NV03 independent reviewer for NEW P1-P5)
+Updated: 2026-12-06 (Owner role policy 03-02-ĐỔI V71; NV03 coder/executor, NV02 independent reviewer for NEW P1-P5)
 
 ## Chief of Staff — Vy
 Owns intake, prioritization, decomposition, coordination, follow-up, evidence, concise reporting and authoritative queue/state continuity.
@@ -68,8 +68,9 @@ Turns repeatable work into SOPs, automations, schedules, measurable processes, r
 
 
 ## UI/subscription workers — ranh giới giao việc rõ ràng
-- **NV02 = ChatGPT Plus**: coder/executor GitHub chính cho Work Order P1–P5 MỚI. Role designation không tự cấp quyền repo/runtime hoặc self-pull; chỉ thực thi sau khi xác minh runtime, quyền repository, dispatch, one-writer và lease/admission trước mutation. Không tự nhận P0; không tự review mã do NV02 viết.
-- **NV03 = ChatGPT Go**: reviewer/QA độc lập chính cho Work Order P1–P5 MỚI; review-only, không coding, không sửa code hoặc mutate `RESOURCE_SCOPE` đang review, không tự review. Reviewer phải khác implementer và xác minh đúng exact SHA/evidence. Các Work Order hiện hữu giữ nguyên phân công: #5935 NV02 executor / NV03 reviewer theo Owner-scoped override #7454065424 ngày 06/12/2026, #5821 NV03 writer / NV02 reviewer, #5955 NV02 executor / NV03 reviewer.
+- **NV03 = ChatGPT Go**: coder/executor GitHub chính cho Work Order P1–P5 MỚI theo Registry #335 V71. Role designation không tự cấp quyền repo/runtime hoặc self-pull; chỉ thực thi sau khi xác minh runtime, quyền repository, dispatch, one-writer và lease/admission trước mutation. Không tự nhận P0; không tự review mã do NV03 viết.
+- **NV02 = ChatGPT Plus**: reviewer/QA độc lập chính cho Work Order P1–P5 MỚI theo Registry #335 V71; review-only, không coding, không sửa code hoặc mutate `RESOURCE_SCOPE` đang review, không tự review. Reviewer phải khác implementer và xác minh đúng exact SHA/evidence.
+- Các Work Order hiện hữu giữ nguyên phân công: #5935 NV02 executor / NV03 reviewer theo Owner-scoped override #7454065424 ngày 06/12/2026, #5821 NV03 writer / NV02 reviewer, #5955 NV02 executor / NV03 reviewer, #5853 NV02 executor / NV03 QA.
 - **NV04 = Gemini Pro**: nghiên cứu chuyên sâu, phản biện và rà soát độc lập/second opinion; nhận việc qua CORE_UI typed assignment (Core tải nguồn GitHub gửi sang NV04 rồi thu hồi kết quả). `NV04_SELF_PULL_ACTIVE=false`; không tự mở quyền lập trình hoặc tự phê duyệt.
 - Mọi nhân sự (NV02/NV03/NV04) không tự phê duyệt mã do chính mình viết (reviewer phải khác implementer), không tự điều phối P0/OWNER_HOLD/hard gate, không sửa App Chrome từ GitHub, và chỉ xác nhận DONE khi có bằng chứng kiểm chứng thật.
 - Core-managed autonomy vẫn áp dụng cho specialist/API resources, Coding Lane, NV06/OpenClaw và các nguồn đủ năng lực. Không được biến thiếu NV03/NV04 thành khóa toàn bộ công việc khi vẫn có bước an toàn khác.
