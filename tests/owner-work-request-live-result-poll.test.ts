@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const dashboard=readFileSync(new URL('../apps/tigeriq-core/dashboard.html',import.meta.url),'utf8');
+const dashboard=readFileSync(new URL('../apps/tigeriq-core/dashboard.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const begin=dashboard.indexOf('let ownerRequestPollTimer=');
 const end=dashboard.indexOf('// Ephemeral per-card drafts',begin);
 assert.ok(begin>0&&end>begin,'Owner receipt poller must be extracted from actual shipped dashboard');

@@ -159,7 +159,7 @@ export async function runNv21TypedWorker(request, {
   }
 
   const startedAt = Date.now();
-  const shaRes = await execImpl('wsl', ['-u', 'tigeriq', '--', 'sha256sum', NV21_WORKER_PATH], { timeout: 15000 });
+  const shaRes = await execImpl('wsl', ['-u', 'tigeriq', '--', 'sha256sum', NV21_WORKER_PATH], { timeout: 30000 });
   const actualSha = String(shaRes?.stdout || '').trim().split(/\s+/)[0]?.toLowerCase() || '';
   if (expectedSha256 && actualSha !== expectedSha256.toLowerCase()) {
     throw new Error(`NV21_WORKER_SHA256_MISMATCH:${actualSha}`);

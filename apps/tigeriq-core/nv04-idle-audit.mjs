@@ -94,17 +94,31 @@ export function buildNv04IdleAuditPrompt(packet){
 }
 
 export function parseNv04IdleAuditResult(raw,packet){
-  const value=String(raw||'');
+  const value=String(raw||'').replace(/\r\n?/g,'\n').replace(/```(?:json)?\s*([\s\S]*?)```/gi,'$1');
   if(!value.includes('NV04_IDLE_AUDIT_RESULT_V1'))return {accepted:false,reason:'AUDIT_RESULT_MARKER_MISSING'};
   const sha=String(value.match(/^SOURCE_SHA=([a-f0-9]{40})\s*$/mi)?.[1]||'').toLowerCase();
   if(sha!==String(packet?.sha||'').toLowerCase())return {accepted:false,reason:'AUDIT_SOURCE_SHA_MISMATCH'};
   const slot=String(value.match(/^AUDIT_SLOT=(\d{8}T(?:00|06|12|18))\s*$/mi)?.[1]||'');
   if(slot!==String(packet?.slot||''))return {accepted:false,reason:'AUDIT_SLOT_MISMATCH'};
-  const payload=value.match(/^FINDINGS_JSON=(\[[^\r\n]*\])\s*$/m)?.[1]||'';
+  const fjIdx=value.search(/^FINDINGS_JSON=/m);
+  if(fjIdx<0)return {accepted:false,reason:'AUDIT_FINDINGS_MISSING'};
+  const afterFj=value.slice(fjIdx+'FINDINGS_JSON='.length).trimStart();
+  let payload='';
+  if(afterFj.startsWith('[')){
+    let depth=0,inStr=false,esc=false;
+    for(let i=0;i<afterFj.length;i++){
+      const ch=afterFj[i];
+      if(inStr){if(esc)esc=false;else if(ch==='\\')esc=true;else if(ch==='"')inStr=false;continue;}
+      if(ch==='"'){inStr=true;continue;}
+      if(ch==='[')depth++;
+      else if(ch===']'){depth--;if(depth===0){payload=afterFj.slice(0,i+1);break;}}
+    }
+  }
   if(!payload)return {accepted:false,reason:'AUDIT_FINDINGS_MISSING'};
   let findings;
   try{findings=JSON.parse(payload);}catch{return {accepted:false,reason:'AUDIT_FINDINGS_JSON_INVALID'};}
   if(!Array.isArray(findings)||findings.length>5)return {accepted:false,reason:'AUDIT_FINDINGS_LIMIT'};
+  const normWs=s=>String(s||'').replace(/\s+/g,' ').trim();
   const checked=[];
   for(const f of findings){
     const file=packet?.files?.find(x=>x.path===f.path);
@@ -113,9 +127,11 @@ export function parseNv04IdleAuditResult(raw,packet){
       String(f.description||'').trim().length<18||String(f.repro||'').trim().length<12){
       return {accepted:false,reason:'AUDIT_FINDING_CONTRACT_INVALID'};
     }
-    const sourceLine=file.source.split('\n')[line-1]||'';
+    const sourceLines=file.source.replace(/\r\n?/g,'\n').split('\n');
     const quote=String(f.quote||'').trim();
-    if(quote.length<10||quote.length>240||!sourceLine.includes(quote))return {accepted:false,reason:'AUDIT_FINDING_SOURCE_UNVERIFIED'};
+    const normQuote=normWs(quote);
+    const matchedLine=[line-1,line-2,line,line-3,line+1].some(idx=>idx>=0&&idx<sourceLines.length&&(sourceLines[idx].includes(quote)||normWs(sourceLines[idx]).includes(normQuote)));
+    if(quote.length<10||quote.length>240||!matchedLine)return {accepted:false,reason:'AUDIT_FINDING_SOURCE_UNVERIFIED'};
     const signature=createHash('sha256').update(packet.sha+'|'+f.path+'|'+line+'|'+quote).digest('hex').slice(0,20);
     checked.push({path:f.path,line,quote,description:String(f.description).slice(0,800),repro:String(f.repro).slice(0,800),severity:f.severity,signature,verification:'SOURCE_LINE_CONFIRMED_LOGIC_UNVERIFIED'});
   }
