@@ -384,7 +384,8 @@ CORE_LEASE=REQUIRED_WHERE_WORK_ORDER_CONTRACT_REQUIRES
 - Source App Chrome còn nằm trong repository chỉ là **frozen historical mirror**, không được dùng làm nguồn deploy hay căn cứ tự động mutation.
 - Ngoại lệ này không nới quyền cho bất kỳ actor nào khác: system chỉ được READ/OBSERVE App Chrome nếu cần dashboard; mutation App Chrome từ system luôn bị cấm.
 
-## 20.2. LỊCH SỬ ĐÃ BỊ THAY THẾ — Owner 2026-10-10 — 2026-10-10
+## 20.2. LỊCH SỬ ĐÃ BỊ THAY THẾ — Owner 2026-10-10 (KHÔNG PHẢI ROLE POLICY HIỆN HÀNH)
+- Khối dưới đây lưu chính sách tự nhận việc lịch sử của NV02; không được dùng để suy ra vai trò coder/reviewer cho Work Order mới. Registry #335 V73 và mục 20 hiện hành là authority: Work Order P1–P5 mới dùng NV03 coder, NV02 reviewer; assignment hiện hữu được giữ nguyên theo từng Work Order.
 - `NV02_SELF_PULL_AUTHORIZED=false` và `NV02_SELF_PULL_ACTIVE=false`; không được tự pull/claim khi chưa có Owner authorization riêng và receipt runtime/quyền/admission hợp lệ.
 - Phải chứng minh Core không giao trùng hoặc đồng thời cho NV02 ở chế độ tự lấy; mọi nhiệm vụ `QUEUED|DISPATCHING|SUBMITTED|WORKING|WAITING_EVIDENCE|VERIFY` cùng worker/resource phải được xét trước khi mở quyền tự lấy.
 - Claim phải nguyên tử hoặc có một cơ chế lease toàn hệ thống tương đương; bỏ qua P0, OWNER_HOLD, lease còn hiệu lực, trùng scope, hard gates và bước chưa executable; ghi durable checkpoint và nhả lease khi DONE/BLOCKED/EXTERNAL_WAIT.
@@ -392,7 +393,8 @@ CORE_LEASE=REQUIRED_WHERE_WORK_ORDER_CONTRACT_REQUIRES
 - Kiểm thử quyết định, triển khai local-only qua Owner→Vy→PC01, xác minh quyền GitHub thật, 1 vòng nhận việc→tiến hành→kết thúc→đổi việc và giao trùng = 0. Thiếu bất kỳ cổng nào: `NV02_SELF_PULL_ACTIVE=false`, báo tình trạng thật.
 - NV04: chỉ đề xuất tự lấy `research|analysis|review`; **chưa phê duyệt kích hoạt**; giữ Core typed assignment khi chưa có đường đọc/claim GitHub tin cậy và bằng chứng kiểm thử.
 
-## 20.3. LỊCH SỬ ĐÃ BỊ THAY THẾ — Owner NV03 2026-10-10
+## 20.3. LỊCH SỬ ĐÃ BỊ THAY THẾ — Owner NV03 2026-10-10 (KHÔNG CẤP SELF-PULL HIỆN HÀNH)
+- Khối dưới đây là lịch sử điều phối NV03, không phải bằng chứng self-pull đang được cấp hoặc kích hoạt. Registry #335 V73 hiện quy định NV03 coder cho Work Order P1–P5 mới nhưng `NV03_SELF_PULL_AUTHORIZED=false` và `NV03_SELF_PULL_ACTIVE=false`; role coder không đồng nghĩa quyền tự nhận việc.
 - Owner chỉ đạo NV03 tự lấy việc GitHub P1–P5 giống NV02; Core không còn giao/đẩy việc mới tới NV03 khi cổng vận hành TIGERIQ_NV03_CORE_DISPATCH_DISABLED=1 được bật trên Core runtime PC01. Không tự đặt giá trị này trong mã hoặc giả runtime đã bật.
 - Đối với công việc Core đã có: chỉ rời việc sau khi được checkpoint/terminal có bằng chứng, không xóa nhiệm vụ chạy dở và không tuyên bố DONE nếu bị BLOCKED.
 - App Chrome PC01 LOCAL-only nhắc NV03 tự kiểm tra nguồn GitHub và tự nhận công việc trên tài khoản NV03; không phải dịch vụ claim GitHub. Chỉ được mutation sau khi chính NV03 xác minh GitHub hợp lệ và claim/lease không trùng. Không xung đột RESOURCE_SCOPE, không P0/hard gates, không tự review mã do chính mình làm.
