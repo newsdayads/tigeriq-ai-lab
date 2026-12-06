@@ -585,6 +585,7 @@ def self_test():
             def __init__(self, raw): self.raw = raw
             def write(self, value): return self.raw.write(value)
             def tell(self): return self.raw.tell()
+            def flush(self): return self.raw.flush()
         descriptor_items = dict(full_blobs)
         with open(descriptor_path, "wb") as raw:
             with zipfile.ZipFile(NonSeekableWriter(raw), "w", compression=zipfile.ZIP_DEFLATED) as out:
