@@ -31,7 +31,7 @@ OWNER_DIRECT=true | WORK_ORDER=GH-5772 | SCOPE=ALL_TIGERIQ_ANDROID_TEST_WORKFLOW
 Version: 4.2
 Status: Source of Truth
 Priority: P0
-Updated: 2026-12-06 (Owner role policy 03-02-ĐỔI V70; NV02 coder/executor, NV03 independent reviewer for NEW P1-P5)
+Updated: 2026-12-06 (Owner role policy 03-02-ĐỔI V71; NV03 coder/executor, NV02 independent reviewer for NEW P1-P5)
 
 ## OWNER INTERACTION V6 — P0 (14/10/2026)
 - **Cập nhật mẫu iPhone 22/11/2026:** Với mọi phản hồi Owner-facing, nạp V6 mục `OWNER 22/11/2026 — MẪU THẺ ĐƯỢC DUYỆT`; báo cáo nhiều bước theo cùng thẻ bo góc/viền trung tính/icon Lucide/kết luận trong thẻ, tối đa ba kết quả chính, không Markdown bullet. Câu hỏi ngắn linh hoạt, BCCT V5/prompt Copy giữ nguyên. Cách hiển thị do nguồn chuẩn V6 quyết định, không tạo mẫu thứ hai. Áp dụng trong phiên được nạp, không tự nhận toàn bộ chat/host đã cập nhật.
