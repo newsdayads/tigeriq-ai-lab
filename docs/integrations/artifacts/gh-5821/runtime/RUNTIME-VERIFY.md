@@ -1,9 +1,9 @@
 # Biên nhận kiểm thử — TigerIQ Offline Evidence Viewer
 
-Date: 2026-12-02
+Date: 2026-12-05 (exact final HTML verification)
 Artifact: `index.html`
-Current SHA-256: `daf94b03752c0f3e56e4378c3621ec4cc37e98dbbbd3866f6f7bf8bb693115ac`
-Current size: 24190 bytes
+Current SHA-256: `de2dd04d14a0725249bad051eef00f2f401195b782322feb4e9f30bc7ef79ffb`
+Current size: 26248 bytes
 
 Behavioral test source SHA-256: `55ad7c3abac905e1507e6d7a12ebdc8307113fabfb750305c6b2a3fd00a0c7ba` (23,634 bytes; pre-label-correction test artifact)
 
