@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "361701ddd6f1",
+  "session_id": "04a47245-8e81-4e1b-9075-c2765b070cc3",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-06T21:49:20.8946443Z",
+  "branch": "feat/goal-7-items",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "apps/tigeriq-coding-lane/nv21-opencode-adapter.mjs",
+    "apps/tigeriq-core/adb-safety-guard.mjs",
+    "apps/tigeriq-core/nv04-idle-audit.mjs",
+    "apps/tigeriq-core/ollama-fleet-catalog.mjs",
+    "apps/tigeriq-core/pc-operator-mcp.mjs",
+    "apps/tigeriq-core/skill-loader.mjs",
+    "tests/adb-safety-guard.test.mjs",
+    "tests/core-skill-loader.test.ts",
+    "tests/local-ci-and-failover.test.ts",
+    "tests/nv04-idle-audit-recovery.test.mjs",
+    "tests/ollama-fleet-catalog.test.mjs",
+    "tests/owner-work-request-live-result-poll.test.ts",
+    "tests/runtime-updater-source-identity.test.mjs",
+    "tests/skills-23-audit.test.mjs",
+    "tests/unslop-ui-quality-gate.test.ts",
+    "tests/vy-owner-skill-bootstrap.test.ts"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-hydrogen-medium",
+  "turn_id": "be355ea9b791",
+  "checkpoint_transcript_start": 3755,
+  "transcript_lines_at_start": 3755,
+  "redaction": {
+    "replacements": 112,
+    "layers": {
+      "betterleaks": 14,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 31,
+      "credentialed_uri": 1,
+      "entropy": 69,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 106
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "361701ddd6f1",
+  "strategy": "manual-commit",
+  "branch": "feat/goal-7-items",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "apps/tigeriq-coding-lane/nv21-opencode-adapter.mjs",
+    "apps/tigeriq-core/adb-safety-guard.mjs",
+    "apps/tigeriq-core/nv04-idle-audit.mjs",
+    "apps/tigeriq-core/ollama-fleet-catalog.mjs",
+    "apps/tigeriq-core/pc-operator-mcp.mjs",
+    "apps/tigeriq-core/skill-loader.mjs",
+    "tests/adb-safety-guard.test.mjs",
+    "tests/core-skill-loader.test.ts",
+    "tests/local-ci-and-failover.test.ts",
+    "tests/nv04-idle-audit-recovery.test.mjs",
+    "tests/ollama-fleet-catalog.test.mjs",
+    "tests/owner-work-request-live-result-poll.test.ts",
+    "tests/runtime-updater-source-identity.test.mjs",
+    "tests/skills-23-audit.test.mjs",
+    "tests/unslop-ui-quality-gate.test.ts",
+    "tests/vy-owner-skill-bootstrap.test.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/36/1701ddd6f1/0/metadata.json",
+      "transcript": "/36/1701ddd6f1/0/full.jsonl",
+      "content_hash": "/36/1701ddd6f1/0/content_hash.txt",
+      "prompt": "/36/1701ddd6f1/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 112,
+    "layers": {
+      "betterleaks": 14,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 31,
+      "credentialed_uri": 1,
+      "entropy": 69,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
