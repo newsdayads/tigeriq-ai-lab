@@ -385,7 +385,7 @@ CORE_LEASE=REQUIRED_WHERE_WORK_ORDER_CONTRACT_REQUIRES
 - Ngoại lệ này không nới quyền cho bất kỳ actor nào khác: system chỉ được READ/OBSERVE App Chrome nếu cần dashboard; mutation App Chrome từ system luôn bị cấm.
 
 ## 20.2. LỊCH SỬ ĐÃ BỊ THAY THẾ — Owner 2026-10-10 (KHÔNG PHẢI ROLE POLICY HIỆN HÀNH)
-- Khối dưới đây lưu chính sách tự nhận việc lịch sử của NV02; không được dùng để suy ra vai trò coder/reviewer cho Work Order mới. Registry #335 V73 và mục 20 hiện hành là authority: Work Order P1–P5 mới dùng NV03 coder, NV02 reviewer; assignment hiện hữu được giữ nguyên theo từng Work Order.
+- Khối dưới đây lưu chính sách tự nhận việc lịch sử của NV02; không được dùng để suy ra vai trò coder/reviewer cho Work Order mới. Tại thời điểm lịch sử của khối này, Registry #335 V73 quy định Work Order P1–P5 mới dùng NV03 coder, NV02 reviewer; mapping đó đã bị V80 thay thế.
 - `NV02_SELF_PULL_AUTHORIZED=false` và `NV02_SELF_PULL_ACTIVE=false`; không được tự pull/claim khi chưa có Owner authorization riêng và receipt runtime/quyền/admission hợp lệ.
 - Phải chứng minh Core không giao trùng hoặc đồng thời cho NV02 ở chế độ tự lấy; mọi nhiệm vụ `QUEUED|DISPATCHING|SUBMITTED|WORKING|WAITING_EVIDENCE|VERIFY` cùng worker/resource phải được xét trước khi mở quyền tự lấy.
 - Claim phải nguyên tử hoặc có một cơ chế lease toàn hệ thống tương đương; bỏ qua P0, OWNER_HOLD, lease còn hiệu lực, trùng scope, hard gates và bước chưa executable; ghi durable checkpoint và nhả lease khi DONE/BLOCKED/EXTERNAL_WAIT.
