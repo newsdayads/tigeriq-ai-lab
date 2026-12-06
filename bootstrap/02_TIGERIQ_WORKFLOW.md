@@ -335,8 +335,10 @@ Với thay đổi Loader/Bootstrap cốt lõi: bắt buộc regression tối thi
 
 ## 20. Ranh giới Core ↔ NV02/NV03/NV04 — phân quyền tách biệt
 
-### OWNER DIRECT — ROLE POLICY 03↔02 — 2026-12-06 (CURRENT)
+### OWNER DIRECT — ROLE POLICY 03↔02 — 2026-12-06 (CURRENT; OWNER CHAT OVERRIDE AFTER REGISTRY V71)
 SCOPE=NEW_P1_P5_GITHUB_WORK_ORDERS_ONLY
+SOURCE=OWNER_CURRENT_CHAT|COMMAND=03-02-ĐỔI_THEN_03-02-LÀM
+PREVIOUS_REGISTRY_V71=NV03_PRIMARY_GITHUB_CODER_EXECUTOR|NV02_INDEPENDENT_REVIEW_QA
 NV02=PRIMARY_GITHUB_CODER_EXECUTOR
 NV03=INDEPENDENT_REVIEW_QA_PRIMARY
 NV02_NEW_WORK_IMPLEMENTATION=true
@@ -345,6 +347,7 @@ EXISTING_WORK_ORDERS_LEASES_BRANCHES_PRS_WRITERS_RESOURCE_SCOPES=UNCHANGED
 #5935=NV02_EXECUTOR|NV03_REVIEWER
 #5821=NV03_WRITER|NV02_REVIEWER
 #5955=NV02_EXECUTOR|NV03_REVIEWER
+#5853=EXISTING_ASSIGNMENT_UNCHANGED
 ONE_RESOURCE_SCOPE_ONE_WRITER=true
 REVIEWER_MUST_NOT_MUTATE_REVIEWED_WORK=true
 SELF_REVIEW_FORBIDDEN=true
@@ -364,9 +367,10 @@ REPOSITORY_WRITE_PERMISSION=NOT_GRANTED_BY_ROLE_POLICY
 NATIVE_DISPATCH=NOT_VERIFIED
 CORE_LEASE=REQUIRED_WHERE_WORK_ORDER_CONTRACT_REQUIRES
 
-- Đây là mapping hiện hành cho **Work Order P1–P5 mới**. Role designation không tự cấp quyền repository, runtime binding, native dispatch hoặc Core lease; NV02 chỉ thực thi sau khi xác minh runtime, quyền repository, đường dispatch, one-writer và lease/admission khi Work Order yêu cầu; self-pull chưa được ủy quyền.
-- **NV02 (ChatGPT Plus)** là coder/executor GitHub chính cho P1–P5 mới. Role designation không tự cấp quyền repository/runtime hoặc self-pull; chỉ thực thi qua dispatch được xác minh, có repository permission, one-writer và lease/admission trước mutation; không tự nhận P0.
-- **NV03 (ChatGPT Go)** là reviewer/QA độc lập chính cho P1–P5 mới; review-only, không implementation, không sửa code/mutate RESOURCE_SCOPE đang review và không tự duyệt. Reviewer phải khác implementer và xác minh đúng exact SHA/evidence.
+- Owner chat command hiện hành 03 - 02 - ĐỔI tiếp theo 03 - 02 - LÀM đặt NV02 (ChatGPT Plus) làm coder/executor chính và NV03 (ChatGPT Go) làm reviewer/QA độc lập cho Work Order P1–P5 mới. Chỉ thị trực tiếp này supersedes mapping V71 trong Registry #335 đối với Work Order mới; cần đồng bộ Registry sau khi có PR/evidence.
+- Role designation không tự cấp quyền repository, runtime binding, native dispatch, self-pull hoặc Core lease. NV02 chỉ thực thi sau khi xác minh runtime, quyền repository, one-writer và lease/admission khi Work Order yêu cầu; self-pull vẫn chưa được ủy quyền.
+- NV02 (ChatGPT Plus) là coder/executor GitHub chính cho P1–P5 mới; không tự nhận P0 và không tự review mã do NV02 viết.
+- NV03 (ChatGPT Go) là reviewer/QA độc lập chính cho P1–P5 mới; review-only, không implementation, không sửa code/mutate RESOURCE_SCOPE đang review và không tự duyệt. Reviewer phải khác implementer và xác minh đúng exact SHA/evidence.
 - Các Work Order đã tồn tại giữ nguyên executor, reviewer, lease, branch, PR, writer và RESOURCE_SCOPE; không hồi tố theo role mapping mới.
 - NV03 không tự nhận việc hoặc claim/lease chỉ vì role reviewer; mọi review phải đúng tư cách, đúng immutable SHA và có bằng chứng.
 
