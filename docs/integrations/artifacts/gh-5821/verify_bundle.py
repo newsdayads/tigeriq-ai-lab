@@ -644,9 +644,22 @@ def self_test():
         patch_unix_mode(regular_positive,stat.S_IFREG | 0o600)
         unspecified_positive=mutated("member_type_unspecified_positive")
         patch_unix_mode(unspecified_positive,0)
+        positive_verify_calls = 0
+        def require_positive_fixture(name, path):
+            nonlocal positive_verify_calls
+            outcome = verify(path)
+            positive_verify_calls += 1
+            if not isinstance(outcome, dict) or outcome.get("result") != "PASS":
+                raise AssertionError(f"{name}: expected PASS, got {outcome!r}")
+            results[name] = "ACCEPTED_AS_EXPECTED"
+
         with patch("shutil.which", return_value=None):
-            assert verify(regular_positive)["result"]=="PASS"
-            assert verify(unspecified_positive)["result"]=="PASS"
+            require_positive_fixture("member_type_regular_positive", regular_positive)
+            require_positive_fixture("member_type_unspecified_positive", unspecified_positive)
+
+        if positive_verify_calls != 2:
+            raise AssertionError(f"positive fixture verifier calls: expected 2, got {positive_verify_calls}")
+        results["positive_fixture_verification_invocations"] = positive_verify_calls
 
         special_members = [
             ("member_type_character_device", stat.S_IFCHR),
