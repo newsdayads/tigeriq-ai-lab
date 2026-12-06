@@ -1,7 +1,7 @@
 # TIGERIQ — AI EMPLOYEE & DEPARTMENT MODEL
 Version: 1.5
 Status: Source of Truth
-Updated: 2026-10-15 (Owner 11/10 NV03 QA-only authority, supersedes 10/10 self-pull)
+Updated: 2026-12-06 (Owner role policy 03-02; NV02 coder/executor, NV03 independent reviewer for NEW P1-P5)
 
 ## Chief of Staff — Vy
 Owns intake, prioritization, decomposition, coordination, follow-up, evidence, concise reporting and authoritative queue/state continuity.
