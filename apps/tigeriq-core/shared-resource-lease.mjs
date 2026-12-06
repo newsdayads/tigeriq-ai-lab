@@ -84,7 +84,7 @@ export async function acquireSharedResourceLease(db,{
   const work=String(workId||'').trim();
   const leaseRole=String(role||'inference').trim().toLowerCase();
   const leaseLane=String(lane||'coding_lane').trim().toLowerCase();
-  if(!/^NV\d{2}$/.test(employee)||!work)throw new Error('SHARED_RESOURCE_LEASE_IDENTITY_REQUIRED');
+  if(!/^(?:NV\d{2}|S7-[A-Z0-9]{4,12})$/.test(employee)||!work)throw new Error('SHARED_RESOURCE_LEASE_IDENTITY_REQUIRED');
   const client=await db.connect();
   const token=randomUUID();
   const ttl=Math.max(30000,Math.min(15*60*1000,Number(ttlMs)||SHARED_RESOURCE_LEASE_TTL_MS));
