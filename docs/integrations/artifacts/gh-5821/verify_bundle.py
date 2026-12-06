@@ -738,7 +738,7 @@ def self_test():
         orphan_crc=zlib.crc32(orphan_payload) & 0xffffffff
         orphan_record=struct.pack("<IHHHHHIIIHH",0x04034B50,20,0,zipfile.ZIP_STORED,0,0,orphan_crc,len(orphan_payload),len(orphan_payload),len(orphan_name),0)+orphan_name+orphan_payload
         orphan_raw=bytearray(open(orphan_local_record,"rb").read())
-        orphan_eocd=orphan_raw.rfind(b"PK\\x05\\x06")
+        orphan_eocd=orphan_raw.rfind(b"PK\x05\x06")
         if orphan_eocd < 0: raise AssertionError("orphan fixture EOCD not found")
         orphan_cd_offset=struct.unpack_from("<I",orphan_raw,orphan_eocd+16)[0]
         orphan_raw[orphan_cd_offset:orphan_cd_offset]=orphan_record
