@@ -31,7 +31,7 @@ OWNER_DIRECT=true | WORK_ORDER=GH-5772 | SCOPE=ALL_TIGERIQ_ANDROID_TEST_WORKFLOW
 Version: 4.2
 Status: Source of Truth
 Priority: P0
-Updated: 2026-12-06 (Owner role policy 03-02-ĐỔI; NV03 coder/executor, NV02 independent reviewer for NEW P1-P5)
+Updated: 2026-12-06 (Owner role policy 03-02-ĐỔI V70; NV02 coder/executor, NV03 independent reviewer for NEW P1-P5)
 
 ## OWNER INTERACTION V6 — P0 (14/10/2026)
 - **Cập nhật mẫu iPhone 22/11/2026:** Với mọi phản hồi Owner-facing, nạp V6 mục `OWNER 22/11/2026 — MẪU THẺ ĐƯỢC DUYỆT`; báo cáo nhiều bước theo cùng thẻ bo góc/viền trung tính/icon Lucide/kết luận trong thẻ, tối đa ba kết quả chính, không Markdown bullet. Câu hỏi ngắn linh hoạt, BCCT V5/prompt Copy giữ nguyên. Cách hiển thị do nguồn chuẩn V6 quyết định, không tạo mẫu thứ hai. Áp dụng trong phiên được nạp, không tự nhận toàn bộ chat/host đã cập nhật.
@@ -337,10 +337,10 @@ Với thay đổi Loader/Bootstrap cốt lõi: bắt buộc regression tối thi
 
 ### OWNER DIRECT — ROLE POLICY 03↔02 — 2026-12-06 (CURRENT)
 SCOPE=NEW_P1_P5_GITHUB_WORK_ORDERS_ONLY
-NV03=PRIMARY_GITHUB_CODER_EXECUTOR
-NV02=INDEPENDENT_REVIEW_QA_PRIMARY
-NV03_NEW_WORK_IMPLEMENTATION=true
-NV02_NEW_WORK_IMPLEMENTATION=false
+NV02=PRIMARY_GITHUB_CODER_EXECUTOR
+NV03=INDEPENDENT_REVIEW_QA_PRIMARY
+NV02_NEW_WORK_IMPLEMENTATION=true
+NV03_NEW_WORK_IMPLEMENTATION=false
 EXISTING_WORK_ORDERS_LEASES_BRANCHES_PRS_WRITERS_RESOURCE_SCOPES=UNCHANGED
 #5935=NV02_EXECUTOR|NV03_REVIEWER
 #5821=NV03_WRITER|NV02_REVIEWER
@@ -356,11 +356,11 @@ NO_CREDENTIAL_CHANGE=true
 NO_SECURITY_BOUNDARY_CHANGE=true
 NO_DESTRUCTIVE_IRREVERSIBLE=true
 
-- Đây là mapping hiện hành cho **Work Order P1–P5 mới**. Role designation không tự cấp quyền repository, runtime binding, native dispatch hoặc Core lease; NV03 chỉ thực thi sau khi xác minh runtime, quyền repository, đường self-pull/dispatch, one-writer và lease/admission khi Work Order yêu cầu.
-- **NV03 (ChatGPT Go)** là coder/executor GitHub chính cho P1–P5 mới. Role designation không tự cấp quyền repository/runtime hoặc chứng minh self-pull đang hoạt động; chỉ thực thi sau khi xác minh runtime, quyền repository, one-writer và lease/admission trước mutation; không tự nhận P0.
-- **NV02 (ChatGPT Plus)** là reviewer/QA độc lập chính cho P1–P5 mới; review-only, không implementation, không sửa code/mutate RESOURCE_SCOPE đang review và không tự duyệt. Reviewer phải khác implementer và xác minh đúng exact SHA/evidence.
+- Đây là mapping hiện hành cho **Work Order P1–P5 mới**. Role designation không tự cấp quyền repository, runtime binding, native dispatch hoặc Core lease; NV02 chỉ thực thi sau khi xác minh runtime, quyền repository, đường dispatch, one-writer và lease/admission khi Work Order yêu cầu; self-pull chưa được ủy quyền.
+- **NV02 (ChatGPT Plus)** là coder/executor GitHub chính cho P1–P5 mới. Role designation không tự cấp quyền repository/runtime hoặc self-pull; chỉ thực thi qua dispatch được xác minh, có repository permission, one-writer và lease/admission trước mutation; không tự nhận P0.
+- **NV03 (ChatGPT Go)** là reviewer/QA độc lập chính cho P1–P5 mới; review-only, không implementation, không sửa code/mutate RESOURCE_SCOPE đang review và không tự duyệt. Reviewer phải khác implementer và xác minh đúng exact SHA/evidence.
 - Các Work Order đã tồn tại giữ nguyên executor, reviewer, lease, branch, PR, writer và RESOURCE_SCOPE; không hồi tố theo role mapping mới.
-- NV02 không tự nhận việc hoặc claim/lease chỉ vì role reviewer; mọi review phải đúng tư cách, đúng immutable SHA và có bằng chứng.
+- NV03 không tự nhận việc hoặc claim/lease chỉ vì role reviewer; mọi review phải đúng tư cách, đúng immutable SHA và có bằng chứng.
 
 ## 20.1. App Chrome LOCAL-only — ranh giới cứng
 - App Chrome là hệ **LOCAL-only trên PC01**. Nguồn triển khai hiện hành và runtime authority nằm tại `D:\TigerIQ\Apps\ChromeController\LocalOnly\Source`; marker ranh giới là `D:\TigerIQ\Apps\ChromeController\LocalOnly\LOCAL_ONLY.json`.
@@ -372,11 +372,11 @@ NO_DESTRUCTIVE_IRREVERSIBLE=true
 - Ngoại lệ này không nới quyền cho bất kỳ actor nào khác: system chỉ được READ/OBSERVE App Chrome nếu cần dashboard; mutation App Chrome từ system luôn bị cấm.
 
 ## 20.2. LỊCH SỬ ĐÃ BỊ THAY THẾ — Owner 2026-10-10 — 2026-10-10
-- `NV03_SELF_PULL_AUTHORIZED=true` chỉ là phê duyệt thay đổi; **không coi là đã triển khai hoặc tự nhận việc thành công**.
-- Phải chứng minh Core không còn đồng thời giao việc cho NV03 ở chế độ tự lấy; mọi nhiệm vụ `QUEUED|DISPATCHING|SUBMITTED|WORKING|WAITING_EVIDENCE|VERIFY` cùng worker/resource phải được xét trước khi mở quyền tự lấy.
+- `NV02_SELF_PULL_AUTHORIZED=false` và `NV02_SELF_PULL_ACTIVE=false`; không được tự pull/claim khi chưa có Owner authorization riêng và receipt runtime/quyền/admission hợp lệ.
+- Phải chứng minh Core không giao trùng hoặc đồng thời cho NV02 ở chế độ tự lấy; mọi nhiệm vụ `QUEUED|DISPATCHING|SUBMITTED|WORKING|WAITING_EVIDENCE|VERIFY` cùng worker/resource phải được xét trước khi mở quyền tự lấy.
 - Claim phải nguyên tử hoặc có một cơ chế lease toàn hệ thống tương đương; bỏ qua P0, OWNER_HOLD, lease còn hiệu lực, trùng scope, hard gates và bước chưa executable; ghi durable checkpoint và nhả lease khi DONE/BLOCKED/EXTERNAL_WAIT.
-- Chỉ tự làm P1–P5 có khả năng hoàn tất, không sửa App Chrome hoặc tự tạo/sửa Core trong lane chưa được phép. NV03 thực thi không thể tự rà soát độc lập chính kết quả đó; NV04 hoặc reviewer độc lập khác kiểm đúng HEAD và bằng chứng.
-- Kiểm thử quyết định, triển khai local-only qua Owner→Vy→PC01, xác minh quyền GitHub thật, 1 vòng nhận việc→tiến hành→kết thúc→đổi việc và giao trùng = 0. Thiếu bất kỳ cổng nào: `NV03_SELF_PULL_ACTIVE=false`, báo tình trạng thật.
+- Chỉ tự làm P1–P5 có khả năng hoàn tất, không sửa App Chrome hoặc tự tạo/sửa Core trong lane chưa được phép. NV02 thực thi không thể tự rà soát độc lập chính kết quả đó; NV03 hoặc reviewer độc lập khác kiểm đúng HEAD và bằng chứng.
+- Kiểm thử quyết định, triển khai local-only qua Owner→Vy→PC01, xác minh quyền GitHub thật, 1 vòng nhận việc→tiến hành→kết thúc→đổi việc và giao trùng = 0. Thiếu bất kỳ cổng nào: `NV02_SELF_PULL_ACTIVE=false`, báo tình trạng thật.
 - NV04: chỉ đề xuất tự lấy `research|analysis|review`; **chưa phê duyệt kích hoạt**; giữ Core typed assignment khi chưa có đường đọc/claim GitHub tin cậy và bằng chứng kiểm thử.
 
 ## 20.3. LỊCH SỬ ĐÃ BỊ THAY THẾ — Owner NV03 2026-10-10
