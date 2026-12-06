@@ -1,7 +1,7 @@
 version: 1
 owner_issue: 859
 parent_issue: 822
-updated: 2026-11-20
+updated: 2026-12-06
 source_catalog:
   batch_id: owner-video-lessons-2026-09-18
   source_type: chatgpt_attachment
@@ -243,3 +243,23 @@ skills:
     target: physical-product-cad
     triggers: "vẽ 3d thiết kế 3d dựng 3d in 3d CAD STL STEP 3MF bản vẽ kỹ thuật giá đỡ vỏ hộp phụ kiện Bambu P1S build123d text-to-cad"
     summary: "PC01 CAD and Bambu Studio P1S workflow: parametric design, STEP/STL/3MF, verified slicing to gcode.3mf, explicit per-job print approval, device readiness and receipt required before direct print; no automatic ChatGPT host injection."
+
+  - id: bounded-edge-device-observability
+    title: Bounded Edge Device Observability
+    state: CANDIDATE
+    version: 0.1.0
+    provenance_batch: owner-video8-2026-12-06
+    source_log: learning-log/2026-12-06-owner-video8-optimization.md
+    target: edge-device-monitoring
+    triggers: "authorized Android S7 health storage thermal IoT telemetry"
+    summary: "Read device-bound health through the existing transport; emit measured storage, thermal and latency receipts and safe defer decisions. No new controller, daemon, root, arbitrary ADB or installation."
+
+  - id: bounded-local-visual-inference
+    title: Bounded Local Visual Inference Evaluation
+    state: CANDIDATE
+    version: 0.1.0
+    provenance_batch: owner-video8-2026-12-06
+    source_log: learning-log/2026-12-06-owner-video8-optimization.md
+    target: local-vision-evaluation
+    triggers: "offline image video object recognition camera model benchmark"
+    summary: "Compare existing local models on synthetic or consented object-classification fixtures with accuracy, latency, resource and privacy evidence. No face identification, new surveillance, cloud upload or installation without gates."
