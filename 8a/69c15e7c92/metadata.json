@@ -1,0 +1,33 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "8a69c15e7c92",
+  "strategy": "manual-commit",
+  "branch": "fix/s7-lease-nv21-bridge",
+  "checkpoints_count": 105,
+  "files_touched": [
+    "apps/tigeriq-coding-lane/nv21-opencode-adapter.mjs",
+    "apps/tigeriq-core/shared-resource-lease.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/8a/69c15e7c92/0/metadata.json",
+      "transcript": "/8a/69c15e7c92/0/full.jsonl",
+      "content_hash": "/8a/69c15e7c92/0/content_hash.txt",
+      "prompt": "/8a/69c15e7c92/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 107,
+    "layers": {
+      "betterleaks": 11,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 30,
+      "credentialed_uri": 1,
+      "entropy": 67,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
