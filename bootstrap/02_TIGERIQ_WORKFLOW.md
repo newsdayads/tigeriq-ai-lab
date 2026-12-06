@@ -355,6 +355,14 @@ NO_PAID_COST=true
 NO_CREDENTIAL_CHANGE=true
 NO_SECURITY_BOUNDARY_CHANGE=true
 NO_DESTRUCTIVE_IRREVERSIBLE=true
+NV02_SELF_PULL_AUTHORIZED=false
+NV02_SELF_PULL_ACTIVE=false
+NV03_SELF_PULL_AUTHORIZED=false
+NV03_SELF_PULL_ACTIVE=false
+RUNTIME_BINDING=NOT_VERIFIED
+REPOSITORY_WRITE_PERMISSION=NOT_GRANTED_BY_ROLE_POLICY
+NATIVE_DISPATCH=NOT_VERIFIED
+CORE_LEASE=REQUIRED_WHERE_WORK_ORDER_CONTRACT_REQUIRES
 
 - Đây là mapping hiện hành cho **Work Order P1–P5 mới**. Role designation không tự cấp quyền repository, runtime binding, native dispatch hoặc Core lease; NV02 chỉ thực thi sau khi xác minh runtime, quyền repository, đường dispatch, one-writer và lease/admission khi Work Order yêu cầu; self-pull chưa được ủy quyền.
 - **NV02 (ChatGPT Plus)** là coder/executor GitHub chính cho P1–P5 mới. Role designation không tự cấp quyền repository/runtime hoặc self-pull; chỉ thực thi qua dispatch được xác minh, có repository permission, one-writer và lease/admission trước mutation; không tự nhận P0.
