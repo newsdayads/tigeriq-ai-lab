@@ -1,13 +1,13 @@
-﻿# LIVE STATE CHECKPOINT — 2026-12-07 — REGISTRY V75 / CODING READINESS
+﻿# LIVE STATE CHECKPOINT — 2026-12-07 — REGISTRY V76 / CODING READINESS
 
 RDC_DECISION=NO_RDC | REASON=Owner role-policy update and GitHub source readback only; no PC01/native action | WORK_ORDER=#280
-- Registry #335 V75 Owner command comment #7462676734 sets NEW P1–P5 Work Orders: NV03 (ChatGPT Go) coder/executor; NV02 (ChatGPT Plus) independent reviewer/QA. Existing Work Orders remain grandfathered: #5935 NV02 executor/NV03 reviewer; #5821 NV03 writer/NV02 reviewer; #5955 NV02 executor/NV03 reviewer; #5853 NV02 executor/NV03 QA.
-- V75 supersedes V74 for NEW P1–P5 role mapping only. Role designation does not grant repository permission by role, runtime binding, self-pull, native dispatch, PC01/RDC access or Core lease. NV03/NV02 self-pull remains unauthorized/inactive; required Core lease remains mandatory.
-- Existing PR #5968 is the non-MAIN policy-sync path. It remains open/draft pending exact-head independent review; branch readback is being aligned to V75. No merge, MAIN write, Actions, runtime mutation, permission change or lease activation is claimed.
+- Registry #335 V76 Owner command comment #7462826951 sets NEW P1–P5 Work Orders: NV02 (ChatGPT Plus) coder/executor; NV03 (ChatGPT Go) independent reviewer/QA. Existing Work Orders remain grandfathered: #5935 NV02 executor/NV03 reviewer; #5821 NV03 writer/NV02 reviewer; #5955 NV02 executor/NV03 reviewer; #5853 NV02 executor/NV03 QA.
+- V76 supersedes V75 for NEW P1–P5 role mapping only. Role designation does not grant repository permission by role, runtime binding, self-pull, native dispatch, PC01/RDC access or Core lease. NV02/NV03 self-pull remains unauthorized/inactive; required Core lease remains mandatory.
+- Existing PR #5968 is the non-MAIN policy-sync path. It remains open/draft pending exact-head independent review; branch readback is being aligned to V76. No merge, MAIN write, Actions, runtime mutation, permission change or lease activation is claimed.
 - Current-session queue/runtime findings remain: no callable PC01/RDC/native claim/lease action is exposed in this session; no eligible mutation may start without verified execution binding and any required admission/lease. Existing Work Orders and resource assignments are unchanged.
 - GitHub Actions remain retired and were not used. App Chrome remains LOCAL-only and out of this GitHub mutation scope.
 
-RESULT=REGISTRY_V75_OWNER_POLICY_RECORDED
+RESULT=REGISTRY_V76_OWNER_POLICY_RECORDED
 CURRENT_SESSION=POLICY_SYNC_BRANCH_PENDING_VERIFICATION
 NEXT=Verify all three branch files and PR metadata at exact HEAD; obtain independent review before merge.
 DONE=REGISTRY_POLICY_COMMENT_ONLY
