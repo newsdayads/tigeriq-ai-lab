@@ -118,19 +118,19 @@
       "attempts": 1,
       "maxAttempts": 3,
       "blocker": "Synthetic fixture checks 17/17 passed; representative AI task-specification/execution comparison and promotion review are not yet verified.",
-      "nextCondition": "Run bounded representative canary comparing original/enhanced specifications and actual execution evidence; apply existing promotion gate.",
+      "nextCondition": "Run bounded representative canary comparing original/enhanced specifications and actual execution evidence; apply existing promotion gate. Fixture-only evidence: docs/skills/objective-amplification-review/canary/evidence.json",
       "nextEligibleAt": null,
       "fixtureRef": "docs/skills/objective-amplification-review/canary/fixture.json",
       "provenanceRef": "learning-log/2026-12-07-owner-prompt-unity-stream-tube.md",
       "promotionEligible": false,
       "evidence": [
         {
-          "type": "FIXTURE_VALIDATION",
-          "outcome": "PASS",
+          "type": "CANARY_RESULT",
+          "outcome": "BLOCKED",
           "at": "2026-12-07",
-          "useCount": 0,
-          "measureRef": "docs/skills/objective-amplification-review/canary/evidence.json",
-          "evidenceRef": "docs/skills/objective-amplification-review/SKILL.md"
+          "blocker": "Synthetic fixture checks 17/17 passed; representative AI task-specification/execution comparison and promotion review are not yet verified.",
+          "nextCondition": "Run bounded representative canary comparing original/enhanced specifications and actual execution evidence; apply existing promotion gate.",
+          "retryAllowed": true
         }
       ]
     }
