@@ -1,0 +1,32 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "362d92be2489",
+  "strategy": "manual-commit",
+  "branch": "fix/nv21-sha-v2",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "apps/tigeriq-coding-lane/nv21-opencode-adapter.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/36/2d92be2489/0/metadata.json",
+      "transcript": "/36/2d92be2489/0/full.jsonl",
+      "content_hash": "/36/2d92be2489/0/content_hash.txt",
+      "prompt": "/36/2d92be2489/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 119,
+    "layers": {
+      "betterleaks": 16,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 34,
+      "credentialed_uri": 1,
+      "entropy": 73,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
