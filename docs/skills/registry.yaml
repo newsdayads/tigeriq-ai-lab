@@ -266,8 +266,8 @@ skills:
 
   - id: objective-amplification-review
     title: Objective Amplification Review
-    state: CANDIDATE
-    version: 0.1.0
+    state: VALIDATED
+    version: 0.2.0
     provenance_batch: owner-prompt-unity-stream-tube-2026-12-07
     source_log: learning-log/2026-12-07-owner-prompt-unity-stream-tube.md
     target: owner-interface

@@ -46,3 +46,6 @@ No fake test for non-testable work, wholesale TDD replacement, architecture rede
 
 ## Candidate reference — GH-5821
 Bounded incident diagnosis reference: [selective adoption pilot](../../integrations/diagram-sre-video.md). Reference only pending review and acceptance; no change to executable capabilities, promotion or authority.
+
+## Candidate optimization reference — 2026-12-07
+For material optimization objectives, [objective-amplification-review](../objective-amplification-review/SKILL.md) documents the optional pre-SPEC stretch-target, invariant and proof-bar procedure. Its registry state gates eligibility: VALIDATED is reference-only; do not auto-load, change mandatory SPEC/acceptance, or execute an enlarged scope. Existing spec-first-tdd behavior and authority remain unchanged until the candidate's promotion evidence and applicable review gates pass.
