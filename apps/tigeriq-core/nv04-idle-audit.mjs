@@ -63,7 +63,7 @@ export async function nv04IdleSourcePacket({fetchImpl=fetch,owner='newsdayads',r
     if(blob?.encoding!=='base64'||typeof blob?.content!=='string')throw new Error('NV04_IDLE_SOURCE_CONTENT_UNVERIFIED');
     const decoded=Buffer.from(blob.content.replace(/\s/g,''),'base64').toString('utf8');
     if(!decoded||decoded.length>120000)throw new Error('NV04_IDLE_SOURCE_CONTENT_BOUNDS');
-    const selected=decoded.split('\n').slice(0,230).map((line,i)=>String(i+1).padStart(3,' ')+' | '+line).join('\n').slice(0,10000);
+    const selected=decoded.split('\n').slice(0,140).map((line,i)=>String(i+1).padStart(3,' ')+' | '+line).join('\n').slice(0,5500);
     files.push({path,sha:blob.sha||null,source:decoded.slice(0,120000),excerpt:selected});
   }
   if(files.length!==2)throw new Error('NV04_IDLE_SOURCE_INCOMPLETE');
