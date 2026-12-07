@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+﻿import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,7 +14,7 @@ const execFileAsync = promisify(execFile);
 
 export const NV21_RESOURCE_ID = 'res:opencode:worker-v1:default:pc01-wsl';
 export const NV21_WORKER_PATH = '/home/tigeriq/.local/share/opencode-worker-v1/worker.py';
-export const NV21_WORKER_EXPECTED_SHA256 = '18aa31e35b5054964436bafe335867e07d771812970cb6262ce0302f4daa40ab';
+export const NV21_WORKER_EXPECTED_SHA256 = '0ef6e8fc2cfaec74511757bb864ea447007438d273e23e6d3ebd2270b32b87b5';
 
 const SENSITIVE_PATTERN = /\b(gh[pousr]_[A-Za-z0-9_]{12,}|sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]+|DATABASE_URL|TIGERIQ_.*TOKEN|ProgramData\\TigerIQ)\b/i;
 
