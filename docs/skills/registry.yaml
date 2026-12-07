@@ -266,10 +266,11 @@ skills:
 
   - id: objective-amplification-review
     title: Objective Amplification Review
-    state: CANDIDATE
-    version: 0.1.0
+    state: VALIDATED
+    version: 0.2.0
     provenance_batch: owner-prompt-unity-stream-tube-2026-12-07
     source_log: learning-log/2026-12-07-owner-prompt-unity-stream-tube.md
+    skill_path: objective-amplification-review/SKILL.md
     target: owner-interface
     triggers: "objective improvement stretch target benchmark prompt rewrite be-delusional"
     summary: "Identify implied ceiling, test a higher measurable target, retain hard invariants and objective proof, then present a rewritten task for review without silently expanding scope or claiming guaranteed gains."
