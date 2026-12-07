@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,6 +50,30 @@ export function selectAgencyRoleReferences(objective, limit=2, references=AGENCY
   return references.filter(ref=>ref.match.test(text)).slice(0,bounded);
 }
 
+const headCache = new Map();
+const blobCache = new Map();
+
+function readHeadCached(headPath) {
+  const st = statSync(headPath);
+  const stamp = `${st.mtimeMs}:${st.size}`;
+  const c = headCache.get(headPath);
+  if (c && c.stamp === stamp) return c.head;
+  const head = readFileSync(headPath, 'utf8').trim();
+  headCache.set(headPath, { stamp, head });
+  return head;
+}
+
+function verifyBlobCached(filePath, expectedBlob) {
+  const st = statSync(filePath);
+  const stamp = `${st.mtimeMs}:${st.size}`;
+  const c = blobCache.get(filePath);
+  if (c && c.stamp === stamp) return c.blob === expectedBlob;
+  const bytes = readFileSync(filePath);
+  const actual = agencyGitBlobSha(bytes);
+  blobCache.set(filePath, { stamp, blob: actual });
+  return actual === expectedBlob;
+}
+
 export function loadAgencyRoleReferences(objective, options={}) {
   const roles=selectAgencyRoleReferences(objective,options.maxRoles??2,options.references||AGENCY_ROLE_REFERENCES);
   if(!roles.length)return {status:'NOT_RELEVANT',contextBlock:'',references:[]};
@@ -57,16 +81,16 @@ export function loadAgencyRoleReferences(objective, options={}) {
   const pin=options.pin||AGENCY_CATALOG_PIN; // explicit overrides only for isolated tests
   if(!existsSync(root))return {status:'CATALOG_NOT_INSTALLED',contextBlock:'',references:[]};
   let head;
-  try{head=readFileSync(join(root,'.git','HEAD'),'utf8').trim();}
+  try{head=readHeadCached(join(root,'.git','HEAD'));}
   catch{return {status:'CATALOG_HEAD_UNREADABLE',contextBlock:'',references:[]};}
   if(head!==pin)return {status:'CATALOG_PIN_MISMATCH',contextBlock:'',references:[]};
   const verified=[];
   for(const ref of roles){
     const path=join(root,...ref.file.split('/'));
-    let bytes;
-    try{bytes=readFileSync(path);}
+    let ok;
+    try{ok=verifyBlobCached(path,ref.blob);}
     catch{return {status:'AGENT_SOURCE_UNREADABLE',contextBlock:'',references:[]};}
-    if(agencyGitBlobSha(bytes)!==ref.blob)return {status:'AGENT_SOURCE_HASH_MISMATCH',contextBlock:'',references:[]};
+    if(!ok)return {status:'AGENT_SOURCE_HASH_MISMATCH',contextBlock:'',references:[]};
     verified.push({id:ref.id,source:ref.file,blob:ref.blob,pin});
   }
   // Curated, bounded operational hints instead of injecting third-party
