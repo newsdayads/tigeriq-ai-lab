@@ -14,7 +14,7 @@ const execFileAsync = promisify(execFile);
 
 export const NV21_RESOURCE_ID = 'res:opencode:worker-v1:default:pc01-wsl';
 export const NV21_WORKER_PATH = '/home/tigeriq/.local/share/opencode-worker-v1/worker.py';
-export const NV21_WORKER_EXPECTED_SHA256 = '0ef6e8fc2cfaec74511757bb864ea447007438d273e23e6d3ebd2270b32b87b5';
+export const NV21_WORKER_EXPECTED_SHA256 = '3e3e1d12152b63affb00660a71a9e542ca5ead5c57ada368d9582f1420c86936';
 
 const SENSITIVE_PATTERN = /\b(gh[pousr]_[A-Za-z0-9_]{12,}|sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]+|DATABASE_URL|TIGERIQ_.*TOKEN|ProgramData\\TigerIQ)\b/i;
 
