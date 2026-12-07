@@ -31,7 +31,7 @@ OWNER_DIRECT=true | WORK_ORDER=GH-5772 | SCOPE=ALL_TIGERIQ_ANDROID_TEST_WORKFLOW
 Version: 4.2
 Status: Source of Truth
 Priority: P0
-Updated: 2026-12-06 (Registry #335 V83; NV03 coder/executor, NV02 independent reviewer for NEW P1-P5)
+Updated: 2026-12-07 (Registry #335 V83; NV03 coder/executor, NV02 independent reviewer for NEW P1-P5)
 
 ## OWNER INTERACTION V6 — P0 (14/10/2026)
 - **Cập nhật mẫu iPhone 22/11/2026:** Với mọi phản hồi Owner-facing, nạp V6 mục `OWNER 22/11/2026 — MẪU THẺ ĐƯỢC DUYỆT`; báo cáo nhiều bước theo cùng thẻ bo góc/viền trung tính/icon Lucide/kết luận trong thẻ, tối đa ba kết quả chính, không Markdown bullet. Câu hỏi ngắn linh hoạt, BCCT V5/prompt Copy giữ nguyên. Cách hiển thị do nguồn chuẩn V6 quyết định, không tạo mẫu thứ hai. Áp dụng trong phiên được nạp, không tự nhận toàn bộ chat/host đã cập nhật.
@@ -337,7 +337,7 @@ Với thay đổi Loader/Bootstrap cốt lõi: bắt buộc regression tối thi
 
 ### OWNER DIRECT — ROLE POLICY 03↔02 — 2026-12-07 (CURRENT; REGISTRY #335 COMMENT V83)
 SCOPE=NEW_P1_P5_GITHUB_WORK_ORDERS_ONLY
-SOURCE=Registry #335 comment #7467084015; CENTRAL #280 comment #7467084015; Interaction Policy #504 comment #7467084648
+SOURCE=Registry #335 comment #7467083487; CENTRAL #280 comment #7467084015; Interaction Policy #504 comment #7467084648
 NV03=PRIMARY_GITHUB_CODER_EXECUTOR
 NV02=INDEPENDENT_REVIEW_QA_PRIMARY
 NV03_NEW_WORK_IMPLEMENTATION=true
