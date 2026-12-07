@@ -1,7 +1,7 @@
 # LIVE STATE CHECKPOINT — 2026-12-07 — REGISTRY V83 / BOOTSTRAP SYNC PENDING
 
 RDC_DECISION=NO_RDC | REASON=GitHub source synchronization only; no PC01/native action | WORK_ORDER=#280
-- Registry #335 comment #7467084015, CENTRAL #280 comment #7467084015 and Interaction Policy #504 comment #7467084648 establish V83 for NEW P1–P5 Work Orders: NV03 (ChatGPT Go) primary coder/executor; NV02 (ChatGPT Plus) independent reviewer/QA, review-only.
+- Registry #335 comment #7467083487, CENTRAL #280 comment #7467084015 and Interaction Policy #504 comment #7467084648 establish V83 for NEW P1–P5 Work Orders: NV03 (ChatGPT Go) primary coder/executor; NV02 (ChatGPT Plus) independent reviewer/QA, review-only.
 - Existing assignments remain grandfathered unchanged: #5935 NV02 executor/NV03 reviewer; #5821 NV03 writer/NV02 reviewer; #5955 NV02 executor/NV03 reviewer; #5853 NV02 executor/NV03 QA.
 - One writer per RESOURCE_SCOPE; no self-review; P0/Vy-only, OWNER_HOLD and all hard gates preserved. Self-pull remains OFF for both. V83 does not grant repository permission, runtime binding, native dispatch, PC01/RDC or Core lease.
 - V83 Bootstrap synchronization is proposed on this dedicated non-MAIN branch and PR. Prior V81 PR #5974 and V82 PR #5975 are superseded; do not merge them. Independent review of the exact V83 PR HEAD is required; no merge is performed by this checkpoint.
@@ -15,6 +15,12 @@ NEXT=INDEPENDENT_NV02_REVIEW_OF_EXACT_V83_HEAD
 DONE=false
 
 ---
+
+## HISTORICAL CHECKPOINT — 2026-12-06 — REGISTRY V73 (SUPERSEDED)
+- Bootstrap sync PR #5966 merged at `4908288cd95afa580d6a4d718ea44b26be513b70`; exact PR HEAD `0bdd87159a24347587c17a9240c773cb0d59358b`.
+- Source assertions 15/15; post-merge `main` readback 9/9. Main Workflow blob `1d68597b0036e9c41658aae7ca9a6fe347bf3d85`; Employee Model blob `3814aa61c2760bf354c943107d3a7b3d578a40d1`.
+- Owner review waiver recorded in #504 comment `6180609154` as `OWNER_WAIVED_NOT_INDEPENDENT_PASS`; no independent APPROVED review was claimed.
+- This is historical V73 evidence only. V83 is the current mapping for NEW P1–P5 Work Orders; the existing Work Orders remain grandfathered.
 
 ---
 
