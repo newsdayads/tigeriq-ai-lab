@@ -2,9 +2,9 @@
 
 RDC_DECISION=NO_RDC | REASON=GitHub source synchronization only; no PC01/native action | WORK_ORDER_ID=280
 - Registry #335 (comment_id=7468531582), CENTRAL #280 (comment_id=7468532244) and Interaction Policy #504 (comment_id=7468533104) establish V84 for NEW P1–P5 Work Orders: NV02 (ChatGPT Plus) primary coder/executor; NV03 (ChatGPT Go) independent reviewer/QA, review-only.
-- Existing assignments remain grandfathered unchanged: #5935 NV02 executor/NV03 reviewer; #5821 NV03 writer/NV02 reviewer; #5955 NV02 executor/NV03 reviewer; #5853 NV02 executor/NV03 QA.
+- Existing assignments remain governed by their latest Work-Order-specific Owner decisions: #5935 NV03 executor/NV02 independent reviewer for R02–R05 per override comment #7469226342 (global V84 role mapping unchanged); #5821 NV03 writer/NV02 reviewer; #5955 NV02 executor/NV03 reviewer; #5853 NV02 executor/NV03 QA.
 - One writer per RESOURCE_SCOPE; no self-review; P0/Vy-only, OWNER_HOLD and all hard gates preserved. Self-pull remains OFF for both. V84 does not grant repository permission, runtime binding, native dispatch, PC01/RDC or Core lease.
-- V84 Bootstrap synchronization is proposed on this dedicated non-MAIN branch. PR #5976 contains the superseded V83 synchronization and must not be merged as the V84 source. Independent review of the exact V84 PR HEAD is required; no merge is performed by this checkpoint.
+- V84 Bootstrap synchronization is proposed on this dedicated non-MAIN branch in PR #5977 (`nv02/03-02-role-policy-v84-20261207`). PR #5976 is the superseded V83 synchronization and must not be merged as the V84 source. Independent review of the updated exact PR #5977 HEAD is required; no merge is performed by this checkpoint.
 - No callable PC01/RDC/native claim/lease action is exposed in this session. No runtime, device, Production, credential, paid, security-boundary or direct-main mutation is authorized or performed.
 - GitHub Actions remain retired and were not used. Loader unchanged; DRIVE_SYNC=NOT_REQUIRED.
 
