@@ -153,6 +153,40 @@ def safe_member(info):
     if info.flag_bits & ~allowed_flags:
         raise Reject(f"unsupported ZIP general-purpose flags: {info.flag_bits:#06x}")
 
+def validate_unicode_path_extra(extra, raw_name, expected_name, header_label):
+    """Validate Info-ZIP Unicode Path metadata against the raw ZIP name."""
+    cursor = 0
+    unicode_name = None
+    while cursor < len(extra):
+        if len(extra) - cursor < 4:
+            raise Reject(f"truncated ZIP {header_label} extra-field header")
+        field_id, field_size = struct.unpack_from("<HH", extra, cursor)
+        cursor += 4
+        end = cursor + field_size
+        if end > len(extra):
+            raise Reject(f"truncated ZIP {header_label} extra field")
+        field = extra[cursor:end]
+        cursor = end
+        if field_id != 0x7075:
+            continue
+        if unicode_name is not None:
+            raise Reject(f"duplicate ZIP {header_label} Unicode Path field")
+        if len(field) < 5:
+            raise Reject(f"malformed ZIP {header_label} Unicode Path field")
+        if field[0] != 1:
+            raise Reject(f"unsupported ZIP {header_label} Unicode Path version")
+        stored_crc = struct.unpack_from("<I", field, 1)[0]
+        actual_crc = zlib.crc32(raw_name) & 0xFFFFFFFF
+        if stored_crc != actual_crc:
+            raise Reject(f"ZIP {header_label} Unicode Path filename CRC mismatch")
+        try:
+            unicode_name = field[5:].decode("utf-8")
+        except UnicodeDecodeError as e:
+            raise Reject(f"invalid ZIP {header_label} Unicode Path UTF-8") from e
+        if unicode_name != expected_name:
+            raise Reject(f"ZIP {header_label} Unicode Path filename mismatch")
+    return unicode_name
+
 def read_member_bounded(stream, info):
     """Read stored/deflated members while bounding actual output by declared size."""
     stream.seek(info.header_offset)
@@ -180,6 +214,16 @@ def read_member_bounded(stream, info):
         raise Reject(f"invalid ZIP local filename encoding: {info.filename!r}") from e
     if local_name != info.filename:
         raise Reject(f"ZIP local/central filename mismatch: {info.filename!r}")
+    local_unicode_name = validate_unicode_path_extra(extra, raw_name, info.filename, "local")
+    try:
+        central_raw_name = info.filename.encode(encoding)
+    except UnicodeEncodeError as e:
+        raise Reject(f"invalid ZIP central filename encoding: {info.filename!r}") from e
+    central_unicode_name = validate_unicode_path_extra(info.extra, central_raw_name, info.filename, "central")
+    if (local_unicode_name is None) != (central_unicode_name is None):
+        raise Reject(f"ZIP local/central Unicode Path metadata mismatch: {info.filename!r}")
+    if local_unicode_name != central_unicode_name:
+        raise Reject(f"ZIP local/central Unicode Path filename mismatch: {info.filename!r}")
     if not flags & 0x8 and (crc, compressed_size, file_size) != (info.CRC, info.compress_size, info.file_size):
         raise Reject(f"ZIP local/central size or CRC mismatch: {info.filename!r}")
 
@@ -646,6 +690,48 @@ def self_test():
             struct.pack_into("<I",raw,eocd+12,cd_size+len(suffix))
             open(path,"wb").write(raw)
 
+        def unicode_path_fixture(name, unicode_name, local_only=False):
+            path=d+"/"+name+".zip"
+            with zipfile.ZipFile(path,"w") as out:
+                for member,body in full_blobs.items():
+                    info=zipfile.ZipInfo(member)
+                    if member=="README.md":
+                        raw_name=member.encode("ascii")
+                        encoded_name=unicode_name.encode("utf-8")
+                        payload=bytes([1])+struct.pack("<I",zlib.crc32(raw_name)&0xffffffff)+encoded_name
+                        info.extra=struct.pack("<HH",0x7075,len(payload))+payload
+                    out.writestr(info,body)
+            if local_only:
+                raw=bytearray(open(path,"rb").read())
+                pos=raw.find(b"PK\\x01\\x02")
+                while pos >= 0:
+                    name_len,extra_len,comment_len=struct.unpack_from("<HHH",raw,pos+28)
+                    name_start=pos+46
+                    member=bytes(raw[name_start:name_start+name_len]).decode("ascii")
+                    if member=="README.md":
+                        extra_start=name_start+name_len
+                        del raw[extra_start:extra_start+extra_len]
+                        struct.pack_into("<H",raw,pos+30,0)
+                        eocd=raw.rfind(b"PK\\x05\\x06")
+                        if eocd < 0: raise AssertionError("Unicode Path fixture EOCD not found")
+                        cd_size=struct.unpack_from("<I",raw,eocd+12)[0]
+                        struct.pack_into("<I",raw,eocd+12,cd_size-extra_len)
+                        break
+                    pos=raw.find(b"PK\\x01\\x02",pos+46+name_len+extra_len+comment_len)
+                else:
+                    raise AssertionError("Unicode Path central entry not found")
+                open(path,"wb").write(raw)
+            return path
+
+        unicode_path_positive=unicode_path_fixture("unicode_path_positive","README.md")
+        with patch("shutil.which",return_value=None):
+            unicode_path_outcome=verify(unicode_path_positive)
+        if unicode_path_outcome.get("result")!="PASS":
+            raise AssertionError(f"unicode_path_positive: expected PASS, got {unicode_path_outcome!r}")
+        results["unicode_path_positive"]="ACCEPTED_AS_EXPECTED"
+        unicode_path_local_only=unicode_path_fixture("unicode_path_local_only","README.md",local_only=True)
+        unicode_path_mismatch=unicode_path_fixture("unicode_path_mismatch","shadow.md")
+
         size_underflow=mutated("declared_size_underflow",change=lambda x:x.update({"README.md":b"A"*(1024*1024)}),refresh=True,compression=zipfile.ZIP_STORED)
         prefix_crc=zlib.crc32(b"A"*1024) & 0xffffffff
         patch_local(size_underflow,"README.md",14,"<I",prefix_crc)
@@ -920,6 +1006,8 @@ def self_test():
             ("encrypted_member",encrypted,"encrypted ZIP member forbidden"),
             ("unsupported_flags",unsupported_flags,"unsupported ZIP general-purpose flags"),
             ("member_central_overlap",central_overlap,"ZIP member data overlaps central directory"),
+            ("unicode_path_local_only",unicode_path_local_only,"ZIP local/central Unicode Path metadata mismatch"),
+            ("unicode_path_mismatch",unicode_path_mismatch,"Unicode Path filename mismatch"),
             ("orphan_local_record",orphan_local_record,"unaccounted ZIP bytes before central directory"),
             ("member_region_overlap",region_overlap,"overlapping ZIP member regions"),
             ("bad_crc",crc,"ZIP local/central size or CRC mismatch")
