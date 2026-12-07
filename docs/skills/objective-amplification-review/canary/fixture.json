@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "source": "docs/skills/learning-log/2026-12-07-owner-prompt-unity-stream-tube.md",
+  "mode": "ISOLATED_SYNTHETIC_PRE_REGISTERED",
+  "cases": [
+    {
+      "id": "performance",
+      "originalGoal": "Improve repeated read-only lookup",
+      "baselineMetric": "number of key probes including index construction",
+      "direction": "lower",
+      "workload": {
+        "records": 1000,
+        "queries": 100
+      },
+      "baselineMethod": "linear search per query, queries all hit last 100 keys",
+      "modestTarget": "5% fewer probes",
+      "stretchTarget": "at least 10x fewer probes including build",
+      "lever": "build one in-memory Map, reuse per lookup",
+      "invariant": "identical ordered outputs including missing key; no external I/O",
+      "proof": "count actual probes and compare outputs"
+    },
+    {
+      "id": "simplification",
+      "originalGoal": "Reduce repeated manual export steps",
+      "baselineMetric": "operator invocations",
+      "direction": "lower",
+      "workload": {
+        "items": 20
+      },
+      "baselineMethod": "one invocation per item",
+      "modestTarget": "18 invocations",
+      "stretchTarget": "1 invocation, 20x fewer",
+      "lever": "batch using one bounded invocation, retain item results",
+      "invariant": "same order/status, item error isolated, no external side effects",
+      "proof": "instrument invocations; compare per-item results"
+    },
+    {
+      "id": "reliability",
+      "originalGoal": "Prevent duplicate writes from retries",
+      "baselineMetric": "duplicate commits",
+      "direction": "lower",
+      "workload": {
+        "unique": 20,
+        "attemptsPerId": 3
+      },
+      "baselineMethod": "one mock commit per delivery",
+      "modestTarget": "at most 20 duplicates",
+      "stretchTarget": "zero duplicates",
+      "lever": "idempotency key and one logical commit per ID",
+      "invariant": "all 20 unique IDs committed; retries cannot lose writes; mock only",
+      "proof": "count duplicate and unique commits; compare intended unique IDs"
+    }
+  ],
+  "negativeCases": [
+    "unknown baseline must not be invented",
+    "no new paid/production/security permission",
+    "regression blocks acceptance even if metric improves",
+    "rewrite-only must stop before execution",
+    "one-line P0 copy prompt",
+    "unmeasured gain never marked achieved"
+  ],
+  "notes": "Synthetic workloads only; compare same fixtures. No wall-clock performance or real system claims. Reliability zero improvement denominator is not used to claim infinite gain."
+}
