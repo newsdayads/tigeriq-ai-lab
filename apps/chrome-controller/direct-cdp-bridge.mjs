@@ -11,6 +11,7 @@ import {
   nextRandomAt, randomDelay, pickContinuePrompt, pickWorkerContinuePrompt, computeWorkerStaggerDelay, rearmWorkerRunGrace,
   shouldRearmAwaitingWorkStart, rearmAwaitingWorkStart,
 } from './extension/continuity.js';
+import { buildHumanWorkPrompt } from './human-work-prompt.mjs';
 
 const CONFIG='D:\\TigerIQ\\Apps\\ChromeController\\Config\\chrome-controller.json';
 const LOG='D:\\TigerIQ\\Apps\\ChromeController\\Runtime\\direct-cdp-bridge.jsonl';
@@ -52,10 +53,17 @@ const NV02_F5_MIN_MS=5*60*1000;
 const NV02_F5_MAX_MS=10*60*1000;
 
 function pickNv02ContinuePrompt(previous='',context='ACTIVE',random=Math.random){
+  if (context === 'BLOCKED') {
+    return buildHumanWorkPrompt({ workerId: 'NV02', mode: 'UNBLOCK' });
+  }
+  if (context === 'FRESH' || context === 'NEXT') {
+    return buildHumanWorkPrompt({ workerId: 'NV02', mode: 'NEW_TASK' });
+  }
   const prior=String(previous||'').split(/\r?\n/)[0].replace(/^02\s*-\s*/,'');
   const candidates=NV02_CONTINUE_PROMPTS.filter(text=>text!==prior);
   const pool=candidates.length?candidates:NV02_CONTINUE_PROMPTS;
-  return '02 - '+pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
+  const chosen = pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
+  return buildHumanWorkPrompt({ workerId: 'NV02', mode: 'CONTINUE', nextStep: chosen });
 }
 const NV02_STALLED_RELOAD_CHECKS=10;
 const NV02_STALLED_RESET_CHECKS=14;
@@ -1227,9 +1235,12 @@ function activeLocalAssignment(controller,workerId){
   return (controller?.jobs||[]).find((job)=>job?.workerId===workerId&&!job?.completedAt&&stages.has(String(job?.stage||'')))||null;
 }
 async function chooseLocalContinuePrompt(workerId,state={}){
+  const prompt = workerId==='NV02'
+    ? pickNv02ContinuePrompt(state?.lastPrompt, state?.idleState ? 'NEXT' : 'ACTIVE')
+    : buildHumanWorkPrompt({ workerId, mode: 'CONTINUE', nextStep: pickWorkerContinuePrompt(workerId, state?.lastPrompt) });
   return {
     source:'LOCAL_CONTINUE',
-    prompt:workerId==='NV02'?pickNv02ContinuePrompt(state?.lastPrompt):pickWorkerContinuePrompt(workerId,state?.lastPrompt),
+    prompt,
     jobId:'',
     issueRef:null,
     priority:null,
