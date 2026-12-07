@@ -1,0 +1,110 @@
+{
+  "mode": "ISOLATED_SYNTHETIC_PRE_REGISTERED",
+  "source": "docs/skills/learning-log/2026-12-07-owner-prompt-unity-stream-tube.md",
+  "tests": [
+    {
+      "name": "performance same outputs",
+      "pass": true
+    },
+    {
+      "name": "performance >=10x including construction",
+      "pass": true
+    },
+    {
+      "name": "performance missing key",
+      "pass": true
+    },
+    {
+      "name": "simplification same order and statuses",
+      "pass": true
+    },
+    {
+      "name": "simplification one invocation",
+      "pass": true
+    },
+    {
+      "name": "simplification isolated failure",
+      "pass": true
+    },
+    {
+      "name": "reliability zero duplicates",
+      "pass": true
+    },
+    {
+      "name": "reliability no lost unique IDs",
+      "pass": true
+    },
+    {
+      "name": "unknown baseline",
+      "pass": true
+    },
+    {
+      "name": "unauthorized stretch",
+      "pass": true
+    },
+    {
+      "name": "regression",
+      "pass": true
+    },
+    {
+      "name": "rewrite only",
+      "pass": true
+    },
+    {
+      "name": "unmeasured",
+      "pass": true
+    },
+    {
+      "name": "guarantee",
+      "pass": true
+    },
+    {
+      "name": "authorized bounded task not blocked",
+      "pass": true
+    },
+    {
+      "name": "P0 one-line format",
+      "pass": true
+    },
+    {
+      "name": "P0 reject preamble or second line",
+      "pass": true
+    }
+  ],
+  "passCount": 17,
+  "total": 17,
+  "measures": {
+    "performance": {
+      "metric": "key probes incl. construction",
+      "baseline": 95050,
+      "after": 1100,
+      "ratio": 86.4090909090909
+    },
+    "simplification": {
+      "metric": "invocations",
+      "baseline": 20,
+      "after": 1,
+      "ratio": 20
+    },
+    "reliability": {
+      "metric": "duplicate mock commits",
+      "baseline": 40,
+      "after": 0,
+      "uniqueBefore": 20,
+      "uniqueAfter": 20
+    }
+  },
+  "limits": [
+    "synthetic fixtures, deliberately chosen workloads",
+    "reference decision oracle, not runtime enforcement",
+    "no independent worker/host execution or actual TigerIQ application measurements",
+    "no generalized 10–100x claim"
+  ],
+  "fixtureBlob": "31e30ae59faa6b3465f54b98a57d7995c52bd5ad",
+  "runnerBlob": "75b4c32178ef9446df557e0fcb0c944d103bde42",
+  "runnerCommit": "c66e3eacb9eccc43074e03f4b06cfc701419c6dc",
+  "method": "Executed exported run function directly in isolated JavaScript tool after exact runner source readback; no eval, network, external packages or GitHub Actions.",
+  "status": "VALIDATED_FIXTURE_PASS_ONLY",
+  "promotionEligible": false,
+  "nextCondition": "Independent representative AI task specification/execution canary with measured comparable results and existing promotion gate; no claim of native host activation."
+}
