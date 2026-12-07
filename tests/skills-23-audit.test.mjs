@@ -9,13 +9,15 @@ test('Audit all 23 registry skills: unique IDs, valid ACTIVE/CANDIDATE separatio
   const registryPath = join(root, 'docs/skills/registry.yaml');
   const registry = parseSkillRegistry(readFileSync(registryPath, 'utf8'));
 
-  assert.equal(registry.skills.length, 23);
-  assert.equal(new Set(registry.skills.map((s) => s.id)).size, 23);
+  assert.equal(registry.skills.length, 24);
+  assert.equal(new Set(registry.skills.map((s) => s.id)).size, 24);
 
   const active = registry.skills.filter((s) => s.state === 'ACTIVE');
   const candidate = registry.skills.filter((s) => s.state === 'CANDIDATE');
-  assert.equal(active.length, 17);
+  const validated = registry.skills.filter((s) => s.state === 'VALIDATED');
+  assert.equal(active.length, 18);
   assert.equal(candidate.length, 6);
+  assert.equal(validated.length, 0);
 
   for (const s of registry.skills) {
     assert.ok(s.version && s.provenance_batch && s.source_log && s.target, `Incomplete metadata for ${s.id}`);

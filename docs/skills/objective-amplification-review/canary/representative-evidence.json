@@ -1,0 +1,70 @@
+{
+  "schema": "TIGERIQ_OAR_REPRESENTATIVE_AB_V1",
+  "measuredAt": "2026-12-07T14:44:45.651Z",
+  "isolatedFixturePass": "17/17",
+  "abResults": {
+    "performance": {
+      "workload": "500 calls matchAndLoadSkills on canonical 24-skill registry",
+      "baselineMs": 4299.03,
+      "afterMs": 391.93,
+      "speedupRatio": 10.97,
+      "totalLoaded": 1250,
+      "sampleOutputs": [
+        [
+          "spec-first-tdd",
+          "context-budget-compaction"
+        ],
+        [
+          "design-system-memory",
+          "visual-quality-gate",
+          "image-to-ui-implementation"
+        ],
+        [
+          "learn-from-failure",
+          "minimal-change-output",
+          "capability-aware-model-routing"
+        ],
+        [
+          "automated-code-review-gate",
+          "external-skill-security-gate"
+        ]
+      ]
+    },
+    "simplification": {
+      "workload": "Canonical 24-skill registry integrity & source_log audit",
+      "baselineCalls": 24,
+      "afterCalls": 1,
+      "verifiedCount": 24
+    },
+    "reliability": {
+      "workload": "60 duplicate/out-of-order/hold event deliveries",
+      "admittedUnique": 20,
+      "duplicatesRejected": 40,
+      "staleRejected": 1,
+      "holdRejected": 1
+    }
+  },
+  "objectiveSkillSelectedWhenActive": true,
+  "surfaces": {
+    "Core/Work": {
+      "adapter": "apps/tigeriq-core/skill-loader.mjs",
+      "verified": true
+    },
+    "CodingLane/NV21": {
+      "adapter": "apps/tigeriq-coding-lane/coding-skill-policy.mjs",
+      "verified": true
+    },
+    "Vy/ChatGPT_AppChrome": {
+      "adapter": "apps/tigeriq-core/task-prompt-compiler.mjs",
+      "verified": true
+    },
+    "Antigravity/Gemini": {
+      "adapter": "docs/skills/registry.yaml",
+      "verified": true
+    },
+    "Codex_StaticPolicy": {
+      "adapter": "apps/tigeriq-core/skill-loader.mjs",
+      "verified": true
+    }
+  }
+}

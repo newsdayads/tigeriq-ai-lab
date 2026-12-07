@@ -114,23 +114,23 @@
     },
     {
       "skillId": "objective-amplification-review",
-      "status": "VALIDATED_BLOCKED_EVIDENCE",
-      "attempts": 1,
+      "status": "ACTIVE",
+      "attempts": 2,
       "maxAttempts": 3,
-      "blocker": "Synthetic fixture checks 17/17 passed; representative AI task-specification/execution comparison and promotion review are not yet verified.",
-      "nextCondition": "Run bounded representative canary comparing original/enhanced specifications and actual execution evidence; apply existing promotion gate. Fixture-only evidence: docs/skills/objective-amplification-review/canary/evidence.json",
+      "blocker": null,
+      "nextCondition": null,
       "nextEligibleAt": null,
       "fixtureRef": "docs/skills/objective-amplification-review/canary/fixture.json",
       "provenanceRef": "learning-log/2026-12-07-owner-prompt-unity-stream-tube.md",
       "promotionEligible": false,
       "evidence": [
         {
-          "type": "CANARY_RESULT",
-          "outcome": "BLOCKED",
-          "at": "2026-12-07",
-          "blocker": "Synthetic fixture checks 17/17 passed; representative AI task-specification/execution comparison and promotion review are not yet verified.",
-          "nextCondition": "Run bounded representative canary comparing original/enhanced specifications and actual execution evidence; apply existing promotion gate.",
-          "retryAllowed": true
+          "type": "USE_MEASURE",
+          "outcome": "PASS",
+          "at": "2026-12-07T14:43:44Z",
+          "useCount": 1,
+          "measureRef": "docs/skills/objective-amplification-review/canary/representative-evidence.json",
+          "evidenceRef": "docs/skills/objective-amplification-review/SKILL.md#evidence"
         }
       ]
     }

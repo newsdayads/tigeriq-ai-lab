@@ -170,10 +170,11 @@ test('Owner 3D requests route to verified ACTIVE CAD skill without autoloading u
 test('all ACTIVE registry skills have canonical contract files and fields', () => {
   const registryPath = join(process.cwd(), 'docs/skills/registry.yaml');
   const registry = parseSkillRegistry(readFileSync(registryPath, 'utf8'));
-  assert.equal(registry.skills.length, 23);
+  assert.equal(registry.skills.length, 24);
   for (const id of ['frontend-engineering','backend-engineering','bounded-edge-device-observability','bounded-local-visual-inference']) {
     assert.equal(registry.skills.find((skill: Entry) => skill.id === id)?.state,'CANDIDATE');
   }
+  assert.equal(registry.skills.find((skill: Entry) => skill.id === 'objective-amplification-review')?.state,'ACTIVE');
   assert.equal(new Set(registry.skills.map((skill: Entry) => skill.id)).size, registry.skills.length);
 
   for (const skill of registry.skills) {
@@ -184,7 +185,7 @@ test('all ACTIVE registry skills have canonical contract files and fields', () =
   }
 
   const active = registry.skills.filter((skill: Entry) => skill.state === 'ACTIVE');
-  assert.equal(active.length, 17);
+  assert.equal(active.length, 18);
   const requiredHeadings = [
     '## Identity',
     '## Trigger',

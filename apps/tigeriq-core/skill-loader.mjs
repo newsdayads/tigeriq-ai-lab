@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadAgencyRoleReferences } from './agency-agent-reference.mjs';
@@ -71,25 +71,78 @@ export function parseSkillRegistry(raw) {
   return { version, skills };
 }
 
+const registryCache = new Map();
+const skillFileCache = new Map();
+const tokenSetCache = new WeakMap();
+
 export function loadSkillRegistry(registryPath = DEFAULT_REGISTRY) {
   const resolved = resolve(registryPath);
+  let st;
+  try {
+    st = statSync(resolved);
+  } catch (error) {
+    registryCache.delete(resolved);
+    throw new Error(`SKILL_REGISTRY_UNREADABLE:${error?.code || error?.message || 'UNKNOWN'}`);
+  }
+  const stamp = `${st.mtimeMs}:${st.size}`;
+  const cached = registryCache.get(resolved);
+  if (cached && cached.stamp === stamp) {
+    return cached.parsed;
+  }
   let raw;
   try {
     raw = readFileSync(resolved, 'utf8');
   } catch (error) {
+    registryCache.delete(resolved);
     throw new Error(`SKILL_REGISTRY_UNREADABLE:${error?.code || error?.message || 'UNKNOWN'}`);
   }
-  return parseSkillRegistry(raw);
+  const parsed = parseSkillRegistry(raw);
+  registryCache.set(resolved, { stamp, parsed });
+  return parsed;
+}
+
+function readSkillContentCached(filePath) {
+  let st;
+  try {
+    st = statSync(filePath);
+  } catch {
+    skillFileCache.delete(filePath);
+    return { status: 'MISSING' };
+  }
+  const stamp = `${st.mtimeMs}:${st.size}`;
+  const cached = skillFileCache.get(filePath);
+  if (cached && cached.stamp === stamp) {
+    return cached.result;
+  }
+  let content;
+  try {
+    content = readFileSync(filePath, 'utf8').trim();
+  } catch {
+    skillFileCache.delete(filePath);
+    return { status: 'UNREADABLE' };
+  }
+  const result = content ? { status: 'OK', content, chars: content.length, bytes: Buffer.byteLength(content, 'utf8') } : { status: 'EMPTY' };
+  skillFileCache.set(filePath, { stamp, result });
+  return result;
 }
 
 function tokens(value) {
   return new Set((String(value || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(token => token.length >= 3 || token === '3d' || token === 'vẽ'));
 }
 
-function relevanceScore(objective, skill) {
-  const query = tokens(objective);
+function getSkillTokens(skill) {
+  let set = tokenSetCache.get(skill);
+  if (!set) {
+    set = tokens([skill.id, skill.title, skill.target, skill.summary, skill.triggers].filter(Boolean).join(' '));
+    tokenSetCache.set(skill, set);
+  }
+  return set;
+}
+
+function relevanceScore(objective, skill, queryTokens = null) {
+  const query = queryTokens || tokens(objective);
   if (!query.size) return 0;
-  const metadata = tokens([skill.id, skill.title, skill.target, skill.summary, skill.triggers].filter(Boolean).join(' '));
+  const metadata = getSkillTokens(skill);
   let score = 0;
   for (const token of query) if (metadata.has(token)) score += 1;
   const normalizedObjective = String(objective || '').toLowerCase();
@@ -121,9 +174,10 @@ export function matchAndLoadSkills(objectiveText = '', options = {}) {
   const registry = loadSkillRegistry(registryPath);
   const skipped = [];
 
+  const queryTokens = tokens(objectiveText);
   const ranked = registry.skills
     .filter(skill => skill.state === 'ACTIVE')
-    .map(skill => ({ skill, score: relevanceScore(objectiveText, skill) }))
+    .map(skill => ({ skill, score: relevanceScore(objectiveText, skill, queryTokens) }))
     .filter(item => item.score > 0)
     .sort((a, b) => b.score - a.score || a.skill.id.localeCompare(b.skill.id));
 
@@ -161,23 +215,20 @@ export function matchAndLoadSkills(objectiveText = '', options = {}) {
       continue;
     }
     const path = join(baseDir, skill.id, 'SKILL.md');
-    if (!existsSync(path)) {
+    const fileRes = readSkillContentCached(path);
+    if (fileRes.status === 'MISSING') {
       skipped.push({ id: skill.id, reason: 'MISSING_SKILL_FILE' });
       continue;
     }
-    let content;
-    try {
-      content = readFileSync(path, 'utf8').trim();
-    } catch {
+    if (fileRes.status === 'UNREADABLE') {
       skipped.push({ id: skill.id, reason: 'UNREADABLE_SKILL_FILE' });
       continue;
     }
-    if (!content) {
+    if (fileRes.status === 'EMPTY') {
       skipped.push({ id: skill.id, reason: 'EMPTY_SKILL_FILE' });
       continue;
     }
-    const chars = content.length;
-    const bytes = Buffer.byteLength(content, 'utf8');
+    const { content, chars, bytes } = fileRes;
     if (chars > skillBudget - totalChars) {
       skipped.push({ id: skill.id, reason: 'CONTEXT_BUDGET' });
       continue;
