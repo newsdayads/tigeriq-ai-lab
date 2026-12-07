@@ -8,7 +8,7 @@
 - Target: owner-interface/task specification. No new executable tool or authority.
 
 ## Trigger
-Apply to a bounded goal with material optimization potential (latency, cost/token, complexity, reliability, manual work). Do not impose on routine small edits, fixed acceptance, or urgent safety fixes. Until ACTIVE, use only for explicitly authorized validation; do not auto-load.
+Owner 2026-12-07: system-wide applicability across Vy, all eligible AI employees, Antigravity, Codex, Work and Core-managed tasks after promotion, only when a bounded goal has material optimization potential (latency, cost/token, complexity, reliability, manual work). No unconditional loading for routine work. Do not impose on routine small edits, fixed acceptance, or urgent safety fixes. Until ACTIVE, use only for explicitly authorized validation; do not auto-load.
 
 ## Input
 Original authorized objective, source revision, current evidence, measurable baseline or UNKNOWN, invariants and non-goals. Reuse the existing canonical registry and task scope.
@@ -35,7 +35,7 @@ No unverified guarantee, no arbitrary 10x on risk or privileged action, no new s
 If authorization/baseline is missing, use bounded read-only measurement or report gap; do not silently run a broader target.
 
 ## Acceptance
-Architecture and dedupe checks; fixture pre-registration; three bounded A/B task-spec and implementation outcomes (performance, simplification, reliability); adversarial guardrails (unknown baseline, unsafe stretch, regression, rewrite-only, format, no guarantee); actual comparable measurements; independent applicable review and promotion-queue acceptance before ACTIVE. Synthetic fixtures prove only their own cases, not generalized improvement or worker-host activation. Resume using this file, fixture and evidence; no replay of chat.
+Architecture and dedupe checks; fixture pre-registration; three bounded A/B task-spec and implementation outcomes (performance, simplification, reliability); adversarial guardrails (unknown baseline, unsafe stretch, regression, rewrite-only, format, no guarantee); actual comparable measurements; independent applicable review and promotion-queue acceptance before ACTIVE. Synthetic fixtures prove only their own cases, not generalized improvement or worker-host activation. System-wide rollout gate: after representative A/B and registry promotion, reuse the canonical Loader/registry and existing platform-specific adapters, test actual skill selection and behavioral output for each authorized surface (Vy/ChatGPT, Work, Gemini/Antigravity, Codex and Core workers as available); record source revision, selected skill, baseline/after evidence, permission invariants and PASS/UNVERIFIED per surface. Do not assert system-wide live application until every in-scope surface has evidence. No automatic changes to native hosts; no new bootstrap or registry. Antigravity may study and run isolated, authorized representative validation while VALIDATED; do not install or auto-load as ACTIVE. Resume using this file, fixture and evidence; no replay of chat.
 
 ## Evidence
 - [Pre-registered fixture](canary/fixture.json), [reproducible runner](canary/run.mjs), [executed result](canary/evidence.json): 17/17 isolated checks; three synthetic workload metrics. Not a representative AI worker outcome or promotion PASS.
