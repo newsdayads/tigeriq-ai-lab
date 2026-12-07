@@ -1,7 +1,7 @@
 version: 1
 owner_issue: 859
 parent_issue: 822
-updated: 2026-12-06
+updated: 2026-12-07
 source_catalog:
   batch_id: owner-video-lessons-2026-09-18
   source_type: chatgpt_attachment
@@ -263,3 +263,13 @@ skills:
     target: local-vision-evaluation
     triggers: "offline image video object recognition camera model benchmark"
     summary: "Compare existing local models on synthetic or consented object-classification fixtures with accuracy, latency, resource and privacy evidence. No face identification, new surveillance, cloud upload or installation without gates."
+
+  - id: objective-amplification-review
+    title: Objective Amplification Review
+    state: CANDIDATE
+    version: 0.1.0
+    provenance_batch: owner-prompt-unity-stream-tube-2026-12-07
+    source_log: learning-log/2026-12-07-owner-prompt-unity-stream-tube.md
+    target: owner-interface
+    triggers: "objective improvement stretch target benchmark prompt rewrite be-delusional"
+    summary: "Identify implied ceiling, test a higher measurable target, retain hard invariants and objective proof, then present a rewritten task for review without silently expanding scope or claiming guaranteed gains."
