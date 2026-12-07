@@ -737,7 +737,7 @@ def self_test():
             raise AssertionError(f"unicode_path_positive: expected PASS, got {unicode_path_outcome!r}")
         results["unicode_path_positive"]="ACCEPTED_AS_EXPECTED"
         unicode_path_local_only=unicode_path_fixture("unicode_path_local_only","README.md",local_only=True)
-        unicode_path_mismatch=unicode_path_fixture("unicode_path_mismatch","shadow.md")
+        unicode_path_mismatch=unicode_path_fixture("unicode_path_mismatch","shadow.md",local_only=True)
 
         size_underflow=mutated("declared_size_underflow",change=lambda x:x.update({"README.md":b"A"*(1024*1024)}),refresh=True,compression=zipfile.ZIP_STORED)
         prefix_crc=zlib.crc32(b"A"*1024) & 0xffffffff
