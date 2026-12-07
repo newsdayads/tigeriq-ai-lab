@@ -1,0 +1,41 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "88f7ec202013",
+  "strategy": "manual-commit",
+  "branch": "feat/oar-ab-promote",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "apps/tigeriq-core/agency-agent-reference.mjs",
+    "apps/tigeriq-core/skill-loader.mjs",
+    "docs/skills/objective-amplification-review/SKILL.md",
+    "docs/skills/objective-amplification-review/canary/representative-ab.mjs",
+    "docs/skills/objective-amplification-review/canary/representative-evidence.json",
+    "docs/skills/promotion-queue.json",
+    "docs/skills/registry.yaml",
+    "tests/core-skill-loader.test.ts",
+    "tests/objective-amplification-review.test.mjs",
+    "tests/skills-23-audit.test.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/88/f7ec202013/0/metadata.json",
+      "transcript": "/88/f7ec202013/0/full.jsonl",
+      "content_hash": "/88/f7ec202013/0/content_hash.txt",
+      "prompt": "/88/f7ec202013/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 115,
+    "layers": {
+      "betterleaks": 14,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 31,
+      "credentialed_uri": 1,
+      "entropy": 72,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
