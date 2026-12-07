@@ -703,7 +703,7 @@ def self_test():
                     out.writestr(info,body)
             if local_only:
                 raw=bytearray(open(path,"rb").read())
-                pos=raw.find(b"PK\\x01\\x02")
+                pos=raw.find(b"PK\x01\x02")
                 while pos >= 0:
                     name_len,extra_len,comment_len=struct.unpack_from("<HHH",raw,pos+28)
                     name_start=pos+46
@@ -712,12 +712,12 @@ def self_test():
                         extra_start=name_start+name_len
                         del raw[extra_start:extra_start+extra_len]
                         struct.pack_into("<H",raw,pos+30,0)
-                        eocd=raw.rfind(b"PK\\x05\\x06")
+                        eocd=raw.rfind(b"PK\x05\x06")
                         if eocd < 0: raise AssertionError("Unicode Path fixture EOCD not found")
                         cd_size=struct.unpack_from("<I",raw,eocd+12)[0]
                         struct.pack_into("<I",raw,eocd+12,cd_size-extra_len)
                         break
-                    pos=raw.find(b"PK\\x01\\x02",pos+46+name_len+extra_len+comment_len)
+                    pos=raw.find(b"PK\x01\x02",pos+46+name_len+extra_len+comment_len)
                 else:
                     raise AssertionError("Unicode Path central entry not found")
                 open(path,"wb").write(raw)
