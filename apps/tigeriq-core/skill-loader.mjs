@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadAgencyRoleReferences } from './agency-agent-reference.mjs';
 import { scopedSkillLearningProfile } from './skill-effectiveness.mjs';
+import { compactMicroSkillContent } from './token-economizer.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DEFAULT_REGISTRY = join(REPO_ROOT, 'docs', 'skills', 'registry.yaml');
@@ -228,7 +229,10 @@ export function matchAndLoadSkills(objectiveText = '', options = {}) {
       skipped.push({ id: skill.id, reason: 'EMPTY_SKILL_FILE' });
       continue;
     }
-    const { content, chars, bytes } = fileRes;
+    const rawContent = fileRes.content;
+    const content = options.compact ? compactMicroSkillContent(skill, rawContent, options.microSkillMaxChars || 420) : rawContent;
+    const chars = content.length;
+    const bytes = Buffer.byteLength(content, 'utf8');
     if (chars > skillBudget - totalChars) {
       skipped.push({ id: skill.id, reason: 'CONTEXT_BUDGET' });
       continue;

@@ -50,12 +50,12 @@ skills:
   - id: context-budget-compaction
     title: Context Budget and Compaction
     state: ACTIVE
-    version: 1.0.0
+    version: 1.1.0
     provenance_batch: owner-video-lessons-2026-09-18
-    source_log: learning-log/2026-09-18-owner-video-lessons.md
+    source_log: learning-log/2026-12-09-token-economizer-core.md
     target: core-context-routing
-    triggers: context history prompt token compact headroom manager
-    summary: Filter irrelevant context, reserve headroom, compact milestones and resume from durable references.
+    triggers: context history prompt token compact headroom manager economizer micro-skill pruning
+    summary: Filter irrelevant context, reserve headroom, measure token telemetry, compact micro-skills/prompts, and observe unused MCP tools before pruning.
 
   - id: spec-first-tdd
     title: SPEC-First and TDD When Appropriate

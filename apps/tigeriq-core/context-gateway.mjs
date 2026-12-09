@@ -1,3 +1,5 @@
+import { estimateTokens } from './token-economizer.mjs';
+
 const DEFAULT_BUDGET_BYTES=8000;
 const DEFAULT_HEADROOM_BYTES=2000;
 const MAX_HISTORY_ITEMS=8;
@@ -133,19 +135,25 @@ export function buildManagerHistoryContext(history,options={}){
     droppedCount=rows.length;
     truncatedCount=0;
   }
+  const bytesAfter=byteLength(text);
+  const tokensBefore=estimateTokens(rows);
+  const tokensAfter=estimateTokens(text);
   return {
     text,
     metrics:{
       itemsIn:rows.length,
       itemsOut:accepted.length,
       bytesBefore,
-      bytesAfter:byteLength(text),
+      bytesAfter,
+      tokensBefore,
+      tokensAfter,
+      tokensSaved:Math.max(0,tokensBefore-tokensAfter),
       budgetBytes,
       headroomBytes,
       effectiveBudgetBytes,
       droppedCount,
       truncatedCount,
-      reductionBytes:Math.max(0,bytesBefore-byteLength(text)),
+      reductionBytes:Math.max(0,bytesBefore-bytesAfter),
     }
   };
 }
