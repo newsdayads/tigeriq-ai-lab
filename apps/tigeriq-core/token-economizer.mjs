@@ -52,9 +52,11 @@ export function extractUsageTokens(body, promptText = '', outputText = '') {
   };
 }
 
+const MANDATORY_RULE_RE = /\b(must|never|always|required|fail[- ]closed|hard[- ]gate|do not|cannot|bắt buộc|cấm|không được|tuyệt đối)\b/i;
+
 /**
- * Compresses a SKILL.md into a bounded micro-skill summary (id, version, core rules, target)
- * so tight/routine context budgets avoid loading multi-kilobyte markdown bodies.
+ * Compresses a SKILL.md into a bounded micro-skill summary while preserving
+ * all mandatory safety/gate rules intact (never dropping mandatory invariants).
  */
 export function compactMicroSkillContent(skill, rawContent, maxChars = 420) {
   const cap = Math.max(160, Number(maxChars) || 420);
@@ -63,19 +65,42 @@ export function compactMicroSkillContent(skill, rawContent, maxChars = 420) {
   const summary = String(skill?.summary || '').replace(/\s+/g, ' ').trim();
   const target = skill?.target ? `target=${skill.target}` : '';
 
-  const bullets = String(rawContent || '')
+  const lines = String(rawContent || '')
     .replace(/\r/g, '')
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => /^([-*]|\d+\.)\s+/.test(line) && line.length > 6)
-    .map((line) => line.replace(/^([-*]|\d+\.)\s+/, '- ').replace(/\s+/g, ' '))
-    .slice(0, 3);
+    .filter((line) => line.length > 6 && !line.startsWith('#'));
+
+  const mandatoryRules = [];
+  const advisoryBullets = [];
+  const seen = new Set();
+
+  for (const line of lines) {
+    const normalized = line.replace(/^([-*]|\d+\.)\s+/, '- ').replace(/\s+/g, ' ');
+    if (seen.has(normalized)) continue;
+    if (MANDATORY_RULE_RE.test(normalized)) {
+      seen.add(normalized);
+      mandatoryRules.push(normalized.startsWith('- ') ? normalized : `- ${normalized}`);
+    } else if (/^([-*]|\d+\.)\s+/.test(line) && advisoryBullets.length < 3) {
+      seen.add(normalized);
+      advisoryBullets.push(normalized);
+    }
+  }
 
   const header = `[MICRO-SKILL ${id} v${version}${target ? ` | ${target}` : ''}]`;
-  const parts = [header, ...(summary ? [summary] : []), ...bullets];
-  const joined = parts.join('\n');
-  if (joined.length <= cap) return joined;
-  return `${joined.slice(0, Math.max(0, cap - 3)).trimEnd()}...`;
+  const mandatoryBlock = [header, ...(summary ? [summary] : []), ...mandatoryRules].join('\n');
+  if (!advisoryBullets.length || mandatoryBlock.length >= cap) {
+    return mandatoryBlock;
+  }
+
+  const parts = [mandatoryBlock];
+  let currentLen = mandatoryBlock.length;
+  for (const bullet of advisoryBullets) {
+    if (currentLen + 1 + bullet.length > cap) break;
+    parts.push(bullet);
+    currentLen += 1 + bullet.length;
+  }
+  return parts.join('\n');
 }
 
 /**
@@ -241,6 +266,8 @@ export function evaluatePairedAB(pairs, minPairs = 20) {
   let baseAccepted = 0;
   let candidateAccepted = 0;
   let regressions = 0;
+  let providerVerifiedPairs = 0;
+  let estimatedPairs = 0;
 
   for (const p of pairs) {
     if (!p || typeof p.id !== 'string' || !p.id.trim() || ids.has(p.id) || !p.workload || !p.model || !p.catalogRevision || !p.acceptanceRevision) {
@@ -261,6 +288,8 @@ export function evaluatePairedAB(pairs, minPairs = 20) {
       }
       receipts.add(x.evidenceRef);
     }
+    if (a.usageSource === 'provider_usage' && b.usageSource === 'provider_usage') providerVerifiedPairs += 1;
+    else estimatedPairs += 1;
     baseline += a.totalTokens;
     candidate += b.totalTokens;
     if (!Number.isSafeInteger(baseline) || !Number.isSafeInteger(candidate)) return { status: 'INVALID' };
@@ -272,8 +301,15 @@ export function evaluatePairedAB(pairs, minPairs = 20) {
   const baselinePerAccepted = baseline / baseAccepted;
   const candidatePerAccepted = candidate / candidateAccepted;
   const saving = 1 - candidatePerAccepted / baselinePerAccepted;
+  const savingKind = estimatedPairs === 0
+    ? 'MEASURED_PROVIDER_TOKENS'
+    : (providerVerifiedPairs === 0 ? 'ESTIMATED_PAYLOAD_TOKENS' : 'MIXED');
   return {
     status: regressions === 0 && candidateAccepted >= baseAccepted && saving >= 0.15 ? 'TARGET_MET' : 'TARGET_NOT_MET',
+    savingKind,
+    estimatedOnly: providerVerifiedPairs === 0,
+    providerVerifiedPairs,
+    estimatedPairs,
     pairs: pairs.length,
     baseAccepted,
     candidateAccepted,

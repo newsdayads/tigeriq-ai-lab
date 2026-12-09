@@ -2,7 +2,7 @@
 
 ## Identity
 - ID: context-budget-compaction
-- Version: 1.0.0
+- Version: 1.1.0
 - State: ACTIVE
 - Target: core-context-routing
 - Provenance: registry.yaml; #886
@@ -35,8 +35,10 @@ Use the existing Context Gateway implementation. Output a bounded context block 
 
 ## Evidence
 - apps/tigeriq-core/context-gateway.mjs
+- apps/tigeriq-core/token-economizer.mjs
 - apps/tigeriq-core/core.mjs
 - tests/core-context-gateway.test.ts
+- tests/token-economizer-core.test.mjs
 
 ## Fallback
 On compaction failure, use an empty history block while preserving non-compactable goal/acceptance/guardrail context.

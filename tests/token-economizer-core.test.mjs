@@ -70,14 +70,17 @@ test('extractUsageTokens prefers native provider usage and falls back cleanly', 
 test('compactMicroSkillContent and cavemanCompactPrompt preserve key rules while reducing size', () => {
   const raw = [
     '# Skill Title',
-    '- Rule 1: Always verify exact commit SHA before merge.',
-    '- Rule 2: Never bypass security gates.',
-    '- Rule 3: Keep diff minimal and scoped.',
-    'Please note that you should always remember to include detailed evidence in every single step of the workflow.',
+    '- Advisory 1: Prefer concise summary.',
+    '- Advisory 2: Include file references.',
+    '- Advisory 3: Keep formatting clean.',
+    '- Advisory 4: Avoid extra prose.',
+    '## Safety',
+    'Do not preload full chat history. NEVER bypass security gates. CẤM vượt quyền ghi.',
   ].join('\n');
-  const micro = compactMicroSkillContent({ id: 'test-skill', version: '1.0.0', target: 'core', summary: 'Verify SHA and keep diff minimal.' }, raw, 320);
+  const micro = compactMicroSkillContent({ id: 'test-skill', version: '1.0.0', target: 'core', summary: 'Verify SHA and keep diff minimal.' }, raw, 260);
   assert.match(micro, /\[MICRO-SKILL test-skill v1\.0\.0 \| target=core\]/);
-  assert.match(micro, /Rule 1: Always verify exact commit SHA/);
+  assert.match(micro, /NEVER bypass security gates/);
+  assert.match(micro, /CẤM vượt quyền ghi/);
 
   const caveman = cavemanCompactPrompt('Please note that   you must check `apps/tigeriq-core/core.mjs`.\n\n\n\nVui lòng lưu ý rằng giữ nguyên gate.');
   assert.equal(caveman, 'you must check `apps/tigeriq-core/core.mjs`.\n\ngiữ nguyên gate.');
@@ -186,6 +189,8 @@ test('>=20 real paired TigerIQ workloads achieve >=15% token reduction with 0 qu
     regressions: evaluation.regressions,
   }));
   assert.equal(evaluation.status, 'TARGET_MET');
+  assert.equal(evaluation.savingKind, 'ESTIMATED_PAYLOAD_TOKENS');
+  assert.equal(evaluation.estimatedOnly, true);
   assert.equal(evaluation.pairs, 20);
   assert.equal(evaluation.regressions, 0);
   assert.ok(evaluation.saving >= 0.15, `Expected >=15% saving, got ${(evaluation.saving * 100).toFixed(2)}%`);
