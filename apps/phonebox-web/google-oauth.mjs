@@ -1,17 +1,19 @@
 import crypto from 'node:crypto';
 const ORIGIN='https://phonebox.tigeriq.io.vn';
 const COOKIE='__Host-pbgoogle-nonce';
+const BOX_ORIGIN='https://boxphone.tigeriq.io.vn';
+const BOX_COOKIE='__Host-boxphone-google-nonce';
 const GOOGLE_JWKS='https://www.googleapis.com/oauth2/v3/certs';
 const OWNER='newsdayads@gmail.com';
 function equal(a,b){const x=Buffer.from(String(a||'')),y=Buffer.from(String(b||''));return x.length>0&&x.length===y.length&&crypto.timingSafeEqual(x,y)}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function cookieValue(req,name){return String(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(name+'='))?.slice(name.length+1)||''}
-function sign(payload,key){return crypto.createHmac('sha256',key).update('phonebox-gis:'+payload).digest('base64url')}
-function validatedNonce(req,key){
-  const cookie=cookieValue(req,COOKIE),dot=cookie.indexOf('.');
+function sign(payload,key,domain='phonebox-gis:'){return crypto.createHmac('sha256',key).update(domain+payload).digest('base64url')}
+function validatedNonce(req,key,cookieName=COOKIE,domain='phonebox-gis:'){
+  const cookie=cookieValue(req,cookieName),dot=cookie.indexOf('.');
   if(dot<1)return null;
   const payload=cookie.slice(0,dot);
-  if(!equal(cookie.slice(dot+1),sign(payload,key)))return null;
+  if(!equal(cookie.slice(dot+1),sign(payload,key,domain)))return null;
   try{const data=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));
     return typeof data.nonce==='string'&&data.nonce.length>=24&&Number.isInteger(data.issued)&&
       data.issued<Date.now()+30000&&data.issued>Date.now()-300000?data.nonce:null;
@@ -30,15 +32,18 @@ function jwtParts(idToken){
   if(header.alg!=='RS256'||typeof header.kid!=='string')throw Error('JWT_ALGORITHM_DENIED');
   return {header,claims,content:p[0]+'.'+p[1],signature:Buffer.from(p[2],'base64url')};
 }
-function makeGoogleOAuth(config,{fetchImpl=fetch,jwksUrl=GOOGLE_JWKS}={}){
+function createGoogleOAuth(config,{fetchImpl=fetch,jwksUrl=GOOGLE_JWKS}={},box=false){
   if(!/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(config?.clientId||'')||
      config?.ownerEmail!==OWNER||!(/^[a-f0-9]{64,}$/.test(config.sessionKey||'')))
     throw Error('PHONEBOX_GOOGLE_AUTH_NOT_CONFIGURED');
   const expectedOrigin=config.origin||ORIGIN;
-  if(![ORIGIN,'https://pc01.tigeriq.io.vn'].includes(expectedOrigin))
+  if(!(box ? expectedOrigin===BOX_ORIGIN : [ORIGIN,'https://pc01.tigeriq.io.vn'].includes(expectedOrigin)))
     throw Error('INVALID_GOOGLE_OWNER_ORIGIN');
-  const loginTitle=expectedOrigin===ORIGIN?'PhoneBox — PC01':'PC01 — Theo dõi';
-  const loginDescription=expectedOrigin===ORIGIN?
+  const cookieName=box?BOX_COOKIE:COOKIE;
+  const domain=box?'boxphone-gis-v1:':'phonebox-gis:';
+  const issuedNonces=new Map();
+  const loginTitle=box?'BoxPhone Online':expectedOrigin===ORIGIN?'PhoneBox — PC01':'PC01 — Theo dõi';
+  const loginDescription=box?'Đăng nhập Owner để sử dụng BoxPhone.':expectedOrigin===ORIGIN?
     'Đăng nhập bằng newsdayads@gmail.com để điều khiển PhoneBox gốc.':
     'Đăng nhập bằng newsdayads@gmail.com để xem trạng thái PC01.';
   const key=Buffer.from(config.sessionKey,'hex');
@@ -72,7 +77,14 @@ function makeGoogleOAuth(config,{fetchImpl=fetch,jwksUrl=GOOGLE_JWKS}={}){
   return {
     configured:true,
     login(req,res){
+      if(box){
+        if(req.method!=='GET'||req.headers.host!=='boxphone.tigeriq.io.vn')return deny(res,403,'Host denied');
+        const now=Date.now();
+        for(const [nonce,expires] of issuedNonces)if(expires<=now)issuedNonces.delete(nonce);
+        if(issuedNonces.size>=512)return deny(res,429,'Login capacity reached');
+      }
       const nonce=crypto.randomBytes(22).toString('base64url');
+      if(box)issuedNonces.set(nonce,Date.now()+300000);
       const payload=Buffer.from(JSON.stringify({nonce,issued:Date.now()})).toString('base64url');
       const jsNonce=crypto.randomBytes(18).toString('base64url');
       const body=[
@@ -88,7 +100,7 @@ function makeGoogleOAuth(config,{fetchImpl=fetch,jwksUrl=GOOGLE_JWKS}={}){
         '<script nonce="'+jsNonce+'">async function phoneboxGoogle(token){try{const r=await fetch("/__auth/google/credential",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({credential:token.credential})});if(!r.ok){const info=await r.json().catch(()=>({}));throw Error(info.code||"G99")}location.replace("/")}catch(e){const code=String(e.message||"G99");document.getElementById("error").textContent=code==="G07_OTHER_GOOGLE_ACCOUNT"?"Tài khoản Google này chưa được cấp quyền ("+code+")":code==="G09_LOGIN_COOKIE"?"Phiên đăng nhập hết hạn. Tải lại trang rồi thử lại ("+code+")":"Đăng nhập chưa thành công ("+code+")."}}</script>',
         '<script src="https://accounts.google.com/gsi/client" async defer></script></html>'
       ].join('');
-      res.setHeader('Set-Cookie',COOKIE+'='+payload+'.'+sign(payload,key)+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=300');
+      res.setHeader('Set-Cookie',cookieName+'='+payload+'.'+sign(payload,key,domain)+'; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=300');
       res.setHeader('Content-Security-Policy',
         "default-src 'none'; script-src 'nonce-"+jsNonce+"' https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; style-src 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://*.googleusercontent.com; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
@@ -101,13 +113,18 @@ function makeGoogleOAuth(config,{fetchImpl=fetch,jwksUrl=GOOGLE_JWKS}={}){
           'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
         res.end(JSON.stringify({error:'Google sign-in request not accepted',code}));
       }
-      if(req.method!=='POST'||req.headers.origin!==expectedOrigin||
+      if(req.method!=='POST'||(box&&req.headers.host!=='boxphone.tigeriq.io.vn')||req.headers.origin!==expectedOrigin||
          req.headers['sec-fetch-site']==='cross-site')
         return rejectEarly(403,'G08_ORIGIN');
       if(!String(req.headers['content-type']||'').startsWith('application/json'))
         return rejectEarly(415,'G10_CONTENT_TYPE');
-      const nonce=validatedNonce(req,key);
+      const nonce=validatedNonce(req,key,cookieName,domain);
       if(!nonce)return rejectEarly(403,'G09_LOGIN_COOKIE');
+      if(box){
+        const expires=issuedNonces.get(nonce);
+        if(!expires||expires<=Date.now())return rejectEarly(403,'G09_LOGIN_COOKIE');
+        issuedNonces.delete(nonce); // consume synchronously, before body read or JWKS await
+      }
       try{
         let body='';
         for await(const part of req){
@@ -119,7 +136,7 @@ function makeGoogleOAuth(config,{fetchImpl=fetch,jwksUrl=GOOGLE_JWKS}={}){
         setAdminSession(res);
         const prev=res.getHeader('Set-Cookie');
         res.setHeader('Set-Cookie',[...(Array.isArray(prev)?prev:[prev].filter(Boolean)),
-          COOKIE+'=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0']);
+          cookieName+'=; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=0']);
         res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
         res.end('{"authorized":true}');
       }catch(e){
@@ -138,4 +155,7 @@ function makeGoogleOAuth(config,{fetchImpl=fetch,jwksUrl=GOOGLE_JWKS}={}){
     }
   };
 }
-export {makeGoogleOAuth};
+// Existing callers cannot opt into BoxPhone by changing origin alone.
+function makeGoogleOAuth(config,options){return createGoogleOAuth(config,options,false)}
+function makeBoxPhoneGoogleOAuth(config,options){return createGoogleOAuth(config,options,true)}
+export {makeGoogleOAuth,makeBoxPhoneGoogleOAuth};

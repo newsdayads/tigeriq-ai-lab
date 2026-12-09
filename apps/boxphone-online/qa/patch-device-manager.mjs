@@ -1,0 +1,58 @@
+import {createHash} from 'node:crypto';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
+
+// Only for the isolated BoxPhone candidate based on upstream v2.2.5.
+// Never modify the installed application or relax ADB authorization.
+const expected='f31d8c05c42af0a3d70e334d71f75a487abcb3f0';
+const hash=b=>createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex');
+export function patchDeviceManager(bytes){
+  if(!Buffer.isBuffer(bytes)||hash(bytes)!==expected)throw Error('UPSTREAM_BLOB_MISMATCH');
+  let source=bytes.toString('utf8');
+  const replace=(from,to)=>{
+    if(source.split(from).length!==2)throw Error('PATCH_ANCHOR_MISMATCH');
+    source=source.replace(from,()=>to);
+  };
+  const removeRange=(start,end)=>{
+    const a=source.indexOf(start),b=source.indexOf(end,a);
+    if(a<0||b<a||source.indexOf(start,a+1)>=0)throw Error('PATCH_RANGE_MISMATCH');
+    source=source.slice(0,a)+source.slice(b);
+  };
+  replace('    readonly Dispatcher ui;',`    readonly Dispatcher ui;
+    readonly string? boxPhoneUsbAddr = SingleAddr;
+    bool BoxPhoneUsbTarget(string addr) =>
+        boxPhoneUsbAddr != null && Regex.IsMatch(boxPhoneUsbAddr, @"\\A[A-Za-z0-9]{6,64}\\z") &&
+        !AdbClient.IsWifiSerial(boxPhoneUsbAddr) &&
+        string.Equals(addr, boxPhoneUsbAddr, StringComparison.Ordinal);
+`);
+  replace('    public void Start()\n    {',`    public void Start()
+    {
+        if (boxPhoneUsbAddr == null || !BoxPhoneUsbTarget(boxPhoneUsbAddr))
+            throw new InvalidOperationException("BOXPHONE_SINGLE_USB_REQUIRED");`);
+  replace('        if (SingleAddr != null) list = list.Where(x => IsSingleTarget(x.Addr)).ToList();',
+    `        // Exact, unique, already-authorized USB transport; never heal or attach recovery.
+        list = list.Where(x => BoxPhoneUsbTarget(x.Addr) && x.State == "device").ToList();
+        if (list.Count != 1) list = [];`);
+  replace('    async Task ProbeAsync(string addr)\n    {','    async Task ProbeAsync(string addr)\n    {\n        if (!BoxPhoneUsbTarget(addr)) return;');
+  replace('            var hwId = ResolveId(', `            // Reject unexpected SDK/model/root before any device registration or automatic action.
+            if (type != "usb" || !BoxPhoneUsbTarget(addr) ||
+                !int.TryParse(lines.ElementAtOrDefault(4), out var boxSdk) || boxSdk is not (26 or 27) ||
+                !(lines.ElementAtOrDefault(1)?.StartsWith("SM-G930", StringComparison.OrdinalIgnoreCase) == true ||
+                  lines.ElementAtOrDefault(1)?.StartsWith("SM-G935", StringComparison.OrdinalIgnoreCase) == true) ||
+                !lines.Contains("SU=") || !lines.Contains("UID=2000") || !lines.Contains("BOOT=1")) return;
+            var hwId = ResolveId(`);
+  // Remove the entire automatic privilege persistence, LAN, autoboot, keyboard
+  // and power-setting block from this candidate, even if config changes.
+  removeRange('            if (type == "wifi" && Store.Settings.LanAuto)','            ChooseTransport(d);');
+  replace('    bool TryHealViaXwdb(string addr)\n    {','    bool TryHealViaXwdb(string addr)\n    {\n        if (boxPhoneUsbAddr != null) return false;');
+  replace('        infoTimer.Start(); wifiTimer.Start();','        infoTimer.Start(); // no WiFi reconnect or LAN discovery timer');
+  replace('        if (Store.Settings.LanAuto) _ = Task.Delay(4000).ContinueWith(_ => ui.BeginInvoke(() => _ = LanDiscoverAsync()), TaskScheduler.Default);','        // no automatic LAN discovery');
+  source=source.replaceAll('PowerOn = s.PowerOnConnect','PowerOn = false');
+  replace('if (Store.Settings.ScreenOffOnConnect) { await Task.Delay(600); sess.Send(ControlMessages.DisplayPower(false)); }','// no automatic display power change');
+  return source;
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  if(process.argv.length!==4||process.argv[2]===process.argv[3])throw Error('USE_DISTINCT_INPUT_OUTPUT');
+  const output=patchDeviceManager(readFileSync(process.argv[2]));
+  writeFileSync(process.argv[3],output,{flag:'wx'});
+}
