@@ -8,6 +8,7 @@ import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import pg from 'pg';
 import { z } from 'zod';
 import { authorizeVerifiedTool } from './pc-operator-oauth-policy.mjs';
+import { observeMcpToolCall } from './token-economizer.mjs';
 import { executePcAction } from '../openclaw-tigeriq-runtime/operator.mjs';
 import {
   acquireSharedResourceLease,
@@ -434,6 +435,8 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
   const authorizedTools = {
     tool(name, description, schema, handler) {
       server.tool(name, description, schema, async (args = {}) => {
+        const sessionId = verifiedPrincipal?.sub || verifiedPrincipal?.client_id || 'local';
+        const argsBytes = Buffer.byteLength(JSON.stringify(args || {}), 'utf8');
         if (verifiedPrincipal) {
           const decision = authorizeVerifiedTool({ verifiedPrincipal, toolName: name, issuerUrl, resourceUrl });
           if (!decision.ok) return mcpReply({
@@ -445,7 +448,11 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
         if (requiresAuth && !allowMutation) return mcpReply({
           ok: false, action: name, reason: 'MCP_EXISTING_AUTH_REQUIRED',
         });
-        if (!isMutating) return handler(args);
+        if (!isMutating) {
+          const res = await handler(args);
+          observeMcpToolCall({ toolName: name, sessionId, argsBytes, resultBytes: Buffer.byteLength(JSON.stringify(res || {}), 'utf8') });
+          return res;
+        }
         // All mutations share the existing NV06 PC01 operator resource.
         // A new bearer request is not an exclusive Core lease.
         const db = leaseDb === undefined ? existingCoreLeaseDb() : leaseDb;
@@ -481,6 +488,7 @@ export function registerPcOperatorTools(server, executePcActionImpl = executePcA
             }, 30000);
             timer.unref?.();
             reply = await handler(args);
+            observeMcpToolCall({ toolName: name, sessionId, argsBytes, resultBytes: Buffer.byteLength(JSON.stringify(reply || {}), 'utf8') });
             const stillOwned = await leaseApi.heartbeat(db, {
               resourceId: lease.resource_id, leaseToken: lease.lease_token, ttlMs: 600000,
             });

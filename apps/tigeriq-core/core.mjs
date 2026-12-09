@@ -22,6 +22,8 @@ import { FAILED_LOGICAL_JOB_BLOCK_SUMMARY, MANAGER_NO_PROGRESS_BLOCK_SUMMARY, ca
 import { NV09_EMPLOYEE_ID, NV09_MODEL, NV09_ENDPOINT, nv09ModelAvailability, registerNv09, runBoundedInferenceNv09 } from './registry.mjs';
 // NV09_CANARY_MARKER
 import { appendSkillContextToPrompt, focusedSkillRoutingText, matchAndLoadSkills } from './skill-loader.mjs';
+import { extractUsageTokens, getObservationToolPruningReport, getTokenTelemetrySummary, recordTokenEvent } from './token-economizer.mjs';
+import { PC_OPERATOR_MCP_TOOLS } from './pc-operator-mcp.mjs';
 import { projectCoreExecutionResult, summarizeCoreJobEvidence } from './job-outcome-summary.mjs';
 import { compileTaskPrompt, executionPacketFromPrompt, executionResultGate, assertExecutionResultAccepted, assertExecutionResultRoutable, strictExecutionRetryPrompt, repairCompactExecutionPrompt, compactLocalExecutionPrompt } from './task-prompt-compiler.mjs';
 import { invokeNativeStructuredExecution, structuredExecutionSchema, compactStructuredExecutionSchema } from './ollama-native-structured.mjs';
@@ -386,6 +388,8 @@ async function openAiCompat(endpoint, key, model, prompt, extraHeaders = {}, tim
       // Guard Groq visible content separately; preserve the canonical Inception adapter contract.
       const visibleText = host==='api.groq.com'?inceptionVisibleContent(body):text;
       if (!String(visibleText || '').trim()) { const e = new Error('EMPTY_RESPONSE'); e.kind='invalid_response'; throw e; }
+      const usageTokens = extractUsageTokens(body, requestPrompt, String(visibleText));
+      recordTokenEvent({ lane: 'core_llm', model, provider: host, mode: isManagerPrompt(prompt) ? 'manager' : 'worker', ...usageTokens });
       return String(visibleText);
     }catch(error){
       if(host==='api.groq.com'&&!groq413RetryUsed&&Number(error?.status)===413){
@@ -3976,6 +3980,13 @@ const server=createServer(async(req,res)=>{
       res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});return res.end(JSON.stringify(evidence));
     }
     if(req.method==='GET'&&url.pathname==='/api/live-status'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});return res.end(JSON.stringify(await liveStatusSnapshot()));}
+    if(req.method==='GET'&&url.pathname==='/api/token-telemetry'){
+      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
+      return res.end(JSON.stringify({
+        ...getTokenTelemetrySummary(),
+        toolPruning: getObservationToolPruningReport({ catalog: PC_OPERATOR_MCP_TOOLS }),
+      }));
+    }
     // B03: dedicated, bounded read-only Coding health projection. The full
     // /api/status includes slow integration probes and large job/telemetry
     // history; it is not appropriate for the Coding Lane's 3-second health TTL.
