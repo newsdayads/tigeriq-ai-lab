@@ -84,12 +84,12 @@ function vectorIcon(key) {
 }
 const CATEGORY_RULES = [
   ['transfer', /chuyen (tien|khoan|vi|den|di)|transfer/],
-  ['debt', /no|vay|cho vay|tra gop|tiet kiem|tin dung/],
+  ['debt', /\b(?:no|vay|cho vay|tra gop|tiet kiem|tin dung)\b/],
   ['chart', /dau tu|co phieu|lai suat|chung khoan/],
   ['health', /suc khoe|thuoc|benh|y te|kham|bao hiem/],
   ['book', /hoc|giao duc|sach|truong|khoa hoc/],
   ['food', /an uong|an sang|an trua|an toi|an vat|ca phe|cafe|thuc pham|nha hang|do an|do uong|di cho/],
-  ['car', /xe|xang|nhien lieu|gui xe|di chuyen|giao thong|taxi|sac dien|bao duong/],
+  ['car', /\b(?:xe|xang|nhien lieu|gui xe|di chuyen|giao thong|taxi|sac dien|bao duong)\b/],
   ['home', /gia dinh|tien nha|nha cua|nha o|thue nha|noi that|con cai/],
   ['phone', /dien thoai|internet|wifi|vien thong|di dong/],
   ['bill', /hoa don|tien dien|tien nuoc|phi|dich vu|thue/],
@@ -577,7 +577,7 @@ decorateControls();
     options($('entryWallet'), j.catalog.wallets);
     S.ready = true;
     await load();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=021-1', {updateViaCache:'none'}).catch(() => {});
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw-v021-1.js', {updateViaCache:'none'}).catch(() => {});
   } catch (e) {
     message('status', e.message, true);
   }
