@@ -4,14 +4,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
+  ALL_LEDGERS,
+  CATEGORIES,
+  WALLETS,
   ConflictError,
   NotFoundError,
+  foldVietnamese,
   sameIdempotentPayload
 } from './finance-core.mjs';
+import { readImportedCatalog } from './pg-import-repository.mjs';
 
 const { Pool } = pg;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const INIT_SQL_PATH = path.resolve(__dirname, '../sql/001_init.sql');
+const SQL_DIR = path.resolve(__dirname, '../sql');
 
 function mapRow(row) {
   const txDate = row.tx_date instanceof Date
@@ -48,15 +53,63 @@ export function createPgStorage(connectionString) {
   });
 
   return {
+    pool,
     async ping() {
       await pool.query('SELECT 1');
       return true;
     },
     async ensureSchema() {
-      const sql = await fs.readFile(INIT_SQL_PATH, 'utf8');
-      await pool.query(sql);
+      const client = await pool.connect();
+      try {
+        await client.query(`
+          CREATE TABLE IF NOT EXISTS life_schema_migrations (
+            version TEXT PRIMARY KEY,
+            applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+          )
+        `);
+        const migrations = ['001_init.sql', '002_import.sql'];
+        for (const file of migrations) {
+          const applied = await client.query('SELECT 1 FROM life_schema_migrations WHERE version = $1', [file]);
+          if (applied.rows.length > 0) continue;
+          const sql = await fs.readFile(path.join(SQL_DIR, file), 'utf8');
+          await client.query('BEGIN');
+          try {
+            await client.query(sql);
+            await client.query('INSERT INTO life_schema_migrations(version) VALUES($1)', [file]);
+            await client.query('COMMIT');
+          } catch (err) {
+            await client.query('ROLLBACK').catch(() => {});
+            throw err;
+          }
+        }
+      } finally {
+        client.release();
+      }
     },
-    async listTransactions(ownerSub, { month, ledgerId, walletId, includeCancelled = false } = {}) {
+    async getCatalog(ownerSub) {
+      const imported = await readImportedCatalog(pool, ownerSub);
+      const walletMap = new Map(WALLETS.map((w) => [w.id, w]));
+      for (const w of imported.wallets) {
+        walletMap.set(w.id, { ...w, legacy: true });
+      }
+      const catMap = new Map(CATEGORIES.map((c) => [c.id, c]));
+      for (const c of imported.categories) {
+        catMap.set(c.id, { ...c, legacy: true });
+      }
+      return {
+        ledgers: ALL_LEDGERS,
+        wallets: [...walletMap.values()],
+        categories: [...catMap.values()]
+      };
+    },
+    async getTransaction(ownerSub, id) {
+      const res = await pool.query(
+        'SELECT * FROM life_transactions WHERE id = $1 AND owner_sub = $2',
+        [id, ownerSub]
+      );
+      return res.rows.length ? mapRow(res.rows[0]) : null;
+    },
+    async listTransactions(ownerSub, { month, ledgerId, walletId, includeCancelled = false, q = '' } = {}) {
       const clauses = ['owner_sub = $1'];
       const params = [ownerSub];
 
@@ -86,7 +139,17 @@ export function createPgStorage(connectionString) {
         ORDER BY tx_date DESC, created_at DESC
       `;
       const res = await pool.query(sql, params);
-      return res.rows.map(mapRow);
+      const mapped = res.rows.map(mapRow);
+      const needle = foldVietnamese(q).trim();
+      if (!needle) return mapped;
+
+      const catLabels = new Map(CATEGORIES.map((c) => [c.id, c.label]));
+      const imported = await readImportedCatalog(pool, ownerSub);
+      for (const c of imported.categories) catLabels.set(c.id, c.label);
+
+      return mapped.filter((row) =>
+        foldVietnamese(`${row.note} ${catLabels.get(row.categoryId) || row.categoryId} ${row.txDate}`).includes(needle)
+      );
     },
     async createTransaction(ownerSub, input) {
       const client = await pool.connect();

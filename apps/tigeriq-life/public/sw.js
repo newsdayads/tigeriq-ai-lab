@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tigeriq-life-v01-shell';
+const CACHE_NAME = 'tigeriq-life-v02-shell';
 const SHELL_ASSETS = ['/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

@@ -199,26 +199,28 @@ export function createGoogleAuth(config, { fetchImpl = fetch, jwksUrl = GOOGLE_J
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#07090D">
+  <meta name="theme-color" content="#681C26">
   <title>TigerIQ Life — Đăng nhập</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <style>
     :root{color-scheme:dark}
     *{box-sizing:border-box}
-    body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(circle at 20% 10%,rgba(212,175,55,.16),transparent 45%),#07090D;color:#F8FAFC}
-    .card{width:100%;max-width:410px;padding:32px 28px;border-radius:20px;background:rgba(17,22,34,.86);border:1px solid rgba(212,175,55,.28);box-shadow:0 24px 60px rgba(0,0,0,.55);backdrop-filter:blur(16px);text-align:center}
-    .brand{display:inline-flex;align-items:center;gap:10px;padding:6px 14px;border-radius:999px;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.28);color:#F3D878;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
-    h1{margin:18px 0 8px;font-size:24px;font-weight:700;letter-spacing:-.02em}
-    p{margin:0 0 24px;color:#94A3B8;font-size:14px;line-height:1.5}
+    body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:20px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:radial-gradient(circle at 20% 10%,rgba(139,30,45,.34),transparent 48%),#191614;color:#FAF7F0}
+    .card{width:100%;max-width:410px;padding:32px 28px;border-radius:20px;background:#28211F;border:1px solid #4B3428;box-shadow:0 24px 60px rgba(0,0,0,.55);text-align:center}
+    .logo{display:block;margin:0 auto 14px;border-radius:14px}
+    .brand{display:inline-flex;align-items:center;gap:10px;padding:5px 14px;border-radius:999px;background:rgba(212,175,55,.12);border:1px solid rgba(212,175,55,.32);color:#E7C77E;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+    h1{margin:14px 0 8px;font-size:24px;font-weight:700;letter-spacing:-.02em}
+    p{margin:0 0 24px;color:#C2AD98;font-size:14px;line-height:1.5}
     .gsi-wrap{display:flex;justify-content:center;min-height:44px}
-    #err{margin:18px 0 0;min-height:20px;color:#FDA4AF;font-size:13px}
+    #err{margin:18px 0 0;min-height:20px;color:#FF909A;font-size:13px}
   </style>
 </head>
 <body>
   <main class="card">
-    <div class="brand">TigerIQ Life V0.1</div>
-    <h1>Future Luxury Ledger</h1>
+    <img src="/icon.svg" alt="TigerIQ Life" width="60" height="60" class="logo">
+    <div class="brand">TigerIQ Life V0.2</div>
+    <h1>Imperial Luxury Ledger</h1>
     <p>Đăng nhập bằng tài khoản Google được cấp quyền để truy cập sổ thu chi cá nhân.</p>
     <div class="gsi-wrap">
       <div id="g_id_onload"

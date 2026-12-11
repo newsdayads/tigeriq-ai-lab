@@ -1,12 +1,12 @@
 {
   "name": "tigeriq-life",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "TigerIQ Life V0.1 — Future Luxury personal finance PWA",
+  "description": "TigerIQ Life V0.2 — Imperial Luxury personal finance PWA",
   "scripts": {
     "start": "node src/server.mjs",
-    "test": "node --test tests/finance-core.test.mjs tests/server.test.mjs"
+    "test": "node --test tests/*.test.mjs"
   },
   "engines": {
     "node": ">=20.0.0"
