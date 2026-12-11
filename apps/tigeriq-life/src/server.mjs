@@ -99,6 +99,12 @@ export function createAppServer({ storage, auth, importRepo = null, publicDir = 
       if (req.method === 'GET' && pathname === '/sw.js') {
         return serveStatic(res, 'sw.js', { cache: 'no-cache' });
       }
+      if (req.method === 'GET' && pathname === '/styles.css') {
+        return serveStatic(res, 'styles.css', { cache: 'no-cache' });
+      }
+      if (req.method === 'GET' && pathname === '/app.js') {
+        return serveStatic(res, 'app.js', { cache: 'no-cache' });
+      }
 
       if (req.method === 'GET' && pathname === '/__auth/google') {
         return auth.renderLoginPage(res);
@@ -128,12 +134,6 @@ export function createAppServer({ storage, auth, importRepo = null, publicDir = 
           cache: 'no-store',
           csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         });
-      }
-      if (req.method === 'GET' && pathname === '/styles.css') {
-        return serveStatic(res, 'styles.css', { cache: 'no-cache' });
-      }
-      if (req.method === 'GET' && pathname === '/app.js') {
-        return serveStatic(res, 'app.js', { cache: 'no-cache' });
       }
 
       if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method || '') && !auth.isSameOriginWrite(req)) {
