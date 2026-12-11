@@ -1,0 +1,34 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "b05326bfa6fd",
+  "strategy": "manual-commit",
+  "branch": "fix/nv02-nv03-nv04-roles",
+  "checkpoints_count": 12,
+  "files_touched": [
+    "apps/chrome-controller/extension/continuity.js",
+    "apps/chrome-controller/human-work-prompt.mjs",
+    "tests/human-work-prompt.test.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/b0/5326bfa6fd/0/metadata.json",
+      "transcript": "/b0/5326bfa6fd/0/full.jsonl",
+      "content_hash": "/b0/5326bfa6fd/0/content_hash.txt",
+      "prompt": "/b0/5326bfa6fd/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 135,
+    "layers": {
+      "betterleaks": 18,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 37,
+      "credentialed_uri": 1,
+      "entropy": 85,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

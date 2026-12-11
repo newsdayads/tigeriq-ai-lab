@@ -1,0 +1,36 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "b05326bfa6fd",
+  "session_id": "04a47245-8e81-4e1b-9075-c2765b070cc3",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-11T16:40:10.8197764Z",
+  "branch": "fix/nv02-nv03-nv04-roles",
+  "checkpoints_count": 12,
+  "files_touched": [
+    "apps/chrome-controller/extension/continuity.js",
+    "apps/chrome-controller/human-work-prompt.mjs",
+    "tests/human-work-prompt.test.mjs"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-hydrogen-medium",
+  "turn_id": "8c10c1961d68",
+  "checkpoint_transcript_start": 4371,
+  "transcript_lines_at_start": 4371,
+  "redaction": {
+    "replacements": 135,
+    "layers": {
+      "betterleaks": 18,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 37,
+      "credentialed_uri": 1,
+      "entropy": 85,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 125
+  }
+}
