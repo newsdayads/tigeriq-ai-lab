@@ -1,0 +1,263 @@
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  CATEGORIES,
+  LEDGERS,
+  WALLETS,
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+  summarizeTransactions,
+  validateTransactionInput,
+  validateTransactionPatch
+} from './finance-core.mjs';
+import { createGoogleAuth } from './google-auth.mjs';
+import { createPgStorage } from './storage-pg.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.resolve(__dirname, '../public');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8'
+};
+
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY'
+  });
+  res.end(JSON.stringify(data));
+}
+
+async function readJsonBody(req, limitBytes = 32_768) {
+  const chunks = [];
+  let totalBytes = 0;
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.length;
+    if (totalBytes > limitBytes) {
+      throw new ValidationError('Payload vượt quá giới hạn.', 'PAYLOAD_TOO_LARGE');
+    }
+    chunks.push(buf);
+  }
+  const raw = Buffer.concat(chunks).toString('utf8');
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new ValidationError('JSON không hợp lệ.', 'INVALID_JSON');
+  }
+}
+
+export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
+  async function serveStatic(res, relPath, { cache = 'no-cache', csp = null } = {}) {
+    const safePath = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
+    const fullPath = path.join(publicDir, safePath);
+    if (!fullPath.startsWith(publicDir)) {
+      return sendJson(res, 404, { error: 'Not found' });
+    }
+    try {
+      const content = await fs.readFile(fullPath);
+      const ext = path.extname(fullPath);
+      const headers = {
+        'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+        'Cache-Control': cache,
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY'
+      };
+      if (csp) headers['Content-Security-Policy'] = csp;
+      res.writeHead(200, headers);
+      res.end(content);
+    } catch {
+      sendJson(res, 404, { error: 'Not found' });
+    }
+  }
+
+  return http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      const pathname = url.pathname;
+
+      // Public health endpoint for PC01 registrar
+      if (req.method === 'GET' && pathname === '/healthz') {
+        await storage.ping();
+        return sendJson(res, 200, { status: 'ok', service: 'tigeriq-life', version: '0.1.0' });
+      }
+
+      // Public PWA assets (no user data)
+      if (req.method === 'GET' && pathname === '/manifest.webmanifest') {
+        return serveStatic(res, 'manifest.webmanifest', { cache: 'public, max-age=300' });
+      }
+      if (req.method === 'GET' && pathname === '/icon.svg') {
+        return serveStatic(res, 'icon.svg', { cache: 'public, max-age=86400' });
+      }
+      if (req.method === 'GET' && pathname === '/sw.js') {
+        return serveStatic(res, 'sw.js', { cache: 'no-cache' });
+      }
+
+      // Google auth routes
+      if (req.method === 'GET' && pathname === '/__auth/google') {
+        return auth.renderLoginPage(res);
+      }
+      if (req.method === 'POST' && pathname === '/__auth/google/credential') {
+        return await auth.handleCredential(req, res);
+      }
+      if (req.method === 'POST' && pathname === '/__auth/logout') {
+        if (!auth.isSameOriginWrite(req)) {
+          return sendJson(res, 403, { error: 'Origin rejected', code: 'ORIGIN_DENIED' });
+        }
+        res.setHeader('Set-Cookie', auth.clearSessionCookies());
+        return sendJson(res, 200, { ok: true });
+      }
+
+      // Authenticated routes below
+      const session = auth.readSession(req);
+      if (!session) {
+        if (pathname.startsWith('/api/')) {
+          return sendJson(res, 401, { error: 'Chưa đăng nhập', code: 'UNAUTHENTICATED' });
+        }
+        res.writeHead(302, { Location: '/__auth/google', 'Cache-Control': 'no-store' });
+        return res.end();
+      }
+
+      // App shell & static UI (authenticated)
+      if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+        return serveStatic(res, 'index.html', {
+          cache: 'no-store',
+          csp: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        });
+      }
+      if (req.method === 'GET' && pathname === '/styles.css') {
+        return serveStatic(res, 'styles.css', { cache: 'no-cache' });
+      }
+      if (req.method === 'GET' && pathname === '/app.js') {
+        return serveStatic(res, 'app.js', { cache: 'no-cache' });
+      }
+
+      // Enforce Same-Origin for all mutating API requests
+      if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method || '') && !auth.isSameOriginWrite(req)) {
+        return sendJson(res, 403, { error: 'Origin không hợp lệ', code: 'ORIGIN_DENIED' });
+      }
+
+      if (req.method === 'GET' && pathname === '/api/me') {
+        return sendJson(res, 200, {
+          user: session,
+          catalog: { ledgers: LEDGERS, wallets: WALLETS, categories: CATEGORIES }
+        });
+      }
+
+      if (req.method === 'GET' && pathname === '/api/transactions') {
+        const month = url.searchParams.get('month') || undefined;
+        const ledgerId = url.searchParams.get('ledger') || 'all';
+        const walletId = url.searchParams.get('wallet') || 'all';
+        const includeCancelled = url.searchParams.get('includeCancelled') === '1';
+        const rows = await storage.listTransactions(session.sub, {
+          month,
+          ledgerId,
+          walletId,
+          includeCancelled
+        });
+        return sendJson(res, 200, {
+          transactions: rows,
+          summary: summarizeTransactions(rows)
+        });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/transactions') {
+        const body = await readJsonBody(req);
+        const input = validateTransactionInput(body);
+        const result = await storage.createTransaction(session.sub, input);
+        return sendJson(res, result.idempotentReplay ? 200 : 201, result);
+      }
+
+      const patchMatch = pathname.match(/^\/api\/transactions\/([A-Za-z0-9_-]+)$/);
+      if (req.method === 'PATCH' && patchMatch) {
+        const body = await readJsonBody(req);
+        const { expectedRevision, patch } = validateTransactionPatch(body);
+        const updated = await storage.updateTransaction(session.sub, patchMatch[1], expectedRevision, patch);
+        return sendJson(res, 200, { transaction: updated });
+      }
+
+      const statusMatch = pathname.match(/^\/api\/transactions\/([A-Za-z0-9_-]+)\/(cancel|restore)$/);
+      if (req.method === 'POST' && statusMatch) {
+        const body = await readJsonBody(req);
+        if (!Number.isInteger(body.expectedRevision) || body.expectedRevision < 1) {
+          throw new ValidationError('Thiếu expectedRevision hợp lệ.', 'INVALID_REVISION');
+        }
+        const nextStatus = statusMatch[2] === 'cancel' ? 'cancelled' : 'active';
+        const updated = await storage.setTransactionStatus(
+          session.sub,
+          statusMatch[1],
+          body.expectedRevision,
+          nextStatus
+        );
+        return sendJson(res, 200, { transaction: updated });
+      }
+
+      sendJson(res, 404, { error: 'Không tìm thấy endpoint' });
+    } catch (err) {
+      if (err instanceof ValidationError || err instanceof ConflictError || err instanceof NotFoundError) {
+        return sendJson(res, err.statusCode, { error: err.message, code: err.code });
+      }
+      console.error('TigerIQ Life server error:', err);
+      sendJson(res, 500, { error: 'Lỗi hệ thống nội bộ', code: 'INTERNAL_ERROR' });
+    }
+  });
+}
+
+async function loadEnvFileIfPresent() {
+  const envFile = process.env.LIFE_ENV_FILE;
+  if (!envFile) return;
+  const raw = await fs.readFile(envFile, 'utf8');
+  const parsed = JSON.parse(raw);
+  for (const [k, v] of Object.entries(parsed)) {
+    if (process.env[k] === undefined && v !== null && v !== undefined) {
+      process.env[k] = String(v);
+    }
+  }
+}
+
+async function startFromEnv() {
+  await loadEnvFileIfPresent();
+  const required = ['DATABASE_URL', 'LIFE_GOOGLE_CLIENT_ID', 'LIFE_OWNER_EMAIL', 'LIFE_SESSION_SECRET'];
+  for (const key of required) {
+    if (!process.env[key] || !String(process.env[key]).trim()) {
+      throw new Error(`MISSING_REQUIRED_ENV:${key}`);
+    }
+  }
+  const port = Number(process.env.PORT || 8935);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new Error('INVALID_PORT');
+  }
+  const origin = process.env.LIFE_ORIGIN || 'https://life.tigeriq.io.vn';
+  const auth = createGoogleAuth({
+    clientId: process.env.LIFE_GOOGLE_CLIENT_ID.trim(),
+    ownerEmail: process.env.LIFE_OWNER_EMAIL.trim(),
+    ownerSub: process.env.LIFE_OWNER_SUB?.trim() || undefined,
+    sessionSecret: process.env.LIFE_SESSION_SECRET.trim(),
+    origin
+  });
+  const storage = createPgStorage(process.env.DATABASE_URL.trim());
+  await storage.ensureSchema();
+
+  const server = createAppServer({ storage, auth });
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`TigerIQ Life V0.1 listening on http://127.0.0.1:${port} (origin ${origin})`);
+  });
+}
+
+const isEntrypoint = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isEntrypoint) {
+  startFromEnv().catch((err) => {
+    console.error('Startup failed (fail-closed):', err.message);
+    process.exit(1);
+  });
+}
