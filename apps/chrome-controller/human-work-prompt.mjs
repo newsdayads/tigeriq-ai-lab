@@ -1,15 +1,12 @@
 import { matchAndLoadSkills, focusedSkillRoutingText } from '../tigeriq-core/skill-loader.mjs';
 
-const GRANDFATHERED_NV02_EXECUTOR = new Set([5935, 5955, 5853]);
-
-export function resolveV73Role(workerId, issueNumber = null) {
+export function resolveV73Role(workerId, issueNumber = null, prNumber = null) {
   const id = String(workerId || '').trim().toUpperCase();
-  const num = Number(issueNumber || 0);
   if (id === 'NV02') {
-    return GRANDFATHERED_NV02_EXECUTOR.has(num) ? 'CODER_EXECUTOR' : 'INDEPENDENT_REVIEWER_QA';
+    return prNumber ? 'INDEPENDENT_REVIEWER_QA' : 'CODER_EXECUTOR';
   }
   if (id === 'NV03') {
-    return GRANDFATHERED_NV02_EXECUTOR.has(num) ? 'INDEPENDENT_REVIEWER_QA' : 'CODER_EXECUTOR';
+    return 'INDEPENDENT_REVIEWER_QA';
   }
   if (id === 'NV04') return 'READ_ONLY_AUDITOR';
   return 'CODER_EXECUTOR';
@@ -40,7 +37,7 @@ export function buildHumanWorkPrompt({
   registryPath,
 } = {}) {
   const id = String(workerId || 'NV02').trim().toUpperCase();
-  const role = resolveV73Role(id, issueNumber);
+  const role = resolveV73Role(id, issueNumber, prNumber);
   const targetRef = prNumber ? `PR #${prNumber}` : (issueNumber ? `Issue #${issueNumber}` : 'việc P1–P5 đang mở ưu tiên cao nhất trong #280');
   const titleText = title ? ` (${String(title).trim()})` : '';
   const skillNote = summarizeMatchedSkills(`${title} ${nextStep} ${targetRef}`, { registryPath });
@@ -55,12 +52,21 @@ export function buildHumanWorkPrompt({
     ].filter(Boolean).join(' ');
   }
 
+  if (role === 'READ_ONLY_AUDITOR') {
+    return [
+      `${id} — Kiểm toán / Nghiên cứu độc lập (chỉ đọc) cho ${targetRef}${titleText}.`,
+      nextStep ? `Trọng tâm: ${nextStep}.` : 'Rà soát backlog P1–P5, PR đang mở hoặc log lỗi mới nhất; trả về đúng 1–3 phát hiện có file:line hoặc đề xuất kỹ thuật khả thi.',
+      'Không tự sửa code hay tự duyệt merge; xuất kết quả rõ ràng, ngắn gọn kèm bằng chứng.',
+      skillNote,
+    ].filter(Boolean).join(' ');
+  }
+
   if (role === 'INDEPENDENT_REVIEWER_QA') {
     return [
-      `${id} — Kiểm duyệt độc lập (Registry V73) cho ${targetRef}${titleText} bằng ${toolsHint}.`,
+      `${id} — Kiểm duyệt độc lập / QA cho ${targetRef}${titleText} bằng ${toolsHint}.`,
       mode === 'NEW_TASK'
-        ? 'Đọc Issue gốc, diff exact-head và kết quả test/CI; nếu đạt đăng 1 comment QA có URL và kết luận PASS, nếu sai chỉ rõ file:line và bước tái hiện.'
-        : 'Làm tiếp bước QA còn dở để ra comment kiểm duyệt thật có link kiểm chứng.',
+        ? 'Đọc Issue gốc, diff exact-head và kết quả test/CI của PR đang mở (do NV02/hệ thống làm); nếu đạt đăng 1 comment QA có URL và kết luận PASS, nếu sai chỉ rõ file:line và bước tái hiện.'
+        : 'Làm tiếp bước QA/kiểm tra CI còn dở để ra comment kiểm duyệt thật có link kiểm chứng.',
       selfQuestions,
       skillNote,
     ].filter(Boolean).join(' ');
@@ -68,7 +74,7 @@ export function buildHumanWorkPrompt({
 
   if (mode === 'NEW_TASK') {
     return [
-      `${id} — Làm dứt điểm ${targetRef}${titleText} (vai trò Coder theo Registry V73).`,
+      `${id} — Là AI Coder chính thức thay thế anh Sơn, làm dứt điểm ${targetRef}${titleText}.`,
       `Công cụ hiện có: ${toolsHint}. Kiểm tra code & CI trên main, tự sửa thẳng code trên nhánh riêng, chạy kiểm thử và gửi lại link PR + kết quả thật — không dừng ở thanh tra thủ tục chung chung.`,
       nextStep ? `Bước cần chốt: ${nextStep}.` : '',
       selfQuestions,
