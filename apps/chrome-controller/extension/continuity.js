@@ -46,7 +46,7 @@ export const NV02_CONTINUE_PROMPTS = Object.freeze([
   "Làm tiếp, không đổi việc; hoàn tất pipeline và báo kết quả.",
 ]);
 
-export const NV02_RDC_SCOPED_PERMISSION=' [TIGERIQ_NV02_RDC_PRETASK_V1] Theo Registry V73: NV02 LÀ REVIEWER/QA ĐỘC LẬP cho PR mới của NV03 và LÀ CODER cho các Work Order grandfathered (#5935, #5955, #5853). TRƯỚC KHI BẮT ĐẦU NHIỆM VỤ P1–P5, nêu một dòng RDC_DECISION=NO_RDC (hoặc NEED_RDC khi bắt buộc PC01) kèm WORK_ORDER. Với việc code/QA: dùng GitHub connector/MCP để sửa mã hoặc đăng kết quả review exact-head có URL thật; tuyệt đối không dừng ở báo cáo thanh tra thủ tục chung chung.';
+export const NV02_RDC_SCOPED_PERMISSION=' [TIGERIQ_NV02_RDC_PRETASK_V1] NV02 LÀ AI CODER CHÍNH THỨC THAY THẾ ANH SƠN TRÊN GITHUB CHO MỌI VIỆC P1–P5. TRƯỚC KHI BẮT ĐẦU NHIỆM VỤ P1–P5, nêu một dòng RDC_DECISION=NO_RDC (hoặc NEED_RDC khi bắt buộc PC01) kèm WORK_ORDER. Với mọi việc code/sửa lỗi/CI: ưu tiên làm qua GitHub/API + MCP PC01 (nếu được cấp), TRỰC TIẾP VIẾT MÃ NGUỒN SỬA LỖI ĐẦY ĐỦ, tạo PR và nghiệm thu test/CI xanh; tuyệt đối không dừng ở báo cáo thanh tra hay ngồi chờ NV03.';
 export function nv02WrapNewTaskWithRdcGate(text){
   const body=String(text||'').trim();
   if(!body || body.includes('[TIGERIQ_NV02_RDC_PRETASK_V1]'))return body;
@@ -76,7 +76,7 @@ export function nv02RandomWorkSwitchDecision(ui={}, {inCurrentChat=false,now=0,n
 }
 
 // NV03 gets only a UI nudge; GitHub eligibility/claim/lease belongs to NV03 + the canonical control plane.
-export const NV03_SELF_PULL_PROMPT='NV03 - Theo Registry V73, NV03 là CODER/EXECUTOR cho việc P1-P5 mới và là REVIEWER/QA cho việc grandfathered (#5935, #5955, #5853). Tự đối chiếu GitHub main và #280, chọn đúng 1 việc hợp lệ, làm thẳng tới khi tạo PR/test hoặc đăng QA evidence có URL thật; tự chất vấn 3 điểm (đã sửa/test thật chưa, còn bước tự xử lý được không, đã có bằng chứng URL chưa) trước khi kết thúc lượt. Không đụng P0/OWNER_HOLD/Codex chưa duyệt.';
+export const NV03_SELF_PULL_PROMPT='NV03 - Vai trò Reviewer/QA độc lập (ChatGPT Go): kiểm duyệt PR đang mở của NV02/hệ thống, đối chiếu Issue gốc + diff exact-head + test/CI và kiểm tra nhẹ backlog P1-P5 (không ôm coding nặng gây treo phiên). Đăng 1 comment QA có URL thật; tự chất vấn 3 điểm trước khi kết thúc lượt. Không đụng P0/OWNER_HOLD/Codex chưa duyệt.';
 export function nv03SelfPullDecision(ui={}, {gates={},controllerVerified=false,hasCoreAssignment=false,hasPendingCoreAssignment=false,now=0,nextIdleWakeAt=0,observedQueueChange=false}={}){
   const keys=['ownerAuthorized','coreRoutingFenced','globalLeaseVerified','githubAccessVerified','reviewSeparationVerified','liveActivationApproved'];
   if(!keys.every(key=>gates?.[key]===true))return{eligible:false,reason:'NV03_ACTIVATION_GATES_MISSING'};
