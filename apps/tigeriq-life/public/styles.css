@@ -382,3 +382,20 @@ input,select { border-color:var(--control-edge); }
 .tx-right b { font-size:15px; }
 nav button[aria-current="page"] { font-weight:700; }
 @media(max-width:700px){.tx-right b {font-size:13px;}.brand small {font-size:9px;}.tx small{font-size:12px;}}
+
+/* Fast entry: focus on amount and the most relevant categories. */
+.entry-context{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.entry-context label{min-width:0}
+.category-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.category-heading button{border:0;background:transparent;color:var(--accent);font-weight:650;min-height:44px;padding:6px 10px}
+.entry-hint{color:var(--muted);font-size:12px}
+.entry-grid .categories{max-height:320px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.entry-grid details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:6px}
+.entry-grid details summary::before{content:'+';font-weight:700;color:var(--accent)}
+.entry-grid details[open] summary::before{content:'−'}
+.entry-grid details .check{padding:8px 0}
+.entry-save button{width:100%;min-height:48px}
+.calculator #amount{font-size:clamp(26px,7vw,36px);height:64px;text-align:center}
+.switch button[data-type="income"][aria-pressed="true"]{background:var(--income-bg);color:var(--in);border-color:var(--in)}
+.switch button[data-type="expense"][aria-pressed="true"]{background:var(--expense-bg);color:var(--out);border-color:var(--out)}
+@media(max-width:700px){.entry-grid .categories{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.entry-context{gap:8px}.category-choice{font-size:11px;min-height:78px!important}.entry-save{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));background:var(--surface);padding:8px 0;z-index:2}.entry-grid{gap:10px}.calculator{gap:8px}}
