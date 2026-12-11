@@ -188,7 +188,7 @@ function setTheme(v) {
   document.documentElement.dataset.theme =
     v === 'system' ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light') : v;
   document.querySelector('meta[name=theme-color]').content =
-    document.documentElement.dataset.theme === 'dark' ? '#191614' : '#681C26';
+    document.documentElement.dataset.theme === 'dark' ? '#111827' : '#F5F7FA';
   try {
     localStorage.setItem('life-theme', v);
   } catch {}
