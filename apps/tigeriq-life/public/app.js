@@ -38,6 +38,101 @@ function node(tag, text, cls) {
   return n;
 }
 
+
+const ICON_PATHS = Object.freeze({
+  overview:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  journal:'<path d="M6 3h15v18H6a3 3 0 0 1 0-6h15M6 3a3 3 0 0 0-3 3v12M8 7h9M8 11h6"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+  wallet:'<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 8l13-5M21 10h-6a3 3 0 0 0 0 6h6M15 13h.01"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
+  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  edit:'<path d="m14 5 5 5M4 20l5-1L21 7l-4-4L5 15z"/>',
+  cancel:'<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',
+  restore:'<path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>',
+  back:'<path d="m15 18-6-6 6-6"/>',
+  save:'<path d="m5 12 4 4L19 6"/>',
+  logout:'<path d="M10 4H4v16h6M10 12h11m-4-4 4 4-4 4"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+  food:'<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3c-3 2-3 8 0 10h3M20 3v18"/>',
+  car:'<rect x="3" y="10" width="18" height="8" rx="2"/><path d="m5 10 2-6h10l2 6M6 18v3m12-3v3M6 14h2m8 0h2"/>',
+  home:'<path d="m3 10 9-7 9 7M5 9v12h14V9m-9 12v-7h4v7"/>',
+  bag:'<path d="M4 8h16l1 13H3zM8 8V6a4 4 0 0 1 8 0v2"/>',
+  health:'<path d="M12 21 4 13a5 5 0 0 1 8-6 5 5 0 0 1 8 6zM5 12h4l2-3 2 6 2-3h4"/>',
+  book:'<path d="m2 8 10-5 10 5-10 5zM6 10v7a10 10 0 0 0 12 0v-7M22 8v8"/>',
+  bill:'<path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 7h8m-8 5h8m-8 4h4"/>',
+  income:'<path d="M12 3v14m-5-5 5 5 5-5M4 17v4h16v-4"/>',
+  expense:'<path d="M12 17V3M7 8l5-5 5 5M4 17v4h16v-4"/>',
+  debt:'<circle cx="8" cy="8" r="4"/><path d="M3 21v-3l6-4 5 2 6-3 2 3-9 5z"/>',
+  transfer:'<path d="M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4"/>',
+  chart:'<path d="M3 3v18h18M7 16l5-6 4 3 5-8"/>',
+  gift:'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8c-8 0-8-6-4-5 3 0 4 5 4 5Zm0 0c8 0 8-6 4-5-3 0-4 5-4 5Z"/>',
+  fun:'<rect x="3" y="6" width="18" height="14" rx="2"/><path d="m10 10 5 3-5 3zM8 3h8"/>',
+  phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  travel:'<path d="m3 11 18-8-8 18-3-7zM10 14 21 3"/>',
+  category:'<path d="M4 3h8l9 9-9 9-9-9V4z"/><circle cx="8" cy="8" r="1"/>'
+});
+function vectorIcon(key) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('fill','none'); svg.setAttribute('stroke','currentColor');
+  svg.setAttribute('stroke-width','1.8'); svg.setAttribute('stroke-linecap','round');
+  svg.setAttribute('stroke-linejoin','round'); svg.setAttribute('aria-hidden','true');
+  svg.classList.add('vector-icon');
+  svg.innerHTML=ICON_PATHS[key]||ICON_PATHS.category;
+  return svg;
+}
+const CATEGORY_RULES = [
+  ['transfer', /chuyen (tien|khoan|vi|den|di)|transfer/],
+  ['debt', /no|vay|cho vay|tra gop|tiet kiem|tin dung/],
+  ['chart', /dau tu|co phieu|lai suat|chung khoan/],
+  ['health', /suc khoe|thuoc|benh|y te|kham|bao hiem/],
+  ['book', /hoc|giao duc|sach|truong|khoa hoc/],
+  ['food', /an uong|an sang|an trua|an toi|an vat|ca phe|cafe|thuc pham|nha hang|do an|do uong|di cho/],
+  ['car', /xe|xang|nhien lieu|gui xe|di chuyen|giao thong|taxi|sac dien|bao duong/],
+  ['home', /gia dinh|tien nha|nha cua|nha o|thue nha|noi that|con cai/],
+  ['phone', /dien thoai|internet|wifi|vien thong|di dong/],
+  ['bill', /hoa don|tien dien|tien nuoc|phi|dich vu|thue/],
+  ['gift', /qua tang|tu thien|mung|sinh nhat|cuoi/],
+  ['bag', /mua sam|quan ao|giay|my pham|lam dep|do dung|shopping/],
+  ['travel', /du lich|khach san|may bay|ve tau/],
+  ['fun', /giai tri|the thao|phim|ve so|game/],
+  ['income', /luong|thu nhap|thuong|hoa hong|tien ban|thu nhap them/]
+];
+function categoryStyle(category) {
+  const name=clean(category?.label||'');
+  const match=CATEGORY_RULES.find(([,rx])=>rx.test(name));
+  return match?.[0]||(category?.type==='income'?'income':'category');
+}
+function categoryIcon(category) {
+  const key=categoryStyle(category);
+  const el=node('span',undefined,'category-icon tone-'+key);
+  el.append(vectorIcon(key)); el.setAttribute('aria-hidden','true');
+  return el;
+}
+function decorateButton(b,key) {
+  if(!b)return;
+  b.classList.add('with-icon');
+  b.prepend(vectorIcon(key));
+}
+function decorateControls(){
+  const map={home:'overview',journal:'journal',account:'user'};
+  document.querySelectorAll('#nav button').forEach(b=>decorateButton(b,map[b.dataset.screen]));
+  for(const [id,k] of Object.entries({add:'plus',back:'back',logout:'logout',save:'save'}))decorateButton($(id),k);
+  document.querySelectorAll('[data-type]').forEach(b=>decorateButton(b,b.dataset.type));
+  for(const [id,k] of Object.entries({ledger:'journal',wallet:'wallet',month:'calendar',entryLedger:'journal',entryWallet:'wallet',date:'calendar',categorySearch:'search'})){
+    const input=$(id); if(!input?.parentElement)return;
+    const label=input.parentElement; const first=label.firstChild;
+    if(first?.nodeType===3){
+      const title=node('span',first.textContent,'field-title');
+      title.prepend(vectorIcon(k));label.replaceChild(title,first);
+    }
+  }
+}
+function setButtonLabel(button,text,key){
+  button.replaceChildren(vectorIcon(key),document.createTextNode(text));
+}
+
 function message(id, text, error = false) {
   $(id).textContent = text;
   $(id).classList.toggle('error', error);
@@ -159,9 +254,12 @@ function summary(j) {
   for (const [id, v] of groups) {
     const r = node('div', undefined, 'barrow');
     const s = node('span');
-    s.append(node('span', label(S.catalog.categories, id)), node('b', fmt(v.expenseVnd)));
+    const cat=S.catalog.categories.find(c=>c.id===id);
+    const title=node('span',undefined,'report-category');
+    title.append(categoryIcon(cat),node('span',label(S.catalog.categories,id)));
+    s.append(title,node('b',fmt(v.expenseVnd)));
     const bar = node('div', undefined, 'bar');
-    const fill = node('i');
+    const fill = node('i',undefined,'tone-'+categoryStyle(cat));
     fill.style.width = Math.min(100, n.expenseVnd ? (100 * v.expenseVnd) / n.expenseVnd : 0) + '%';
     bar.append(fill);
     r.append(s, bar);
@@ -202,15 +300,7 @@ function render() {
     for (const r of rows) {
       const tx = node('div', undefined, 'tx' + (r.status === 'cancelled' ? ' cancelled' : ''));
       const name = label(S.catalog.categories, r.categoryId);
-      const initial = name
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((w) => w[0])
-        .join('')
-        .toUpperCase();
-      const icon = node('div', initial, 'category-icon');
-      icon.setAttribute('aria-hidden', 'true');
+      const icon = categoryIcon(S.catalog.categories.find(c=>c.id===r.categoryId));
       const mid = node('div');
       mid.append(
         node('div', name, 'tx-name'),
@@ -220,17 +310,18 @@ function render() {
       const right = node('div', undefined, 'tx-right');
       const actions = node('div', undefined, 'actions');
       right.append(node('b', (r.txType === 'income' ? '+' : '−') + fmt(r.amountVnd), r.txType));
-      const action = (text, fn) => {
+      const action = (text, key, fn) => {
         const b = node('button', text);
         b.type = 'button';
+        decorateButton(b,key);
         b.onclick = fn;
         actions.append(b);
       };
       if (r.status === 'active') {
-        action('Sửa', () => entry(r));
-        action('Hủy', () => changeStatus(r, 'cancel'));
+        action('Sửa', 'edit', () => entry(r));
+        action('Hủy', 'cancel', () => changeStatus(r, 'cancel'));
       } else {
-        action('Khôi phục', () => changeStatus(r, 'restore'));
+        action('Khôi phục', 'restore', () => changeStatus(r, 'restore'));
       }
       right.append(actions);
       tx.append(icon, mid, right);
@@ -275,7 +366,8 @@ function categoryList() {
   box.replaceChildren();
   const q = clean($('categorySearch').value);
   for (const c of S.catalog.categories.filter((c) => c.type === S.type && clean(c.label).includes(q))) {
-    const b = node('button', c.label);
+    const b = node('button', undefined, 'category-choice');
+    b.append(categoryIcon(c),node('span',c.label));
     b.type = 'button';
     b.dataset.category = c.id;
     b.setAttribute('aria-pressed', String(S.category === c.id));
@@ -304,7 +396,7 @@ function entry(r = null) {
   S.editing = r;
   S.request = 'req_' + crypto.randomUUID().replaceAll('-', '');
   $('entryTitle').textContent = r ? 'Sửa giao dịch' : 'Giao dịch mới';
-  $('save').textContent = r ? 'Cập nhật' : 'Lưu giao dịch';
+  setButtonLabel($('save'),r?'Cập nhật':'Lưu giao dịch','save');
   $('form').reset();
   $('categorySearch').value = '';
 
@@ -450,7 +542,7 @@ $('form').onsubmit = async (e) => {
       message('feedback', 'Chưa xác nhận lưu. Thử lại cùng giao dịch, không tạo mới.', true);
       lockForm(true);
       $('save').disabled = false;
-      $('save').textContent = 'Thử lại lưu';
+      setButtonLabel($('save'),'Thử lại lưu','restore');
     } else {
       S.uncertain = null;
       lockForm(false);
@@ -461,6 +553,7 @@ $('form').onsubmit = async (e) => {
   }
 };
 
+decorateControls();
 (async () => {
   try {
     $('month').value = today().slice(0, 7);
