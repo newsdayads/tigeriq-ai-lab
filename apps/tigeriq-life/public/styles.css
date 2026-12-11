@@ -300,3 +300,70 @@ main { min-width: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+/* V0.2.1 semantic visual system — shared across journal, category picker and reports. */
+.vector-icon { width:20px; height:20px; flex:0 0 auto; vertical-align:middle; }
+.with-icon, .field-title { display:flex; align-items:center; gap:7px; }
+.with-icon { justify-content:center; }
+nav button.with-icon { justify-content:flex-start; }
+.category-icon { width:40px; height:40px; border-radius:13px; background:var(--tone-bg,var(--soft)); color:var(--tone-fg,var(--accent)); }
+.category-icon .vector-icon { width:21px; height:21px; }
+.tx { grid-template-columns:40px minmax(0,1fr) auto; align-items:center; }
+.category-choice { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:7px; min-height:84px!important; }
+.category-choice[aria-pressed="true"] { box-shadow:inset 0 0 0 1px var(--accent); }
+.category-choice .category-icon { width:36px; height:36px; }
+.report-category { display:flex; align-items:center; gap:8px; }
+.report-category .category-icon { width:28px;height:28px;border-radius:8px; }
+.report-category .vector-icon { width:16px;height:16px; }
+.barrow { padding:8px 0; }
+.bar i { background:var(--tone-fg,var(--accent)); }
+.actions .vector-icon { width:15px;height:15px; }
+.actions button { min-height:44px; gap:4px; }
+.summary .totals>div:not(.net) { padding:9px 10px; border-radius:11px; background:var(--soft); }
+.summary .totals>div:has(.income):not(.net) { background:var(--income-bg); }
+.summary .totals>div:has(.expense):not(.net) { background:var(--expense-bg); }
+:root { --income-bg:#E1F3EA; --expense-bg:#FBE5E8; }
+.tone-food { --tone-bg:#FCE8D5; --tone-fg:#984B13; }
+.tone-car { --tone-bg:#E3EAFB; --tone-fg:#385DA4; }
+.tone-home { --tone-bg:#F5DFE6; --tone-fg:#8B1E2D; }
+.tone-bag { --tone-bg:#EDE3F8; --tone-fg:#70438F; }
+.tone-health { --tone-bg:#FBE1E2; --tone-fg:#A72B43; }
+.tone-book { --tone-bg:#E0EBF5; --tone-fg:#346986; }
+.tone-bill { --tone-bg:#F8EDCD; --tone-fg:#815B08; }
+.tone-income { --tone-bg:#DCF1E6; --tone-fg:#087C50; }
+.tone-debt { --tone-bg:#F0E4D9; --tone-fg:#875C39; }
+.tone-transfer { --tone-bg:#DDF1EF; --tone-fg:#1E726D; }
+.tone-chart { --tone-bg:#E5E3FA; --tone-fg:#6054A7; }
+.tone-gift { --tone-bg:#F6DFEC; --tone-fg:#A24879; }
+.tone-fun { --tone-bg:#F3E4F9; --tone-fg:#85439C; }
+.tone-phone { --tone-bg:#DCEFF3; --tone-fg:#286779; }
+.tone-travel { --tone-bg:#DCEDE1; --tone-fg:#366F47; }
+.tone-category { --tone-bg:#F3E6D5; --tone-fg:#76553A; }
+html[data-theme="dark"] { --income-bg:#193B2D; --expense-bg:#48252B; }
+html[data-theme="dark"] .tone-food { --tone-bg:#49311E; --tone-fg:#F4B675; }
+html[data-theme="dark"] .tone-car { --tone-bg:#28354D; --tone-fg:#A4BFFF; }
+html[data-theme="dark"] .tone-home { --tone-bg:#492A36; --tone-fg:#F2A7BA; }
+html[data-theme="dark"] .tone-bag { --tone-bg:#3E2C50; --tone-fg:#D5B5FF; }
+html[data-theme="dark"] .tone-health { --tone-bg:#48252B; --tone-fg:#FFACB3; }
+html[data-theme="dark"] .tone-book { --tone-bg:#263B4C; --tone-fg:#A1D4F2; }
+html[data-theme="dark"] .tone-bill { --tone-bg:#44391E; --tone-fg:#F2D17B; }
+html[data-theme="dark"] .tone-income { --tone-bg:#193B2D; --tone-fg:#82E1B1; }
+html[data-theme="dark"] .tone-debt { --tone-bg:#453328; --tone-fg:#E9BE9A; }
+html[data-theme="dark"] .tone-transfer { --tone-bg:#203E3A; --tone-fg:#91D9CE; }
+html[data-theme="dark"] .tone-chart { --tone-bg:#34304F; --tone-fg:#C5BCFF; }
+html[data-theme="dark"] .tone-gift { --tone-bg:#48293E; --tone-fg:#EEABCF; }
+html[data-theme="dark"] .tone-fun { --tone-bg:#422C4D; --tone-fg:#E2B5F0; }
+html[data-theme="dark"] .tone-phone { --tone-bg:#24414A; --tone-fg:#9FDFEF; }
+html[data-theme="dark"] .tone-travel { --tone-bg:#273D2E; --tone-fg:#ACDFB0; }
+html[data-theme="dark"] .tone-category { --tone-bg:#3B2B25; --tone-fg:#E7C77E; }
+@media(max-width:700px){
+  nav button.with-icon { flex-direction:column; justify-content:center; gap:3px; min-height:52px; padding:5px 2px; }
+  nav .vector-icon { width:22px;height:22px; }
+  .heading .add { bottom:calc(78px + env(safe-area-inset-bottom)); }
+  .tx { grid-template-columns:36px minmax(0,1fr) auto; }
+  .tx>.category-icon { width:36px;height:36px; }
+  .actions button { padding:5px; }
+  .actions .vector-icon { width:13px;height:13px; }
+  .actions { flex-wrap:wrap; }
+  .shell { padding-top:calc(12px + env(safe-area-inset-top)); }
+}
