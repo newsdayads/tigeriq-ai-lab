@@ -372,23 +372,48 @@ async function load() {
   }
 }
 
-function categoryList() {
-  const box = $('categories');
-  box.replaceChildren();
-  const q = clean($('categorySearch').value);
-  for (const c of S.catalog.categories.filter((c) => c.type === S.type && clean(c.label).includes(q))) {
-    const b = node('button', undefined, 'category-choice');
-    b.append(categoryIcon(c),node('span',c.label));
-    b.type = 'button';
-    b.dataset.category = c.id;
-    b.setAttribute('aria-pressed', String(S.category === c.id));
-    b.onclick = () => {
-      S.category = c.id;
-      categoryList();
-    };
-    box.append(b);
+let expandedCategories = false;
+function rankedCategories(catalog, rows, type, ledger, wallet) {
+  const counts=new Map();
+  for(const r of rows){
+    if(r.status!=='active'||r.txType!==type||r.ledgerId!==ledger||r.walletId!==wallet)continue;
+    counts.set(r.categoryId,(counts.get(r.categoryId)||0)+1);
   }
+  return catalog.filter(c=>c.type===type).slice().sort((a,b)=>
+    (counts.get(b.id)||0)-(counts.get(a.id)||0)||a.label.localeCompare(b.label,'vi'));
 }
+function categoryList() {
+  const box=$('categories');
+  box.replaceChildren();
+  const q=clean($('categorySearch').value).trim();
+  const all=rankedCategories(S.catalog.categories,S.rows,S.type,$('entryLedger').value,$('entryWallet').value);
+  let shown=all.filter(c=>clean(c.label).includes(q));
+  if(!expandedCategories&&!q){
+    shown=shown.slice(0,8);
+    const chosen=all.find(c=>c.id===S.category);
+    if(chosen&&!shown.some(c=>c.id===chosen.id))shown=[...shown.slice(0,7),chosen];
+  }
+  $('categorySearchField').hidden=!expandedCategories;
+  $('allCategories').setAttribute('aria-expanded',String(expandedCategories));
+  $('allCategories').textContent=expandedCategories?'Thu gọn':'Tất cả';
+  $('categoryHint').textContent=expandedCategories?'Tìm và chọn danh mục': 'Ưu tiên danh mục trong kỳ và ví đang chọn';
+  for(const c of shown){
+    const button=node('button',undefined,'category-choice');
+    button.append(categoryIcon(c),node('span',c.label));
+    button.type='button';button.dataset.category=c.id;
+    button.setAttribute('aria-pressed',String(S.category===c.id));
+    button.onclick=()=>{S.category=c.id;categoryList();};
+    box.append(button);
+  }
+  if(!shown.length)box.append(node('p','Không tìm thấy danh mục.'));
+}
+$('allCategories').onclick=()=>{
+  expandedCategories=!expandedCategories;
+  if(!expandedCategories)$('categorySearch').value='';
+  categoryList();
+  if(expandedCategories)$('categorySearch').focus();
+};
+for(const id of ['entryLedger','entryWallet'])$(id).onchange=()=>{if(S.catalog)categoryList();};
 
 function setType(type) {
   S.type = type;
@@ -397,6 +422,13 @@ function setType(type) {
   categoryList();
 }
 
+function readEntryPreference(){
+  try{const p=JSON.parse(localStorage.getItem('life-entry-preference')||'{}');return p&&typeof p==='object'?p:{};}catch{return {};}
+}
+function saveEntryPreference(payload){
+  if(payload.ledgerId==='legacy'||S.catalog.wallets.find(w=>w.id===payload.walletId)?.legacy)return;
+  try{localStorage.setItem('life-entry-preference',JSON.stringify({ledger:payload.ledgerId,wallet:payload.walletId}));}catch{}
+}
 function entry(r = null) {
   if (!S.ready || S.busy) return;
   if (S.uncertain) {
@@ -410,6 +442,8 @@ function entry(r = null) {
   setButtonLabel($('save'),r?'Cập nhật':'Lưu giao dịch','save');
   $('form').reset();
   $('categorySearch').value = '';
+  expandedCategories=false;
+  $('extraDetails').open=Boolean(r?.reportFlag==='excluded');
 
   // Do not auto-select legacy ledger/wallet when creating a new transaction
   const ledgerOpts = r ? S.catalog.ledgers : S.catalog.ledgers.filter((l) => l.id !== 'legacy');
@@ -419,13 +453,10 @@ function entry(r = null) {
 
   setType(r?.txType || 'expense');
   S.category = r?.categoryId || null;
-  $('entryLedger').value =
-    r?.ledgerId || ($('ledger').value === 'all' || $('ledger').value === 'legacy' ? ledgerOpts[0].id : $('ledger').value);
-  $('entryWallet').value =
-    r?.walletId ||
-    ($('wallet').value === 'all' || !walletOpts.some((w) => w.id === $('wallet').value)
-      ? walletOpts[0].id
-      : $('wallet').value);
+  const last=readEntryPreference();
+  const valid=(items,id)=>items.some(x=>x.id===id);
+  $('entryLedger').value=r?.ledgerId||(valid(ledgerOpts,$('ledger').value)?$('ledger').value:valid(ledgerOpts,last.ledger)?last.ledger:ledgerOpts[0]?.id||'');
+  $('entryWallet').value=r?.walletId||(valid(walletOpts,$('wallet').value)?$('wallet').value:valid(walletOpts,last.wallet)?last.wallet:walletOpts[0]?.id||'');
   $('date').value = r?.txDate || today();
   $('amount').value = r ? String(r.amountVnd) : '';
   $('note').value = r?.note || '';
@@ -539,6 +570,7 @@ $('form').onsubmit = async (e) => {
   message('feedback', 'Đang lưu…');
   try {
     await api(req.url, req.method, req.body);
+    saveEntryPreference(req.body);
     S.uncertain = null;
     S.busy = false;
     lockForm(false);
