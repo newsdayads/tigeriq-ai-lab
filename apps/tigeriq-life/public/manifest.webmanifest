@@ -1,13 +1,13 @@
 {
   "name": "TigerIQ Life",
   "short_name": "TiG Life",
-  "description": "Quản trị thu chi cá nhân, gia đình và kinh doanh — Future Luxury",
+  "description": "Quản trị thu chi cá nhân, gia đình và kinh doanh — Imperial Luxury",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#07090D",
-  "theme_color": "#07090D",
+  "background_color": "#FAF7F0",
+  "theme_color": "#681C26",
   "lang": "vi",
   "icons": [
     {

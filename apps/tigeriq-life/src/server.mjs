@@ -3,9 +3,6 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CATEGORIES,
-  LEDGERS,
-  WALLETS,
   ConflictError,
   NotFoundError,
   ValidationError,
@@ -13,6 +10,8 @@ import {
   validateTransactionInput,
   validateTransactionPatch
 } from './finance-core.mjs';
+import { importFullSnapshot, planSnapshot } from './cutover.mjs';
+import { createPgImportRepository } from './pg-import-repository.mjs';
 import { createGoogleAuth } from './google-auth.mjs';
 import { createPgStorage } from './storage-pg.mjs';
 
@@ -57,11 +56,11 @@ async function readJsonBody(req, limitBytes = 32_768) {
   }
 }
 
-export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
+export function createAppServer({ storage, auth, importRepo = null, publicDir = PUBLIC_DIR }) {
   async function serveStatic(res, relPath, { cache = 'no-cache', csp = null } = {}) {
     const safePath = path.normalize(relPath).replace(/^(\.\.(\/|\\|$))+/, '');
     const fullPath = path.join(publicDir, safePath);
-    if (!fullPath.startsWith(publicDir)) {
+    if (!fullPath.startsWith(publicDir + path.sep) && fullPath !== publicDir) {
       return sendJson(res, 404, { error: 'Not found' });
     }
     try {
@@ -86,13 +85,11 @@ export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
       const url = new URL(req.url || '/', 'http://127.0.0.1');
       const pathname = url.pathname;
 
-      // Public health endpoint for PC01 registrar
       if (req.method === 'GET' && pathname === '/healthz') {
         await storage.ping();
-        return sendJson(res, 200, { status: 'ok', service: 'tigeriq-life', version: '0.1.0' });
+        return sendJson(res, 200, { status: 'ok', service: 'tigeriq-life', version: '0.2.0' });
       }
 
-      // Public PWA assets (no user data)
       if (req.method === 'GET' && pathname === '/manifest.webmanifest') {
         return serveStatic(res, 'manifest.webmanifest', { cache: 'public, max-age=300' });
       }
@@ -103,7 +100,6 @@ export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
         return serveStatic(res, 'sw.js', { cache: 'no-cache' });
       }
 
-      // Google auth routes
       if (req.method === 'GET' && pathname === '/__auth/google') {
         return auth.renderLoginPage(res);
       }
@@ -118,7 +114,6 @@ export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
         return sendJson(res, 200, { ok: true });
       }
 
-      // Authenticated routes below
       const session = auth.readSession(req);
       if (!session) {
         if (pathname.startsWith('/api/')) {
@@ -128,7 +123,6 @@ export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
         return res.end();
       }
 
-      // App shell & static UI (authenticated)
       if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
         return serveStatic(res, 'index.html', {
           cache: 'no-store',
@@ -142,16 +136,13 @@ export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
         return serveStatic(res, 'app.js', { cache: 'no-cache' });
       }
 
-      // Enforce Same-Origin for all mutating API requests
       if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method || '') && !auth.isSameOriginWrite(req)) {
         return sendJson(res, 403, { error: 'Origin không hợp lệ', code: 'ORIGIN_DENIED' });
       }
 
       if (req.method === 'GET' && pathname === '/api/me') {
-        return sendJson(res, 200, {
-          user: session,
-          catalog: { ledgers: LEDGERS, wallets: WALLETS, categories: CATEGORIES }
-        });
+        const catalog = await storage.getCatalog(session.sub);
+        return sendJson(res, 200, { user: session, catalog });
       }
 
       if (req.method === 'GET' && pathname === '/api/transactions') {
@@ -159,11 +150,13 @@ export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
         const ledgerId = url.searchParams.get('ledger') || 'all';
         const walletId = url.searchParams.get('wallet') || 'all';
         const includeCancelled = url.searchParams.get('includeCancelled') === '1';
+        const q = url.searchParams.get('q') || '';
         const rows = await storage.listTransactions(session.sub, {
           month,
           ledgerId,
           walletId,
-          includeCancelled
+          includeCancelled,
+          q
         });
         return sendJson(res, 200, {
           transactions: rows,
@@ -173,7 +166,8 @@ export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
 
       if (req.method === 'POST' && pathname === '/api/transactions') {
         const body = await readJsonBody(req);
-        const input = validateTransactionInput(body);
+        const catalog = await storage.getCatalog(session.sub);
+        const input = validateTransactionInput(body, catalog);
         const result = await storage.createTransaction(session.sub, input);
         return sendJson(res, result.idempotentReplay ? 200 : 201, result);
       }
@@ -181,7 +175,10 @@ export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
       const patchMatch = pathname.match(/^\/api\/transactions\/([A-Za-z0-9_-]+)$/);
       if (req.method === 'PATCH' && patchMatch) {
         const body = await readJsonBody(req);
-        const { expectedRevision, patch } = validateTransactionPatch(body);
+        const catalog = await storage.getCatalog(session.sub);
+        const currentTx = await storage.getTransaction(session.sub, patchMatch[1]);
+        if (!currentTx) throw new NotFoundError('Không tìm thấy giao dịch.');
+        const { expectedRevision, patch } = validateTransactionPatch(body, catalog, currentTx);
         const updated = await storage.updateTransaction(session.sub, patchMatch[1], expectedRevision, patch);
         return sendJson(res, 200, { transaction: updated });
       }
@@ -202,10 +199,45 @@ export function createAppServer({ storage, auth, publicDir = PUBLIC_DIR }) {
         return sendJson(res, 200, { transaction: updated });
       }
 
+      // Bounded import endpoints (authenticated session.sub only, 4MB limit scoped to import only)
+      if (req.method === 'POST' && pathname === '/api/admin/import-preview') {
+        const body = await readJsonBody(req, 4 * 1024 * 1024);
+        const plan = planSnapshot(body.rows, body.expected);
+        return sendJson(res, 200, {
+          source: plan.source,
+          digest: plan.digest,
+          manifest: plan.manifest,
+          catalogCount: plan.catalog.length,
+          recordCount: plan.records.length
+        });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/admin/import-commit') {
+        if (!importRepo) {
+          return sendJson(res, 501, { error: 'Import repository unavailable', code: 'IMPORT_UNAVAILABLE' });
+        }
+        const body = await readJsonBody(req, 4 * 1024 * 1024);
+        const result = await importFullSnapshot(importRepo, session.sub, body.rows, body.expected);
+        return sendJson(res, 200, result);
+      }
+
       sendJson(res, 404, { error: 'Không tìm thấy endpoint' });
     } catch (err) {
       if (err instanceof ValidationError || err instanceof ConflictError || err instanceof NotFoundError) {
         return sendJson(res, err.statusCode, { error: err.message, code: err.code });
+      }
+      if (err?.code && [
+        'INVALID_SNAPSHOT',
+        'INVALID_EXPORT_SHAPE',
+        'INVALID_ROW',
+        'INVALID_SOURCE_FIELD',
+        'MANIFEST_MISMATCH',
+        'TOTAL_OVERFLOW',
+        'DIFFERENT_SNAPSHOT_REQUIRES_REVIEW',
+        'EXISTING_HISTORY_REQUIRES_REVIEW',
+        'IMPORT_READBACK_MISMATCH'
+      ].includes(err.code)) {
+        return sendJson(res, 409, { error: err.message, code: err.code });
       }
       console.error('TigerIQ Life server error:', err);
       sendJson(res, 500, { error: 'Lỗi hệ thống nội bộ', code: 'INTERNAL_ERROR' });
@@ -247,10 +279,11 @@ async function startFromEnv() {
   });
   const storage = createPgStorage(process.env.DATABASE_URL.trim());
   await storage.ensureSchema();
+  const importRepo = createPgImportRepository(storage.pool);
 
-  const server = createAppServer({ storage, auth });
+  const server = createAppServer({ storage, auth, importRepo });
   server.listen(port, '127.0.0.1', () => {
-    console.log(`TigerIQ Life V0.1 listening on http://127.0.0.1:${port} (origin ${origin})`);
+    console.log(`TigerIQ Life V0.2 listening on http://127.0.0.1:${port} (origin ${origin})`);
   });
 }
 

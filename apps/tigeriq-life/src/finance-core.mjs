@@ -4,6 +4,10 @@ export const LEDGERS = Object.freeze([
   { id: 'business', label: 'Kinh doanh' }
 ]);
 
+export const LEGACY_LEDGER = Object.freeze({ id: 'legacy', label: 'Lịch sử Money Lover' });
+
+export const ALL_LEDGERS = Object.freeze([...LEDGERS, LEGACY_LEDGER]);
+
 export const WALLETS = Object.freeze([
   { id: 'cash', label: 'Tiền mặt' },
   { id: 'bank', label: 'Ngân hàng' },
@@ -25,11 +29,19 @@ export const CATEGORIES = Object.freeze([
   { id: 'other_expense', label: 'Chi khác', type: 'expense' }
 ]);
 
-const LEDGER_SET = new Set(LEDGERS.map((l) => l.id));
-const WALLET_SET = new Set(WALLETS.map((w) => w.id));
-const CATEGORY_SET = new Set(CATEGORIES.map((c) => c.id));
 const TYPE_SET = new Set(['income', 'expense']);
 const FLAG_SET = new Set(['normal', 'excluded']);
+
+export function buildCatalogSets(catalog = null) {
+  const ledgers = catalog?.ledgers || ALL_LEDGERS;
+  const wallets = catalog?.wallets || WALLETS;
+  const categories = catalog?.categories || CATEGORIES;
+  return {
+    ledgerSet: new Set(ledgers.map((l) => l.id)),
+    walletSet: new Set(wallets.map((w) => w.id)),
+    categoryMap: new Map(categories.map((c) => [c.id, c]))
+  };
+}
 
 export class ValidationError extends Error {
   constructor(message, code = 'VALIDATION_ERROR') {
@@ -77,12 +89,13 @@ export function validateDateIso(value) {
   return value;
 }
 
-export function validateTransactionInput(raw) {
+export function validateTransactionInput(raw, catalog = null) {
   if (!raw || typeof raw !== 'object') {
     throw new ValidationError('Dữ liệu giao dịch không hợp lệ.');
   }
+  const { ledgerSet, walletSet, categoryMap } = buildCatalogSets(catalog);
   const ledgerId = String(raw.ledgerId || '');
-  if (!LEDGER_SET.has(ledgerId)) {
+  if (!ledgerSet.has(ledgerId)) {
     throw new ValidationError('Sổ giao dịch không hợp lệ.', 'INVALID_LEDGER');
   }
   const txType = String(raw.txType || '');
@@ -91,21 +104,25 @@ export function validateTransactionInput(raw) {
   }
   const amountVnd = validateAmountVnd(raw.amountVnd);
   const walletId = String(raw.walletId || '');
-  if (!WALLET_SET.has(walletId)) {
+  if (!walletSet.has(walletId)) {
     throw new ValidationError('Ví giao dịch không hợp lệ.', 'INVALID_WALLET');
   }
   const categoryId = String(raw.categoryId || '');
-  if (!CATEGORY_SET.has(categoryId)) {
+  const cat = categoryMap.get(categoryId);
+  if (!cat) {
     throw new ValidationError('Danh mục không hợp lệ.', 'INVALID_CATEGORY');
   }
+  if (cat.type && cat.type !== txType) {
+    throw new ValidationError('Danh mục không khớp chiều thu/chi.', 'CATEGORY_TYPE_MISMATCH');
+  }
   const txDate = validateDateIso(raw.txDate);
-  const note = String(raw.note ?? '').trim().slice(0, 300);
+  const note = String(raw.note ?? '').trim().slice(0, 2000);
   const reportFlag = raw.reportFlag === undefined ? 'normal' : String(raw.reportFlag);
   if (!FLAG_SET.has(reportFlag)) {
     throw new ValidationError('Cờ báo cáo không hợp lệ.', 'INVALID_REPORT_FLAG');
   }
   const clientRequestId = String(raw.clientRequestId || '').trim();
-  if (!/^[A-Za-z0-9_-]{8,80}$/.test(clientRequestId)) {
+  if (!/^[A-Za-z0-9_-]{8,100}$/.test(clientRequestId)) {
     throw new ValidationError('Thiếu hoặc sai định dạng clientRequestId.', 'INVALID_CLIENT_REQUEST_ID');
   }
   return {
@@ -121,16 +138,17 @@ export function validateTransactionInput(raw) {
   };
 }
 
-export function validateTransactionPatch(raw) {
+export function validateTransactionPatch(raw, catalog = null, currentTx = null) {
   if (!raw || typeof raw !== 'object') {
     throw new ValidationError('Dữ liệu cập nhật không hợp lệ.');
   }
   if (!Number.isInteger(raw.expectedRevision) || raw.expectedRevision < 1) {
     throw new ValidationError('Thiếu expectedRevision hợp lệ.', 'INVALID_REVISION');
   }
+  const { ledgerSet, walletSet, categoryMap } = buildCatalogSets(catalog);
   const patch = {};
   if (raw.ledgerId !== undefined) {
-    if (!LEDGER_SET.has(raw.ledgerId)) throw new ValidationError('Sổ không hợp lệ.', 'INVALID_LEDGER');
+    if (!ledgerSet.has(raw.ledgerId)) throw new ValidationError('Sổ không hợp lệ.', 'INVALID_LEDGER');
     patch.ledgerId = raw.ledgerId;
   }
   if (raw.txType !== undefined) {
@@ -141,18 +159,26 @@ export function validateTransactionPatch(raw) {
     patch.amountVnd = validateAmountVnd(raw.amountVnd);
   }
   if (raw.walletId !== undefined) {
-    if (!WALLET_SET.has(raw.walletId)) throw new ValidationError('Ví không hợp lệ.', 'INVALID_WALLET');
+    if (!walletSet.has(raw.walletId)) throw new ValidationError('Ví không hợp lệ.', 'INVALID_WALLET');
     patch.walletId = raw.walletId;
   }
   if (raw.categoryId !== undefined) {
-    if (!CATEGORY_SET.has(raw.categoryId)) throw new ValidationError('Danh mục không hợp lệ.', 'INVALID_CATEGORY');
+    if (!categoryMap.has(raw.categoryId)) throw new ValidationError('Danh mục không hợp lệ.', 'INVALID_CATEGORY');
     patch.categoryId = raw.categoryId;
+  }
+  if (patch.txType !== undefined || patch.categoryId !== undefined) {
+    const effectiveType = patch.txType ?? currentTx?.txType;
+    const effectiveCategoryId = patch.categoryId ?? currentTx?.categoryId;
+    const cat = categoryMap.get(effectiveCategoryId);
+    if (effectiveType && cat?.type && cat.type !== effectiveType) {
+      throw new ValidationError('Danh mục không khớp chiều thu/chi.', 'CATEGORY_TYPE_MISMATCH');
+    }
   }
   if (raw.txDate !== undefined) {
     patch.txDate = validateDateIso(raw.txDate);
   }
   if (raw.note !== undefined) {
-    patch.note = String(raw.note).trim().slice(0, 300);
+    patch.note = String(raw.note).trim().slice(0, 2000);
   }
   if (raw.reportFlag !== undefined) {
     if (!FLAG_SET.has(raw.reportFlag)) throw new ValidationError('Cờ báo cáo không hợp lệ.', 'INVALID_REPORT_FLAG');
@@ -177,20 +203,27 @@ export function sameIdempotentPayload(existing, incoming) {
   );
 }
 
-/**
- * Summarize transactions cleanly:
- * - Separates normal cashflow from excluded-flag items (never conflates net cashflow with total wallet balance).
- */
+export function foldVietnamese(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase();
+}
+
 export function summarizeTransactions(rows) {
   const summary = {
     countActive: 0,
     countCancelled: 0,
+    gross: { incomeVnd: 0, expenseVnd: 0, netCashflowVnd: 0 },
     normal: { incomeVnd: 0, expenseVnd: 0, netCashflowVnd: 0 },
-    excluded: { incomeVnd: 0, expenseVnd: 0, netCashflowVnd: 0 },
+    excluded: { incomeVnd: 0, expenseVnd: 0, netCashflowVnd: 0, count: 0 },
     byLedger: {
       personal: { incomeVnd: 0, expenseVnd: 0, netCashflowVnd: 0 },
       family: { incomeVnd: 0, expenseVnd: 0, netCashflowVnd: 0 },
-      business: { incomeVnd: 0, expenseVnd: 0, netCashflowVnd: 0 }
+      business: { incomeVnd: 0, expenseVnd: 0, netCashflowVnd: 0 },
+      legacy: { incomeVnd: 0, expenseVnd: 0, netCashflowVnd: 0 }
     },
     byCategory: {},
     byDate: {}
@@ -202,13 +235,15 @@ export function summarizeTransactions(rows) {
       continue;
     }
     summary.countActive += 1;
+    if (row.txType === 'income') summary.gross.incomeVnd += row.amountVnd;
+    else summary.gross.expenseVnd += row.amountVnd;
+    summary.gross.netCashflowVnd = summary.gross.incomeVnd - summary.gross.expenseVnd;
+
     const bucket = row.reportFlag === 'excluded' ? summary.excluded : summary.normal;
-    if (row.txType === 'income') {
-      bucket.incomeVnd += row.amountVnd;
-    } else {
-      bucket.expenseVnd += row.amountVnd;
-    }
+    if (row.txType === 'income') bucket.incomeVnd += row.amountVnd;
+    else bucket.expenseVnd += row.amountVnd;
     bucket.netCashflowVnd = bucket.incomeVnd - bucket.expenseVnd;
+    if (row.reportFlag === 'excluded') summary.excluded.count += 1;
 
     if (row.reportFlag === 'normal') {
       const lb = summary.byLedger[row.ledgerId];

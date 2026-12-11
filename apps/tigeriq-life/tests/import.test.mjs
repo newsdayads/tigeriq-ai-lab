@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {preview} from '../src/import-preview.mjs';
+const row=(id,a=100,flag='')=>[id,46367,'Nhóm thử',a,'VND','Ví thử','', '', '',flag,''];
+test('preserves identical occurrences',()=>{let p=preview([row(1),row(2)]);assert.equal(p.records.length,2);assert.notEqual(p.records[0].key,p.records[1].key)});
+test('replay and shifted row ids',()=>{let p=preview([row(1),row(2)]);let n=preview([row(1,-5),row(2),row(3)],p.records);assert.equal(n.newCount,1);assert.equal(n.replayCount,2);assert.equal(n.missingCount,0)});
+test('repeated full snapshot',()=>{let p=preview([row(1),row(2)]);assert.equal(preview([row(1),row(2)],p.records).newCount,0)});
+test('changed or missing rows require review',()=>{let p=preview([row(1),row(2)]);assert.equal(preview([row(1)],p.records).requiresReview,true)});
+test('gross and excluded totals',()=>assert.deepEqual(preview([row(1,100),row(2,-20),row(3,30,'✅')]).totals,{grossIn:130,grossOut:20,normalIn:100,normalOut:20,excluded:1}));
+test('reject invalid amount',()=>{for(const v of [0,1.5,Infinity])assert.throws(()=>preview([row(1,v)]))});
+test('reject unrecognized flags',()=>assert.throws(()=>preview([row(1,100,'x')])));
+test('date serial and original fields',()=>{const r=preview([row(1)]).records[0];assert.equal(r.date,'2026-12-11');assert.equal(r.sourceId,1);assert.equal(r.raw.length,10)});

@@ -1,21 +1,27 @@
 import crypto from 'node:crypto';
 import {
+  ALL_LEDGERS,
+  CATEGORIES,
+  WALLETS,
   ConflictError,
   NotFoundError,
+  foldVietnamese,
   sameIdempotentPayload
 } from './finance-core.mjs';
 
 export function createMemoryStorage() {
-  const rows = new Map(); // id -> tx
+  const rows = new Map();
 
-  function listByFilter(ownerSub, { month, ledgerId, walletId, includeCancelled = false } = {}) {
+  function listByFilter(ownerSub, { month, ledgerId, walletId, includeCancelled = false, q = '' } = {}) {
     const out = [];
+    const needle = foldVietnamese(q).trim();
     for (const row of rows.values()) {
       if (row.ownerSub !== ownerSub) continue;
       if (!includeCancelled && row.status === 'cancelled') continue;
       if (month && !row.txDate.startsWith(month + '-')) continue;
       if (ledgerId && ledgerId !== 'all' && row.ledgerId !== ledgerId) continue;
       if (walletId && walletId !== 'all' && row.walletId !== walletId) continue;
+      if (needle && !foldVietnamese(`${row.note} ${row.categoryId} ${row.txDate}`).includes(needle)) continue;
       out.push({ ...row });
     }
     out.sort((a, b) => (b.txDate.localeCompare(a.txDate) || b.createdAt.localeCompare(a.createdAt)));
@@ -27,6 +33,17 @@ export function createMemoryStorage() {
       return true;
     },
     async ensureSchema() {},
+    async getCatalog() {
+      return {
+        ledgers: ALL_LEDGERS,
+        wallets: WALLETS,
+        categories: CATEGORIES
+      };
+    },
+    async getTransaction(ownerSub, id) {
+      const existing = rows.get(id);
+      return existing && existing.ownerSub === ownerSub ? { ...existing } : null;
+    },
     async listTransactions(ownerSub, filter) {
       return listByFilter(ownerSub, filter);
     },

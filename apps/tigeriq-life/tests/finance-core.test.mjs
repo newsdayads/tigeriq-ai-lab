@@ -55,6 +55,10 @@ test('validateTransactionPatch requires expectedRevision and at least one field'
   const parsed = validateTransactionPatch({ expectedRevision: 2, note: 'Đã sửa' });
   assert.equal(parsed.expectedRevision, 2);
   assert.deepEqual(parsed.patch, { note: 'Đã sửa' });
+  assert.throws(
+    () => validateTransactionPatch({ expectedRevision: 1, txType: 'income' }, null, { txType: 'expense', categoryId: 'food' }),
+    (err) => err instanceof ValidationError && err.code === 'CATEGORY_TYPE_MISMATCH'
+  );
 });
 
 test('sameIdempotentPayload detects matching vs modified retries', () => {

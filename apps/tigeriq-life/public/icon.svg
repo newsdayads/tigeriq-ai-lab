@@ -1,18 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="TigerIQ Life">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#131926"/>
-      <stop offset="100%" stop-color="#07090D"/>
+    <radialGradient id="burgundyBg" cx="50%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#8B1E2D"/>
+      <stop offset="55%" stop-color="#580E18"/>
+      <stop offset="100%" stop-color="#2D060B"/>
+    </radialGradient>
+    <linearGradient id="goldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCE8A6"/>
+      <stop offset="45%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#8A6616"/>
     </linearGradient>
-    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#F7E396"/>
-      <stop offset="50%" stop-color="#D4AF37"/>
-      <stop offset="100%" stop-color="#9A781E"/>
+    <linearGradient id="goldMain" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF0B8"/>
+      <stop offset="32%" stop-color="#E7C77E"/>
+      <stop offset="68%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#9A7119"/>
+    </linearGradient>
+    <linearGradient id="goldDark" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7D5810"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="url(#gold)" stroke-opacity="0.45" stroke-width="6"/>
-  <circle cx="256" cy="256" r="142" fill="none" stroke="url(#gold)" stroke-width="14"/>
-  <path d="M256 126 L282 230 L386 256 L282 282 L256 386 L230 282 L126 256 L230 230 Z" fill="url(#gold)"/>
-  <circle cx="256" cy="256" r="22" fill="#07090D"/>
+
+  <!-- Imperial Burgundy rounded square -->
+  <rect x="14" y="14" width="484" height="484" rx="108" fill="url(#burgundyBg)" stroke="url(#goldBorder)" stroke-width="10"/>
+  <rect x="26" y="26" width="460" height="460" rx="96" fill="none" stroke="#FCE8A6" stroke-opacity="0.18" stroke-width="2"/>
+
+  <!-- Growth bars inside left infinity loop -->
+  <g fill="url(#goldMain)">
+    <rect x="114" y="266" width="24" height="34" rx="4"/>
+    <rect x="148" y="246" width="24" height="54" rx="4"/>
+    <rect x="182" y="220" width="24" height="80" rx="4"/>
+  </g>
+
+  <!-- Infinity Ribbon (underlap + overlap for clean 3D depth) -->
+  <path d="M 156 172 C 92 172 64 218 64 260 C 64 308 100 348 156 348 C 218 348 250 296 276 260 C 302 224 334 172 396 172 C 428 172 448 196 448 260 C 448 312 414 348 356 348 C 296 348 264 300 238 260 C 212 220 188 172 156 172 Z"
+        fill="none" stroke="url(#goldDark)" stroke-width="40" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+
+  <!-- Left loop to center-top -->
+  <path d="M 244 274 C 216 318 186 348 148 348 C 96 348 64 308 64 260 C 64 212 96 172 148 172 C 194 172 224 208 256 260 C 288 312 318 348 364 348 C 416 348 448 308 448 260 C 448 212 416 172 364 172 C 326 172 296 202 268 246"
+        fill="none" stroke="url(#goldMain)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Center crossing highlight -->
+  <path d="M 218 304 C 238 282 256 260 278 232 C 298 206 324 176 364 172"
+        fill="none" stroke="#FFF4C8" stroke-width="8" stroke-linecap="round" opacity="0.65"/>
+
+  <!-- Sprouting Imperial Leaves (top right of infinity) -->
+  <g fill="url(#goldMain)">
+    <!-- Main large leaf -->
+    <path d="M 314 172 C 318 122 356 84 412 70 C 404 124 370 162 314 172 Z"/>
+    <!-- Left secondary leaf -->
+    <path d="M 304 172 C 284 142 260 128 238 126 C 254 152 276 168 304 172 Z"/>
+    <!-- Center bud leaf -->
+    <path d="M 310 166 C 304 134 310 108 326 92 C 330 118 324 144 310 166 Z"/>
+  </g>
+  <path d="M 318 168 C 344 136 372 108 402 84" fill="none" stroke="#580E18" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
 </svg>

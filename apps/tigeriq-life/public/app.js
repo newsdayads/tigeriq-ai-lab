@@ -1,4 +1,7 @@
-function localDateIso() {
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => new Intl.NumberFormat('vi-VN').format(n) + ' đ';
+
+function today() {
   const d = new Date();
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -6,375 +9,472 @@ function localDateIso() {
   return `${y}-${m}-${day}`;
 }
 
-const state = {
+const clean = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase();
+
+const S = {
   catalog: null,
-  activeLedger: 'all',
-  month: localDateIso().slice(0, 7),
-  walletFilter: 'all',
-  includeCancelled: false,
-  txType: 'expense',
-  editingId: null,
-  editingRevision: null,
-  pendingClientRequestId: null,
-  transactions: []
+  rows: [],
+  summary: null,
+  type: 'expense',
+  category: null,
+  editing: null,
+  request: null,
+  busy: false,
+  seq: 0,
+  screen: 'journal',
+  ready: false,
+  uncertain: null
 };
 
-const el = {
-  userEmail: document.getElementById('userEmail'),
-  logoutBtn: document.getElementById('logoutBtn'),
-  ledgerTabs: document.querySelectorAll('.tab-pill'),
-  sumNet: document.getElementById('sumNet'),
-  sumIncome: document.getElementById('sumIncome'),
-  sumExpense: document.getElementById('sumExpense'),
-  sumCount: document.getElementById('sumCount'),
-  sumExcluded: document.getElementById('sumExcluded'),
-  formTitle: document.getElementById('formTitle'),
-  cancelEditBtn: document.getElementById('cancelEditBtn'),
-  txForm: document.getElementById('txForm'),
-  typeBtns: document.querySelectorAll('.type-btn'),
-  amountInput: document.getElementById('amountInput'),
-  ledgerInput: document.getElementById('ledgerInput'),
-  walletInput: document.getElementById('walletInput'),
-  categoryInput: document.getElementById('categoryInput'),
-  dateInput: document.getElementById('dateInput'),
-  noteInput: document.getElementById('noteInput'),
-  excludedInput: document.getElementById('excludedInput'),
-  formFeedback: document.getElementById('formFeedback'),
-  submitBtn: document.getElementById('submitBtn'),
-  submitLabel: document.getElementById('submitLabel'),
-  monthFilter: document.getElementById('monthFilter'),
-  walletFilter: document.getElementById('walletFilter'),
-  showCancelled: document.getElementById('showCancelled'),
-  txList: document.getElementById('txList')
-};
-
-function formatVnd(n) {
-  return new Intl.NumberFormat('vi-VN').format(Number(n || 0)) + ' ₫';
+function node(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
 }
 
-function parseVndInput(raw) {
-  const digits = String(raw || '').replace(/[^\d]/g, '');
-  return digits ? Number(digits) : 0;
+function message(id, text, error = false) {
+  $(id).textContent = text;
+  $(id).classList.toggle('error', error);
 }
 
-function newRequestId() {
-  if (crypto.randomUUID) return 'req_' + crypto.randomUUID().replace(/-/g, '');
-  return 'req_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+function money(raw) {
+  const s = String(raw).trim();
+  if (s.length > 100 || !/^\d{1,12}(?:[+−-]\d{1,12})*$/.test(s)) return null;
+  const p = s.match(/\d+|[+−-]/g);
+  let v = BigInt(p[0]);
+  for (let i = 1; i < p.length; i += 2) {
+    v += (p[i] === '+' ? 1n : -1n) * BigInt(p[i + 1]);
+  }
+  return v > 0n && v <= 999999999999n ? Number(v) : null;
 }
 
-function setFeedback(msg, isError = false) {
-  el.formFeedback.textContent = msg || '';
-  el.formFeedback.className = isError ? 'feedback error' : 'feedback';
-}
-
-function labelOf(list, id) {
+function label(list, id) {
   return list?.find((x) => x.id === id)?.label || id;
 }
 
-function populateCatalog(catalog) {
-  state.catalog = catalog;
-  el.ledgerInput.innerHTML = catalog.ledgers
-    .map((l) => `<option value="${l.id}">${l.label}</option>`)
-    .join('');
-  el.walletInput.innerHTML = catalog.wallets
-    .map((w) => `<option value="${w.id}">${w.label}</option>`)
-    .join('');
-  el.walletFilter.innerHTML = '<option value="all">Tất cả ví</option>' +
-    catalog.wallets.map((w) => `<option value="${w.id}">${w.label}</option>`).join('');
-  refreshCategoryOptions();
-}
-
-function refreshCategoryOptions(selectedId) {
-  if (!state.catalog) return;
-  const list = state.catalog.categories.filter((c) => c.type === state.txType);
-  el.categoryInput.innerHTML = list
-    .map((c) => `<option value="${c.id}">${c.label}</option>`)
-    .join('');
-  if (selectedId && list.some((c) => c.id === selectedId)) {
-    el.categoryInput.value = selectedId;
-  }
-}
-
-function setTxType(type) {
-  state.txType = type;
-  el.typeBtns.forEach((b) => b.classList.toggle('active', b.dataset.type === type));
-  refreshCategoryOptions();
-}
-
-function resetForm() {
-  state.editingId = null;
-  state.editingRevision = null;
-  state.pendingClientRequestId = newRequestId();
-  el.formTitle.textContent = 'Ghi nhận thu / chi';
-  el.submitLabel.textContent = 'Lưu giao dịch';
-  el.cancelEditBtn.classList.add('hidden');
-  el.amountInput.value = '';
-  el.noteInput.value = '';
-  el.excludedInput.checked = false;
-  el.dateInput.value = localDateIso();
-  if (state.activeLedger !== 'all') el.ledgerInput.value = state.activeLedger;
-}
-
-async function apiFetch(url, options = {}) {
-  const res = await fetch(url, {
+async function api(url, method = 'GET', body) {
+  const r = await fetch(url, {
+    method,
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options
+    headers: { 'Content-Type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) })
   });
-  if (res.status === 401) {
+  if (r.status === 401) {
     location.replace('/__auth/google');
-    throw new Error('UNAUTHENTICATED');
+    throw new Error('Cần đăng nhập lại');
   }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || data.code || 'Yêu cầu thất bại');
+  const j = await r.json();
+  if (!r.ok) {
+    const e = new Error(j.error || 'Yêu cầu thất bại');
+    e.status = r.status;
+    throw e;
   }
-  return data;
+  return j;
 }
 
-function renderSummary(summary) {
-  const net = summary.normal.netCashflowVnd;
-  el.sumNet.textContent = (net > 0 ? '+' : '') + formatVnd(net);
-  el.sumNet.className = 'stat-value num ' + (net >= 0 ? 'income' : 'expense');
-  el.sumIncome.textContent = '+' + formatVnd(summary.normal.incomeVnd);
-  el.sumExpense.textContent = '-' + formatVnd(summary.normal.expenseVnd);
-  el.sumCount.textContent = `${summary.countActive} giao dịch hiệu lực`;
-  const exTotal = summary.excluded.incomeVnd + summary.excluded.expenseVnd;
-  el.sumExcluded.textContent = `Loại trừ báo cáo: ${formatVnd(exTotal)}`;
-}
-
-function renderTransactions(rows) {
-  state.transactions = rows;
-  if (!rows.length) {
-    el.txList.innerHTML = '<div class="empty-state">Chưa có giao dịch nào trong bộ lọc hiện tại.</div>';
-    return;
-  }
-  el.txList.innerHTML = '';
-  for (const tx of rows) {
-    const item = document.createElement('article');
-    item.className = 'tx-item' + (tx.status === 'cancelled' ? ' cancelled' : '');
-
-    const main = document.createElement('div');
-    main.className = 'tx-main';
-
-    const title = document.createElement('div');
-    title.className = 'tx-title';
-    const catSpan = document.createElement('span');
-    catSpan.textContent = labelOf(state.catalog.categories, tx.categoryId);
-    title.appendChild(catSpan);
-
-    const ledgerBadge = document.createElement('span');
-    ledgerBadge.className = 'badge';
-    ledgerBadge.textContent = labelOf(state.catalog.ledgers, tx.ledgerId);
-    title.appendChild(ledgerBadge);
-
-    if (tx.reportFlag === 'excluded') {
-      const flagBadge = document.createElement('span');
-      flagBadge.className = 'badge flag';
-      flagBadge.textContent = 'Loại trừ';
-      title.appendChild(flagBadge);
-    }
-    if (tx.status === 'cancelled') {
-      const cancelBadge = document.createElement('span');
-      cancelBadge.className = 'badge cancelled';
-      cancelBadge.textContent = 'Đã hủy';
-      title.appendChild(cancelBadge);
-    }
-
-    const meta = document.createElement('div');
-    meta.className = 'tx-meta';
-    const walletLabel = labelOf(state.catalog.wallets, tx.walletId);
-    meta.textContent = `${tx.txDate} · ${walletLabel}${tx.note ? ' · ' + tx.note : ''}`;
-
-    main.append(title, meta);
-
-    const right = document.createElement('div');
-    right.className = 'tx-right';
-
-    const amt = document.createElement('div');
-    amt.className = 'tx-amount num ' + tx.txType;
-    amt.textContent = (tx.txType === 'income' ? '+' : '-') + formatVnd(tx.amountVnd);
-
-    const actions = document.createElement('div');
-    actions.className = 'tx-actions';
-
-    if (tx.status === 'active') {
-      const editBtn = document.createElement('button');
-      editBtn.type = 'button';
-      editBtn.className = 'mini-btn';
-      editBtn.textContent = 'Sửa';
-      editBtn.addEventListener('click', () => startEdit(tx));
-
-      const cancelBtn = document.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.className = 'mini-btn';
-      cancelBtn.textContent = 'Hủy';
-      cancelBtn.addEventListener('click', () => toggleStatus(tx, 'cancel'));
-
-      actions.append(editBtn, cancelBtn);
-    } else {
-      const restoreBtn = document.createElement('button');
-      restoreBtn.type = 'button';
-      restoreBtn.className = 'mini-btn';
-      restoreBtn.textContent = 'Khôi phục';
-      restoreBtn.addEventListener('click', () => toggleStatus(tx, 'restore'));
-      actions.append(restoreBtn);
-    }
-
-    right.append(amt, actions);
-    item.append(main, right);
-    el.txList.appendChild(item);
-  }
-}
-
-function startEdit(tx) {
-  state.editingId = tx.id;
-  state.editingRevision = tx.revision;
-  el.formTitle.textContent = 'Sửa giao dịch';
-  el.submitLabel.textContent = 'Cập nhật';
-  el.cancelEditBtn.classList.remove('hidden');
-  setTxType(tx.txType);
-  el.amountInput.value = new Intl.NumberFormat('vi-VN').format(tx.amountVnd);
-  el.ledgerInput.value = tx.ledgerId;
-  el.walletInput.value = tx.walletId;
-  refreshCategoryOptions(tx.categoryId);
-  el.dateInput.value = tx.txDate;
-  el.noteInput.value = tx.note || '';
-  el.excludedInput.checked = tx.reportFlag === 'excluded';
-  setFeedback('');
-  el.amountInput.focus();
-}
-
-async function loadTransactions() {
-  const qs = new URLSearchParams({
-    month: state.month,
-    ledger: state.activeLedger,
-    wallet: state.walletFilter,
-    includeCancelled: state.includeCancelled ? '1' : '0'
-  });
-  const data = await apiFetch('/api/transactions?' + qs.toString());
-  renderSummary(data.summary);
-  renderTransactions(data.transactions);
-}
-
-async function toggleStatus(tx, action) {
+function setTheme(v) {
+  document.documentElement.dataset.theme =
+    v === 'system' ? (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light') : v;
+  document.querySelector('meta[name=theme-color]').content =
+    document.documentElement.dataset.theme === 'dark' ? '#191614' : '#681C26';
   try {
-    setFeedback('');
-    await apiFetch(`/api/transactions/${tx.id}/${action}`, {
-      method: 'POST',
-      body: JSON.stringify({ expectedRevision: tx.revision })
-    });
-    await loadTransactions();
-    setFeedback(action === 'cancel' ? 'Đã hủy giao dịch.' : 'Đã khôi phục giao dịch.');
-  } catch (err) {
-    setFeedback(err.message, true);
-  }
+    localStorage.setItem('life-theme', v);
+  } catch {}
 }
 
-el.amountInput.addEventListener('input', () => {
-  const n = parseVndInput(el.amountInput.value);
-  el.amountInput.value = n ? new Intl.NumberFormat('vi-VN').format(n) : '';
+try {
+  $('theme').value = localStorage.getItem('life-theme') || 'system';
+} catch {}
+if (!$('theme').value) $('theme').value = 'system';
+setTheme($('theme').value);
+$('theme').onchange = () => setTheme($('theme').value);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => {
+  if ($('theme').value === 'system') setTheme('system');
 });
 
-el.typeBtns.forEach((btn) => {
-  btn.addEventListener('click', () => setTxType(btn.dataset.type));
-});
-
-el.ledgerTabs.forEach((tab) => {
-  tab.addEventListener('click', async () => {
-    state.activeLedger = tab.dataset.ledger;
-    el.ledgerTabs.forEach((t) => t.classList.toggle('active', t === tab));
-    if (!state.editingId && state.activeLedger !== 'all') {
-      el.ledgerInput.value = state.activeLedger;
-    }
-    await loadTransactions();
+function show(screen) {
+  if (S.busy) return;
+  S.screen = screen;
+  document.querySelectorAll('.screen').forEach((e) => {
+    e.hidden = e.id !== screen;
   });
-});
+  document.querySelectorAll('#nav button').forEach((e) => {
+    if (e.dataset.screen === screen) e.setAttribute('aria-current', 'page');
+    else e.removeAttribute('aria-current');
+  });
+  window.scrollTo(0, 0);
+}
 
-el.monthFilter.addEventListener('change', async () => {
-  state.month = el.monthFilter.value;
-  await loadTransactions();
-});
+function options(el, items, all) {
+  el.replaceChildren();
+  if (all) el.add(new Option(all, 'all'));
+  for (const x of items) el.add(new Option(x.label, x.id));
+}
 
-el.walletFilter.addEventListener('change', async () => {
-  state.walletFilter = el.walletFilter.value;
-  await loadTransactions();
-});
-
-el.showCancelled.addEventListener('change', async () => {
-  state.includeCancelled = el.showCancelled.checked;
-  await loadTransactions();
-});
-
-el.cancelEditBtn.addEventListener('click', () => {
-  resetForm();
-  setFeedback('');
-});
-
-el.logoutBtn.addEventListener('click', async () => {
-  await fetch('/__auth/logout', { method: 'POST', credentials: 'same-origin' });
-  location.replace('/__auth/google');
-});
-
-el.txForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const amountVnd = parseVndInput(el.amountInput.value);
-  if (!amountVnd) {
-    setFeedback('Vui lòng nhập số tiền VND hợp lệ.', true);
-    return;
-  }
-  el.submitBtn.disabled = true;
-  setFeedback('');
-  try {
-    const payload = {
-      ledgerId: el.ledgerInput.value,
-      txType: state.txType,
-      amountVnd,
-      walletId: el.walletInput.value,
-      categoryId: el.categoryInput.value,
-      txDate: el.dateInput.value,
-      note: el.noteInput.value.trim(),
-      reportFlag: el.excludedInput.checked ? 'excluded' : 'normal'
+function months() {
+  const box = $('months');
+  box.replaceChildren();
+  const [y, m] = $('month').value.split('-').map(Number);
+  if (!y || !m) return;
+  for (let i = -3; i <= 2; i++) {
+    const dt = new Date(Date.UTC(y, m - 1 + i, 1));
+    const v = dt.toISOString().slice(0, 7);
+    const b = node('button', v.slice(5) + '/' + v.slice(0, 4));
+    b.type = 'button';
+    if (i === 0) b.setAttribute('aria-current', 'true');
+    b.onclick = () => {
+      $('month').value = v;
+      load();
     };
-
-    if (state.editingId) {
-      await apiFetch(`/api/transactions/${state.editingId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ expectedRevision: state.editingRevision, ...payload })
-      });
-      resetForm();
-      setFeedback('Đã cập nhật giao dịch.');
-    } else {
-      if (!state.pendingClientRequestId) state.pendingClientRequestId = newRequestId();
-      const res = await apiFetch('/api/transactions', {
-        method: 'POST',
-        body: JSON.stringify({ ...payload, clientRequestId: state.pendingClientRequestId })
-      });
-      resetForm();
-      setFeedback(res.idempotentReplay ? 'Đã đồng bộ giao dịch (chống trùng).' : 'Đã lưu giao dịch vào máy chủ.');
-    }
-    await loadTransactions();
-  } catch (err) {
-    setFeedback(err.message, true);
-  } finally {
-    el.submitBtn.disabled = false;
+    box.append(b);
   }
-});
-
-async function bootstrap() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  }
-  el.monthFilter.value = state.month;
-  const me = await apiFetch('/api/me');
-  el.userEmail.textContent = me.user.email;
-  populateCatalog(me.catalog);
-  resetForm();
-  await loadTransactions();
+  box.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
-bootstrap().catch((err) => {
-  if (err.message !== 'UNAUTHENTICATED') {
-    setFeedback('Không thể khởi tạo dữ liệu: ' + err.message, true);
+function summary(j) {
+  S.summary = j;
+  const n = j.normal;
+  const e = j.excluded;
+  const inc = n.incomeVnd + e.incomeVnd;
+  const out = n.expenseVnd + e.expenseVnd;
+  $('grossIn').textContent = '+' + fmt(inc);
+  $('grossOut').textContent = '−' + fmt(out);
+  $('grossNet').textContent = fmt(inc - out);
+  $('grossNet').className = inc - out < 0 ? 'expense' : 'income';
+  $('normalNet').textContent = 'Thu/chi chuẩn: ' + fmt(n.netCashflowVnd);
+  $('homeNet').textContent = fmt(n.netCashflowVnd);
+  $('homePeriod').textContent = 'Kỳ ' + $('month').value + ' · ' + j.countActive + ' giao dịch hiệu lực · Không phải số dư ví';
+  const b = $('breakdown');
+  b.replaceChildren();
+  const groups = Object.entries(j.byCategory || {})
+    .sort((a, b) => b[1].expenseVnd - a[1].expenseVnd)
+    .filter((x) => x[1].expenseVnd > 0);
+  if (!groups.length) b.append(node('p', 'Chưa có chi phí chuẩn trong kỳ.'));
+  for (const [id, v] of groups) {
+    const r = node('div', undefined, 'barrow');
+    const s = node('span');
+    s.append(node('span', label(S.catalog.categories, id)), node('b', fmt(v.expenseVnd)));
+    const bar = node('div', undefined, 'bar');
+    const fill = node('i');
+    fill.style.width = Math.min(100, n.expenseVnd ? (100 * v.expenseVnd) / n.expenseVnd : 0) + '%';
+    bar.append(fill);
+    r.append(s, bar);
+    b.append(r);
   }
+}
+
+function render() {
+  const list = $('list');
+  list.replaceChildren();
+  const q = clean($('search').value).trim();
+  const groups = new Map();
+  for (const r of S.rows) {
+    if (
+      q &&
+      !clean([r.note, r.txDate, r.amountVnd, fmt(r.amountVnd), label(S.catalog.categories, r.categoryId), label(S.catalog.wallets, r.walletId)].join(' ')).includes(q)
+    ) {
+      continue;
+    }
+    if (!groups.has(r.txDate)) groups.set(r.txDate, []);
+    groups.get(r.txDate).push(r);
+  }
+  if (!groups.size) {
+    list.append(node('p', 'Không có giao dịch trong bộ lọc.', 'panel'));
+    return;
+  }
+  for (const [d, rows] of [...groups].sort((a, b) => b[0].localeCompare(a[0]))) {
+    const box = node('article', undefined, 'day');
+    const head = node('div', undefined, 'day-head');
+    const time = node('time', d.split('-').reverse().join('/'));
+    time.dateTime = d;
+    const net = rows
+      .filter((r) => r.status === 'active')
+      .reduce((s, r) => s + (r.txType === 'income' ? r.amountVnd : -r.amountVnd), 0);
+    head.append(time, node('b', fmt(net), net < 0 ? 'expense' : 'income'));
+    box.append(head);
+
+    for (const r of rows) {
+      const tx = node('div', undefined, 'tx' + (r.status === 'cancelled' ? ' cancelled' : ''));
+      const name = label(S.catalog.categories, r.categoryId);
+      const initial = name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();
+      const icon = node('div', initial, 'category-icon');
+      icon.setAttribute('aria-hidden', 'true');
+      const mid = node('div');
+      mid.append(
+        node('div', name, 'tx-name'),
+        node('small', label(S.catalog.wallets, r.walletId) + (r.note ? ' · ' + r.note : '')),
+        node('small', (r.reportFlag === 'excluded' ? 'Loại báo cáo · ' : '') + (r.status === 'cancelled' ? 'Đã hủy' : ''))
+      );
+      const right = node('div', undefined, 'tx-right');
+      const actions = node('div', undefined, 'actions');
+      right.append(node('b', (r.txType === 'income' ? '+' : '−') + fmt(r.amountVnd), r.txType));
+      const action = (text, fn) => {
+        const b = node('button', text);
+        b.type = 'button';
+        b.onclick = fn;
+        actions.append(b);
+      };
+      if (r.status === 'active') {
+        action('Sửa', () => entry(r));
+        action('Hủy', () => changeStatus(r, 'cancel'));
+      } else {
+        action('Khôi phục', () => changeStatus(r, 'restore'));
+      }
+      right.append(actions);
+      tx.append(icon, mid, right);
+      box.append(tx);
+    }
+    list.append(box);
+  }
+}
+
+async function load() {
+  if (!S.catalog) return;
+  const v = ++S.seq;
+  months();
+  message('status', 'Đang tải…');
+  try {
+    const p = new URLSearchParams({
+      month: $('month').value,
+      ledger: $('ledger').value,
+      wallet: $('wallet').value,
+      includeCancelled: $('cancelled').checked ? '1' : '0'
+    });
+    const j = await api('/api/transactions?' + p);
+    if (v !== S.seq) return;
+    S.rows = j.transactions;
+    summary(j.summary);
+    render();
+    message('status', '');
+  } catch (e) {
+    if (v !== S.seq) return;
+    S.rows = [];
+    $('list').replaceChildren();
+    for (const id of ['grossIn', 'grossOut', 'grossNet', 'homeNet']) $(id).textContent = '—';
+    $('normalNet').textContent = 'Thu/chi chuẩn: —';
+    $('homePeriod').textContent = 'Không tải được dữ liệu';
+    $('breakdown').replaceChildren();
+    message('status', e.message, true);
+  }
+}
+
+function categoryList() {
+  const box = $('categories');
+  box.replaceChildren();
+  const q = clean($('categorySearch').value);
+  for (const c of S.catalog.categories.filter((c) => c.type === S.type && clean(c.label).includes(q))) {
+    const b = node('button', c.label);
+    b.type = 'button';
+    b.dataset.category = c.id;
+    b.setAttribute('aria-pressed', String(S.category === c.id));
+    b.onclick = () => {
+      S.category = c.id;
+      categoryList();
+    };
+    box.append(b);
+  }
+}
+
+function setType(type) {
+  S.type = type;
+  S.category = null;
+  document.querySelectorAll('[data-type]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.type === type)));
+  categoryList();
+}
+
+function entry(r = null) {
+  if (!S.ready || S.busy) return;
+  if (S.uncertain) {
+    message('status', 'Có giao dịch chưa xác nhận. Mở lại màn nhập để thử lại cùng mã giao dịch.', true);
+    show('entry');
+    return;
+  }
+  S.editing = r;
+  S.request = 'req_' + crypto.randomUUID().replaceAll('-', '');
+  $('entryTitle').textContent = r ? 'Sửa giao dịch' : 'Giao dịch mới';
+  $('save').textContent = r ? 'Cập nhật' : 'Lưu giao dịch';
+  $('form').reset();
+  $('categorySearch').value = '';
+
+  // Do not auto-select legacy ledger/wallet when creating a new transaction
+  const ledgerOpts = r ? S.catalog.ledgers : S.catalog.ledgers.filter((l) => l.id !== 'legacy');
+  const walletOpts = r ? S.catalog.wallets : S.catalog.wallets.filter((w) => !w.legacy);
+  options($('entryLedger'), ledgerOpts);
+  options($('entryWallet'), walletOpts);
+
+  setType(r?.txType || 'expense');
+  S.category = r?.categoryId || null;
+  $('entryLedger').value =
+    r?.ledgerId || ($('ledger').value === 'all' || $('ledger').value === 'legacy' ? ledgerOpts[0].id : $('ledger').value);
+  $('entryWallet').value =
+    r?.walletId ||
+    ($('wallet').value === 'all' || !walletOpts.some((w) => w.id === $('wallet').value)
+      ? walletOpts[0].id
+      : $('wallet').value);
+  $('date').value = r?.txDate || today();
+  $('amount').value = r ? String(r.amountVnd) : '';
+  $('note').value = r?.note || '';
+  $('excluded').checked = r?.reportFlag === 'excluded';
+  categoryList();
+  result();
+  message('feedback', '');
+  show('entry');
+}
+
+function result() {
+  const n = money($('amount').value);
+  $('calcResult').textContent = n === null ? 'Nhập số nguyên VND hoặc phép cộng/trừ' : fmt(n);
+}
+
+for (const k of ['7', '8', '9', '+', '4', '5', '6', '−', '1', '2', '3', '⌫', 'C', '0', '000', '=']) {
+  const b = node('button', k);
+  b.type = 'button';
+  b.onclick = () => {
+    const a = $('amount');
+    if (k === 'C') a.value = '';
+    else if (k === '⌫') a.value = a.value.slice(0, -1);
+    else if (k === '=') {
+      const n = money(a.value);
+      if (n !== null) a.value = String(n);
+    } else if (a.value.length + k.length <= 100 && (!(k === '+' || k === '−') || /\d$/.test(a.value))) {
+      a.value += k;
+    }
+    result();
+  };
+  $('keys').append(b);
+}
+
+$('amount').oninput = result;
+$('categorySearch').oninput = categoryList;
+document.querySelectorAll('[data-type]').forEach((b) => {
+  b.onclick = () => setType(b.dataset.type);
 });
+$('add').onclick = () => entry();
+$('back').onclick = () => {
+  if (S.uncertain) {
+    message('feedback', 'Chưa xác nhận kết quả lưu. Thử lại cùng giao dịch trước khi rời màn hình.', true);
+    return;
+  }
+  show('journal');
+};
+document.querySelectorAll('#nav button').forEach((b) => {
+  b.onclick = () => {
+    if (S.uncertain) {
+      show('entry');
+      return;
+    }
+    show(b.dataset.screen);
+  };
+});
+for (const id of ['ledger', 'wallet', 'month', 'cancelled']) $(id).onchange = load;
+$('search').oninput = render;
+$('logout').onclick = async () => {
+  try {
+    await api('/__auth/logout', 'POST', {});
+    location.replace('/__auth/google');
+  } catch (e) {
+    message('email', e.message, true);
+  }
+};
+
+async function changeStatus(r, action) {
+  if (S.busy) return;
+  if (!confirm(action === 'cancel' ? 'Hủy giao dịch này?' : 'Khôi phục giao dịch này?')) return;
+  S.busy = true;
+  try {
+    await api('/api/transactions/' + encodeURIComponent(r.id) + '/' + action, 'POST', { expectedRevision: r.revision });
+    await load();
+  } catch (e) {
+    message('status', e.message, true);
+  } finally {
+    S.busy = false;
+  }
+}
+
+function lockForm(lock) {
+  for (const x of $('form').querySelectorAll('input,select,button')) x.disabled = lock;
+  $('back').disabled = lock;
+}
+
+$('form').onsubmit = async (e) => {
+  e.preventDefault();
+  if (S.busy || !S.ready) return;
+  const n = money($('amount').value);
+  if (n === null || !S.category || !$('date').value) {
+    message('feedback', 'Kiểm tra số tiền, danh mục và ngày.', true);
+    return;
+  }
+  const payload = {
+    ledgerId: $('entryLedger').value,
+    txType: S.type,
+    amountVnd: n,
+    walletId: $('entryWallet').value,
+    categoryId: S.category,
+    txDate: $('date').value,
+    note: $('note').value.trim(),
+    reportFlag: $('excluded').checked ? 'excluded' : 'normal'
+  };
+  const req = S.uncertain || {
+    url: S.editing ? '/api/transactions/' + encodeURIComponent(S.editing.id) : '/api/transactions',
+    method: S.editing ? 'PATCH' : 'POST',
+    body: S.editing ? { ...payload, expectedRevision: S.editing.revision } : { ...payload, clientRequestId: S.request }
+  };
+  S.busy = true;
+  lockForm(true);
+  message('feedback', 'Đang lưu…');
+  try {
+    await api(req.url, req.method, req.body);
+    S.uncertain = null;
+    S.busy = false;
+    lockForm(false);
+    $('month').value = req.body.txDate.slice(0, 7);
+    $('ledger').value = 'all';
+    $('wallet').value = 'all';
+    show('journal');
+    await load();
+  } catch (err) {
+    if (!err.status || err.status >= 500) {
+      S.uncertain = req;
+      message('feedback', 'Chưa xác nhận lưu. Thử lại cùng giao dịch, không tạo mới.', true);
+      lockForm(true);
+      $('save').disabled = false;
+      $('save').textContent = 'Thử lại lưu';
+    } else {
+      S.uncertain = null;
+      lockForm(false);
+      message('feedback', err.message, true);
+    }
+  } finally {
+    S.busy = false;
+  }
+};
+
+(async () => {
+  try {
+    $('month').value = today().slice(0, 7);
+    const j = await api('/api/me');
+    S.catalog = j.catalog;
+    $('email').textContent = j.user.email;
+    options($('ledger'), j.catalog.ledgers, 'Tổng hợp');
+    options($('wallet'), j.catalog.wallets, 'Tất cả ví');
+    options($('entryLedger'), j.catalog.ledgers);
+    options($('entryWallet'), j.catalog.wallets);
+    S.ready = true;
+    await load();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  } catch (e) {
+    message('status', e.message, true);
+  }
+})();
