@@ -367,3 +367,6 @@ html[data-theme="dark"] .tone-category { --tone-bg:#3B2B25; --tone-fg:#E7C77E; }
   .actions { flex-wrap:wrap; }
   .shell { padding-top:calc(12px + env(safe-area-inset-top)); }
 }
+
+.session-notice{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px;border:1px solid var(--edge);border-radius:12px;background:var(--soft);margin-bottom:12px}
+.session-notice a{padding:12px;border-radius:9px;text-decoration:none;min-height:44px}
