@@ -153,6 +153,15 @@ function label(list, id) {
   return list?.find((x) => x.id === id)?.label || id;
 }
 
+function showSessionNotice() {
+  if(document.getElementById('sessionNotice'))return;
+  const banner=node('div',undefined,'session-notice');
+  banner.id='sessionNotice';banner.setAttribute('role','alert');
+  banner.append(node('span','Phiên đăng nhập cần được xác nhận lại.'));
+  const link=node('a','Đăng nhập lại','primary');
+  link.href='/__auth/google';banner.append(link);
+  document.querySelector('main').prepend(banner);
+}
 async function api(url, method = 'GET', body) {
   const r = await fetch(url, {
     method,
@@ -161,8 +170,10 @@ async function api(url, method = 'GET', body) {
     ...(body === undefined ? {} : { body: JSON.stringify(body) })
   });
   if (r.status === 401) {
-    location.replace('/__auth/google');
-    throw new Error('Cần đăng nhập lại');
+    const e = new Error('Phiên đăng nhập đã hết hoặc không còn khả dụng. Vui lòng mở lại phiên.');
+    e.status = 401;
+    showSessionNotice();
+    throw e;
   }
   const j = await r.json();
   if (!r.ok) {
@@ -566,7 +577,7 @@ decorateControls();
     options($('entryWallet'), j.catalog.wallets);
     S.ready = true;
     await load();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js?v=021-1', {updateViaCache:'none'}).catch(() => {});
   } catch (e) {
     message('status', e.message, true);
   }
