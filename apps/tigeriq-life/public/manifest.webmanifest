@@ -11,7 +11,7 @@
   "lang": "vi",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "/assets/v021-1/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
