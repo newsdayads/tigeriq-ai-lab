@@ -200,12 +200,17 @@ function defaultSpawnBinary(exe, args, { env = {}, timeoutMs = 60000, binaryStdo
   });
 }
 
+function resolveApkStartAvdName() {
+  return existsSync(win.join(APKSTART_AVD_HOME, 'apkstart_clean.ini')) ? 'apkstart_clean' : 'apkstart';
+}
+
 function defaultStartDetachedEmulator(serial = APKSTART_DEFAULT_SERIAL) {
   const port = assertEmulatorSerial(serial).split('-')[1];
+  const avdName = resolveApkStartAvdName();
   const child = spawn(
     APKSTART_EMU_EXE,
     [
-      '-avd', 'apkstart',
+      '-avd', avdName,
       '-port', port,
       '-no-audio',
       '-no-boot-anim',
