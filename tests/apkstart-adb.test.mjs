@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   APKSTART_ADB_PORT,
   APKSTART_DEFAULT_SERIAL,
+  apkStartEmulatorArgs,
   assertEmulatorSerial,
   assertSafeHostPath,
   assertReaShellSafe,
@@ -11,12 +12,33 @@ import {
   executeApkStartAdb,
 } from '../apps/tigeriq-core/apkstart-adb.mjs';
 
-test('assertEmulatorSerial rejects physical device serials and accepts emulator-*', () => {
+test('assertEmulatorSerial accepts only the research emulator serial', () => {
   assert.equal(assertEmulatorSerial(), APKSTART_DEFAULT_SERIAL);
   assert.equal(assertEmulatorSerial('emulator-5562'), 'emulator-5562');
   assert.throws(() => assertEmulatorSerial('ce0517156834cb3f05'), /APKSTART_REAL_DEVICE_DENIED/);
   assert.throws(() => assertEmulatorSerial('192.168.1.50:5555'), /APKSTART_REAL_DEVICE_DENIED/);
+  assert.throws(() => assertEmulatorSerial('emulator-5560'), /APKSTART_REAL_DEVICE_DENIED/);
 });
+
+test('research launch pins the AVD, hardware profile and separate ADB transport', () => {
+  const args = apkStartEmulatorArgs();
+  for (const [flag, value] of Object.entries({
+    '-avd': 'apkstart_clean',
+    '-ports': '5562,5586',
+    '-accel': 'on',
+    '-gpu': 'host',
+    '-memory': '12288',
+    '-skin': '2560x1440',
+  })) {
+    assert.equal(args[args.indexOf(flag) + 1], value);
+  }
+  assert.deepEqual(args.slice(-3), ['-qemu', '-smp', 'cores=8']);
+  assert.ok(args.includes('-no-snapshot'));
+  assert.ok(!args.includes('-wipe-data'));
+});
+
+const onlineDevice = 'List of devices attached\nemulator-5562 device\n';
+const reply = (stdout = '') => ({ exitCode: 0, timedOut: false, stdout, stderr: '' });
 
 test('assertSafeHostPath enforces D:\\TigerIQ boundary and denies sensitive paths', () => {
   assert.equal(assertSafeHostPath('D:\\TigerIQ\\Temp\\app.apk'), 'D:\\TigerIQ\\Temp\\app.apk');
@@ -59,17 +81,18 @@ test('executeApkStartAdb fails closed when ro.kernel.qemu is not 1', async () =>
       executeApkStartAdb(
         { action: 'list_packages' },
         {
-          runBin: async () => ({ exitCode: 0, timedOut: false, stdout: '0\n', stderr: '' }),
+          runBin: async (_exe, args) => reply(args.includes('devices') ? onlineDevice : '0\n'),
         },
       ),
     /APKSTART_TARGET_NOT_READY_OR_NOT_EMULATOR/,
   );
 });
 
-test('executeApkStartAdb uses isolated port 5055 and emulator-5560 for tap, text, launch, logcat', async () => {
+test('executeApkStartAdb uses isolated port 5055 and emulator-5562 for tap, text, launch, logcat', async () => {
   const calls = [];
   const runBin = async (exe, args) => {
     calls.push({ exe, args });
+    if (args.includes('devices')) return reply(onlineDevice);
     if (args.includes('ro.kernel.qemu')) return { exitCode: 0, timedOut: false, stdout: '1\n', stderr: '' };
     if (args.includes('pidof')) return { exitCode: 0, timedOut: false, stdout: '4321\n', stderr: '' };
     return { exitCode: 0, timedOut: false, stdout: 'ok\n', stderr: '' };
@@ -83,8 +106,10 @@ test('executeApkStartAdb uses isolated port 5055 and emulator-5560 for tap, text
   for (const c of calls) {
     assert.equal(c.args[0], '-P');
     assert.equal(c.args[1], String(APKSTART_ADB_PORT));
-    assert.equal(c.args[2], '-s');
-    assert.equal(c.args[3], APKSTART_DEFAULT_SERIAL);
+    if (c.args[2] !== 'devices') {
+      assert.equal(c.args[2], '-s');
+      assert.equal(c.args[3], APKSTART_DEFAULT_SERIAL);
+    }
   }
   assert.ok(calls.some((c) => c.args.includes('input') && c.args.includes('tap') && c.args.includes('540') && c.args.includes('960')));
   assert.ok(calls.some((c) => c.args.includes('input') && c.args.includes('text') && c.args.includes('Cafe%s50k')));
@@ -96,6 +121,7 @@ test('launch escapes dataUri and rejects invalid intentAction', async () => {
   const calls = [];
   const runBin = async (exe, args) => {
     calls.push(args);
+    if (args.includes('devices')) return reply(onlineDevice);
     if (args.includes('ro.kernel.qemu')) return { exitCode: 0, timedOut: false, stdout: '1\n', stderr: '' };
     return { exitCode: 0, timedOut: false, stdout: 'Starting: Intent\n', stderr: '' };
   };
@@ -114,10 +140,11 @@ test('launch escapes dataUri and rejects invalid intentAction', async () => {
   );
 });
 
-test('emulator_start passes custom serial to startEmu and ui_dump fails on ERROR output', async () => {
+test('emulator_start starts the research AVD and ui_dump fails on ERROR output', async () => {
   let startedSerial = null;
   let booted = false;
   const runBin = async (exe, args) => {
+    if (args.includes('devices')) return reply(booted ? onlineDevice : 'List of devices attached');
     if (args.includes('ro.kernel.qemu')) return { exitCode: 0, timedOut: false, stdout: '1\n', stderr: '' };
     if (args.includes('sys.boot_completed')) {
       return booted ? { exitCode: 0, timedOut: false, stdout: '1\n', stderr: '' } : { exitCode: 1, timedOut: false, stdout: '', stderr: '' };
@@ -136,6 +163,7 @@ test('emulator_start passes custom serial to startEmu and ui_dump fails on ERROR
         booted = true;
         return 9999;
       },
+      hasListener: async () => false,
       sleep: async () => {},
     },
   );
@@ -150,6 +178,7 @@ test('emulator_start passes custom serial to startEmu and ui_dump fails on ERROR
 test('screenshot returns __mcpImage and uninstall checks Failure string', async () => {
   const pngStub = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(128, 1)]);
   const runBin = async (exe, args) => {
+    if (args.includes('devices')) return reply(onlineDevice);
     if (args.includes('ro.kernel.qemu')) return { exitCode: 0, timedOut: false, stdout: '1\n', stderr: '' };
     if (args.includes('screencap')) return { exitCode: 0, timedOut: false, stdoutBuf: pngStub, stdout: '', stderr: '' };
     if (args.includes('uninstall')) return { exitCode: 0, timedOut: false, stdout: 'Failure [DELETE_FAILED_INTERNAL_ERROR]\n', stderr: '' };
@@ -164,38 +193,38 @@ test('screenshot returns __mcpImage and uninstall checks Failure string', async 
   );
 });
 
-test('auto-recovers isolated 5055 ADB server and emulator when initial probe times out', async () => {
+test('re-registers a running research AVD without restarting any ADB server', async () => {
   const calls = [];
-  let recovered = false;
-  const runBin = async (exe, args) => {
+  let registered = false;
+  const runBin = async (_exe, args) => {
     calls.push(args);
-    if (args.includes('ro.kernel.qemu')) {
-      return recovered
-        ? { exitCode: 0, timedOut: false, stdout: '1\n', stderr: '' }
-        : { exitCode: 124, timedOut: true, stdout: '', stderr: '' };
+    if (args.includes('devices')) return reply(registered ? onlineDevice : 'List of devices attached');
+    if (args.includes('connect')) {
+      assert.equal(args.at(-1), 'emu:5562,5586');
+      registered = true;
     }
-    if (args.includes('sys.boot_completed')) {
-      return recovered
-        ? { exitCode: 0, timedOut: false, stdout: '1\n', stderr: '' }
-        : { exitCode: 1, timedOut: false, stdout: '', stderr: '' };
-    }
-    if (args.includes('packages')) {
-      return { exitCode: 0, timedOut: false, stdout: 'package:com.bookmark.money\n', stderr: '' };
-    }
-    return { exitCode: 0, timedOut: false, stdout: '', stderr: '' };
+    if (args.includes('ro.kernel.qemu') || args.includes('sys.boot_completed')) return reply('1\n');
+    if (args.includes('packages')) return reply('package:com.bookmark.money\n');
+    return reply();
   };
-  const res = await executeApkStartAdb(
-    { action: 'list_packages' },
-    {
-      runBin,
-      startEmu: () => {
-        recovered = true;
-        return 43210;
-      },
-      sleep: async () => {},
-    },
-  );
-  assert.ok(calls.some((a) => a[0] === '-P' && a[1] === String(APKSTART_ADB_PORT) && a[2] === 'kill-server'));
-  assert.ok(calls.some((a) => a[0] === '-P' && a[1] === String(APKSTART_ADB_PORT) && a[2] === 'start-server'));
+  const res = await executeApkStartAdb({ action: 'list_packages' }, {
+    runBin,
+    startEmu: () => assert.fail('The existing AVD must not be spawned twice'),
+    hasListener: async () => true,
+    sleep: async () => {},
+  });
+  assert.ok(calls.every((args) => args[0] === '-P' && args[1] === '5055'));
+  assert.ok(!calls.some((args) => args.includes('kill-server')));
   assert.deepEqual(res.packages, ['com.bookmark.money']);
+});
+
+test('refuses every guest action when a foreign transport is attached to 5055', async () => {
+  const runBin = async (_exe, args) => {
+    assert.deepEqual(args, ['-P', '5055', 'devices', '-l']);
+    return reply(onlineDevice + 'emulator-5560 offline\n');
+  };
+  await assert.rejects(
+    () => executeApkStartAdb({ action: 'emulator_stop' }, { runBin }),
+    /APKSTART_ADB_FOREIGN_TRANSPORT_ON_5055/,
+  );
 });
