@@ -29,6 +29,7 @@ const restrictedTools = {
   nv21_typed_dispatch: ['pc01:execute'],
   s7_local_inference: ['pc01:execute'],
   life_release: ['pc01:write'],
+  apkstart_adb: ['pc01:execute'],
 };
 export const TOOL_SCOPE_POLICY = Object.freeze({
   ...Object.fromEntries(readTools.map(name => [name, Object.freeze(['mcp:read'])])),
