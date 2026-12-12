@@ -28,6 +28,7 @@ const restrictedTools = {
   writer_create_odt: ['pc01:write'],
   nv21_typed_dispatch: ['pc01:execute'],
   s7_local_inference: ['pc01:execute'],
+  life_release: ['pc01:write'],
 };
 export const TOOL_SCOPE_POLICY = Object.freeze({
   ...Object.fromEntries(readTools.map(name => [name, Object.freeze(['mcp:read'])])),
