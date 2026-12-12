@@ -166,6 +166,8 @@ function defaultSpawnBinary(exe, args, { env = {}, timeoutMs = 60000, binaryStdo
         ANDROID_ADB_SERVER_PORT: String(APKSTART_ADB_PORT),
         ANDROID_AVD_HOME: APKSTART_AVD_HOME,
         ANDROID_SDK_HOME: APKSTART_AVD_HOME,
+        ADB_LIBUSB: '0',
+        ADB_MDNS: '0',
         ...env,
       },
     });
@@ -227,6 +229,8 @@ function defaultStartDetachedEmulator(serial = APKSTART_DEFAULT_SERIAL) {
         ANDROID_ADB_SERVER_PORT: String(APKSTART_ADB_PORT),
         ANDROID_AVD_HOME: APKSTART_AVD_HOME,
         ANDROID_SDK_HOME: APKSTART_AVD_HOME,
+        ADB_LIBUSB: '0',
+        ADB_MDNS: '0',
       },
     },
   );
@@ -255,8 +259,66 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
     return runAdb(['-s', serial, ...targetArgs], opts);
   }
 
+  async function recoverAdbServer5055() {
+    // Only reset the isolated 5055 ADB server; never touch physical ports 5037 or 5044.
+    try { await runBin(adbExe, ['-P', String(APKSTART_ADB_PORT), 'kill-server'], { timeoutMs: 8000 }); } catch {}
+    await runAdb(['start-server'], { timeoutMs: 15000 });
+  }
+
+  async function startAndWaitEmulator(timeoutSec = 90) {
+    await runAdb(['start-server'], { timeoutMs: 15000 });
+    const check = await runTarget(['shell', 'getprop', 'sys.boot_completed'], { timeoutMs: 5000 }).catch(() => ({ exitCode: 1, stdout: '' }));
+    if (check.exitCode === 0 && check.stdout.trim() === '1') {
+      return null;
+    }
+    const spawnedPid = startEmu(serial);
+    const boundedSec = Math.max(15, Math.min(180, Number(timeoutSec || 90)));
+    const deadline = Date.now() + boundedSec * 1000;
+    let booted = false;
+    while (Date.now() < deadline) {
+      await sleep(2000);
+      const probe = await runTarget(['shell', 'getprop', 'sys.boot_completed'], { timeoutMs: 5000 }).catch(() => ({ exitCode: 1, stdout: '' }));
+      if (probe.exitCode === 0 && probe.stdout.trim() === '1') {
+        booted = true;
+        break;
+      }
+    }
+    if (!booted) {
+      throw new Error(`APKSTART_EMULATOR_BOOT_TIMEOUT after ${boundedSec}s`);
+    }
+    return spawnedPid;
+  }
+
   async function ensureEmulatorTargetReady() {
-    const qemuRes = await runTarget(['shell', 'getprop', 'ro.kernel.qemu'], { timeoutMs: 10000 });
+    let qemuRes;
+    try {
+      qemuRes = await runTarget(['shell', 'getprop', 'ro.kernel.qemu'], { timeoutMs: 10000 });
+    } catch {
+      qemuRes = { exitCode: 124, stdout: '', timedOut: true };
+    }
+
+    // Fail closed immediately if a connected device explicitly reports non-emulator.
+    if (qemuRes.exitCode === 0 && qemuRes.stdout.trim() !== '1') {
+      const err = new Error(
+        `APKSTART_TARGET_NOT_READY_OR_NOT_EMULATOR: serial=${serial}, exit=${qemuRes.exitCode}, qemu=${qemuRes.stdout.trim()}`,
+      );
+      err.code = 'APKSTART_TARGET_NOT_READY_OR_NOT_EMULATOR';
+      throw err;
+    }
+
+    if (qemuRes.exitCode !== 0 && deps.autoRecover !== false) {
+      await recoverAdbServer5055();
+      try {
+        qemuRes = await runTarget(['shell', 'getprop', 'ro.kernel.qemu'], { timeoutMs: 8000 });
+      } catch {
+        qemuRes = { exitCode: 124, stdout: '', timedOut: true };
+      }
+      if (qemuRes.exitCode !== 0) {
+        await startAndWaitEmulator(90);
+        qemuRes = await runTarget(['shell', 'getprop', 'ro.kernel.qemu'], { timeoutMs: 10000 });
+      }
+    }
+
     if (qemuRes.exitCode !== 0 || qemuRes.stdout.trim() !== '1') {
       const err = new Error(
         `APKSTART_TARGET_NOT_READY_OR_NOT_EMULATOR: serial=${serial}, exit=${qemuRes.exitCode}, qemu=${qemuRes.stdout.trim()}`,
@@ -310,26 +372,7 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
   }
 
   if (action === 'emulator_start') {
-    await runAdb(['start-server'], { timeoutMs: 15000 });
-    const check = await runTarget(['shell', 'getprop', 'sys.boot_completed'], { timeoutMs: 5000 });
-    let spawnedPid = null;
-    if (check.exitCode !== 0 || check.stdout.trim() !== '1') {
-      spawnedPid = startEmu(serial);
-      const timeoutSec = Math.max(15, Math.min(180, Number(args.timeoutSec || 90)));
-      const deadline = Date.now() + timeoutSec * 1000;
-      let booted = false;
-      while (Date.now() < deadline) {
-        await sleep(2000);
-        const probe = await runTarget(['shell', 'getprop', 'sys.boot_completed'], { timeoutMs: 5000 });
-        if (probe.exitCode === 0 && probe.stdout.trim() === '1') {
-          booted = true;
-          break;
-        }
-      }
-      if (!booted) {
-        throw new Error(`APKSTART_EMULATOR_BOOT_TIMEOUT after ${timeoutSec}s`);
-      }
-    }
+    const spawnedPid = await startAndWaitEmulator(args.timeoutSec || 90);
     await ensureEmulatorTargetReady();
     return {
       action,

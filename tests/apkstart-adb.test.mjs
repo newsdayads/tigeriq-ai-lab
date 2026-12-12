@@ -163,3 +163,39 @@ test('screenshot returns __mcpImage and uninstall checks Failure string', async 
     /APKSTART_UNINSTALL_FAILED/,
   );
 });
+
+test('auto-recovers isolated 5055 ADB server and emulator when initial probe times out', async () => {
+  const calls = [];
+  let recovered = false;
+  const runBin = async (exe, args) => {
+    calls.push(args);
+    if (args.includes('ro.kernel.qemu')) {
+      return recovered
+        ? { exitCode: 0, timedOut: false, stdout: '1\n', stderr: '' }
+        : { exitCode: 124, timedOut: true, stdout: '', stderr: '' };
+    }
+    if (args.includes('sys.boot_completed')) {
+      return recovered
+        ? { exitCode: 0, timedOut: false, stdout: '1\n', stderr: '' }
+        : { exitCode: 1, timedOut: false, stdout: '', stderr: '' };
+    }
+    if (args.includes('packages')) {
+      return { exitCode: 0, timedOut: false, stdout: 'package:com.bookmark.money\n', stderr: '' };
+    }
+    return { exitCode: 0, timedOut: false, stdout: '', stderr: '' };
+  };
+  const res = await executeApkStartAdb(
+    { action: 'list_packages' },
+    {
+      runBin,
+      startEmu: () => {
+        recovered = true;
+        return 43210;
+      },
+      sleep: async () => {},
+    },
+  );
+  assert.ok(calls.some((a) => a[0] === '-P' && a[1] === String(APKSTART_ADB_PORT) && a[2] === 'kill-server'));
+  assert.ok(calls.some((a) => a[0] === '-P' && a[1] === String(APKSTART_ADB_PORT) && a[2] === 'start-server'));
+  assert.deepEqual(res.packages, ['com.bookmark.money']);
+});
