@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 
-const DEFAULT_REPO_DIR = 'D:\\TigerIQ\\State\\life-release-repo';
+const DEFAULT_REPO_DIR = 'D:\\TigerIQ\\State\\life-repo';
 const DEFAULT_STATE_DIR = 'D:\\TigerIQ\\State';
 const DEFAULT_BACKUP_DIR = 'D:\\TigerIQ\\Backups\\LifeReleases';
 const DEFAULT_EVIDENCE_DIR = 'D:\\TigerIQ\\Evidence\\life-releases';
@@ -27,7 +27,6 @@ const ENV_CFG = Object.freeze({
     appDir: 'D:\\TigerIQ\\Apps\\TigerIQLifeStaging',
     secretFile: 'C:\\Users\\wdragons12x\\.tigeriq\\secrets\\tigeriq-life-staging.json',
     taskName: 'TigerIQ Life Staging',
-    startScript: 'start-life-staging.cmd',
     port: 8938,
     httpsUrl: 'https://life-staging.tigeriq.io.vn/healthz',
     stateFile: 'life-release-staging.json'
@@ -36,36 +35,36 @@ const ENV_CFG = Object.freeze({
     appDir: 'D:\\TigerIQ\\Apps\\TigerIQLife',
     secretFile: 'C:\\Users\\wdragons12x\\.tigeriq\\secrets\\tigeriq-life.json',
     taskName: 'TigerIQ Life Web',
-    startScript: 'start-life.cmd',
     port: 8935,
     httpsUrl: 'https://life.tigeriq.io.vn/healthz',
     stateFile: 'life-release-prod.json'
   }
 });
 
-export function isAllowedLifePath(filePath) {
-  return typeof filePath === 'string' && /^apps\/tigeriq-life\/.+/.test(filePath) && !filePath.includes('..');
-}
-
 export function validateLifeReleaseArgs(args = {}) {
   const action = String(args.action || 'status');
-  if (!['status', 'stage', 'promote', 'rollback'].includes(action)) {
+  if (!['status', 'deploy', 'stage', 'promote', 'rollback'].includes(action)) {
     return { ok: false, code: 'LIFE_RELEASE_INVALID_ACTION' };
   }
-  const env = args.env ? String(args.env) : action === 'promote' ? 'production' : 'staging';
+  const env = args.env
+    ? String(args.env)
+    : action === 'stage'
+      ? 'staging'
+      : 'production';
   if (!['staging', 'production'].includes(env)) {
     return { ok: false, code: 'LIFE_RELEASE_INVALID_ENV' };
   }
   if (action === 'stage' && env !== 'staging') {
     return { ok: false, code: 'LIFE_RELEASE_INVALID_ENV' };
   }
-  if (action === 'promote' && env !== 'production') {
+  if ((action === 'deploy' || action === 'promote') && env !== 'production') {
     return { ok: false, code: 'LIFE_RELEASE_INVALID_ENV' };
   }
-  if ((action === 'stage' || action === 'promote') && (!args.ref || !/^[a-zA-Z0-9_./:-]{1,120}$/.test(String(args.ref)))) {
+  const ref = args.ref ? String(args.ref) : (action === 'deploy' || action === 'promote' ? 'main' : undefined);
+  if (['deploy', 'stage', 'promote'].includes(action) && (!ref || !/^[a-zA-Z0-9_./:-]{1,120}$/.test(ref))) {
     return { ok: false, code: 'LIFE_RELEASE_INVALID_REF' };
   }
-  return { ok: true, action, env, ref: args.ref ? String(args.ref) : undefined };
+  return { ok: true, action, env, ref };
 }
 
 function fail(code, extra = {}) {
@@ -139,11 +138,14 @@ async function checkHealth(url) {
   }
 }
 
-function restartLifeTask(taskName, appDir) {
+function stopLifeProcesses(taskName, appDir) {
   spawnSync('schtasks', ['/End', '/TN', taskName], { encoding: 'utf8', timeout: 10_000 });
-  // Ensure any stray node process running from this specific appDir is stopped cleanly
   const psScript = `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like "*${appDir.replace(/\\/g, '\\\\')}*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
   spawnSync('powershell.exe', ['-NoProfile', '-Command', psScript], { encoding: 'utf8', timeout: 10_000 });
+}
+
+function restartLifeTask(taskName, appDir) {
+  stopLifeProcesses(taskName, appDir);
   const start = spawnSync('schtasks', ['/Run', '/TN', taskName], { encoding: 'utf8', timeout: 10_000 });
   if (start.status !== 0) throw fail('LIFE_RELEASE_TASK_START_FAILED', { stderr: start.stderr });
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500);
@@ -178,10 +180,7 @@ function backupCurrentEnv(envName, cfg, prevSha, backupRoot) {
 function restoreFromBackup(cfg, backupDir) {
   const appBackup = path.join(backupDir, 'app');
   if (!existsSync(appBackup)) throw fail('LIFE_RELEASE_BACKUP_MISSING');
-  spawnSync('schtasks', ['/End', '/TN', cfg.taskName], { encoding: 'utf8', timeout: 10_000 });
-  const psScript = `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like "*${cfg.appDir.replace(/\\/g, '\\\\')}*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
-  spawnSync('powershell.exe', ['-NoProfile', '-Command', psScript], { encoding: 'utf8', timeout: 10_000 });
-
+  stopLifeProcesses(cfg.taskName, cfg.appDir);
   cpSync(appBackup, cfg.appDir, { recursive: true, force: true });
   const npm = spawnSync('cmd.exe', ['/d', '/s', '/c', 'npm', 'ci', '--omit=dev'], { cwd: cfg.appDir, encoding: 'utf8', timeout: 60_000 });
   if (npm.status !== 0) throw fail('LIFE_RELEASE_RESTORE_NPM_FAILED');
@@ -224,6 +223,7 @@ export async function executeLifeRelease(args = {}, opts = {}) {
     return {
       ok: true,
       action: 'status',
+      repo: 'newsdayads/tigeriq-life',
       staging: { state: stagingState, health: stagingHealth },
       production: { state: prodState, health: prodHealth }
     };
@@ -245,6 +245,7 @@ export async function executeLifeRelease(args = {}, opts = {}) {
       }
       const nextState = {
         env: v.env,
+        repo: 'newsdayads/tigeriq-life',
         currentSha: currentState.previousSha,
         previousSha: currentState.currentSha,
         backupDir: currentState.backupDir,
@@ -252,78 +253,56 @@ export async function executeLifeRelease(args = {}, opts = {}) {
         receiptId
       };
       writeState(stateDir, cfg.stateFile, nextState);
-      const receipt = { receiptId, action: 'rollback', env: v.env, restoredSha: nextState.currentSha, loopback, https, at: nextState.updatedAt };
+      const receipt = { receiptId, action: 'rollback', env: v.env, repo: 'newsdayads/tigeriq-life', restoredSha: nextState.currentSha, loopback, https, at: nextState.updatedAt };
       const receiptPath = writeReceipt(evidenceDir, receipt);
       return { ok: true, ...receipt, receiptPath };
     }
 
-    // stage or promote
+    // deploy / promote (production) or stage (staging) from newsdayads/tigeriq-life
     const targetSha = resolveRefToSha(repoDir, v.ref);
-    const prodState = readState(stateDir, ENV_CFG.production.stateFile);
-    const baselineSha = prodState?.currentSha;
-    if (!baselineSha || !SHA_RE.test(baselineSha)) {
-      return { ok: false, action: v.action, reason: 'LIFE_RELEASE_BASELINE_MISSING' };
-    }
-
-    if (v.action === 'promote') {
-      // Must be on origin/main and must have already passed staging
+    if (v.action === 'deploy' || v.action === 'promote') {
       try {
         git(repoDir, ['merge-base', '--is-ancestor', targetSha, 'origin/main']);
       } catch {
-        return { ok: false, action: 'promote', reason: 'LIFE_RELEASE_MAIN_REQUIRED', targetSha };
-      }
-      const stagingState = readState(stateDir, ENV_CFG.staging.stateFile);
-      if (stagingState?.currentSha !== targetSha) {
-        return { ok: false, action: 'promote', reason: 'LIFE_RELEASE_STAGE_REQUIRED_FIRST', targetSha, stagedSha: stagingState?.currentSha || null };
+        return { ok: false, action: v.action, reason: 'LIFE_RELEASE_MAIN_REQUIRED', targetSha };
       }
     }
 
-    const diffRaw = git(repoDir, ['diff', '--name-only', `${baselineSha}...${targetSha}`]);
-    const changedFiles = diffRaw ? diffRaw.split(/\r?\n/).filter(Boolean) : [];
-    const disallowed = changedFiles.filter((f) => !isAllowedLifePath(f));
-    if (changedFiles.length === 0 && targetSha !== baselineSha) {
-      return { ok: false, action: v.action, reason: 'LIFE_RELEASE_EMPTY_DIFF', targetSha };
-    }
-    if (disallowed.length > 0) {
-      return { ok: false, action: v.action, reason: 'LIFE_RELEASE_OUT_OF_SCOPE', disallowedFiles: disallowed.slice(0, 20), targetSha };
-    }
-
-    // Materialize apps/tigeriq-life from targetSha into isolated temp dir & run npm test
     const checkDir = path.join(tempRoot, `life-check-${targetSha.slice(0, 8)}-${Date.now()}`);
     mkdirSync(checkDir, { recursive: true });
     let testPassed = false;
     try {
-      const archive = spawnSync('git', ['-C', repoDir, 'archive', targetSha, 'apps/tigeriq-life'], {
+      const archive = spawnSync('git', ['-C', repoDir, 'archive', targetSha], {
         maxBuffer: 50 * 1024 * 1024
       });
       if (archive.status !== 0) throw fail('LIFE_RELEASE_ARCHIVE_FAILED');
       const tarRes = spawnSync('tar', ['-xf', '-', '-C', checkDir], { input: archive.stdout, encoding: 'utf8' });
       if (tarRes.status !== 0) throw fail('LIFE_RELEASE_EXTRACT_FAILED');
 
-      const appSrc = path.join(checkDir, 'apps', 'tigeriq-life');
-      const npmInstall = spawnSync('cmd.exe', ['/d', '/s', '/c', 'npm', 'ci'], { cwd: appSrc, encoding: 'utf8', timeout: 60_000 });
+      if (!existsSync(path.join(checkDir, 'package.json')) || !existsSync(path.join(checkDir, 'src', 'server.mjs'))) {
+        return { ok: false, action: v.action, reason: 'LIFE_RELEASE_INVALID_REPO_STRUCTURE', targetSha };
+      }
+
+      const npmInstall = spawnSync('cmd.exe', ['/d', '/s', '/c', 'npm', 'ci'], { cwd: checkDir, encoding: 'utf8', timeout: 60_000 });
       if (npmInstall.status !== 0) {
         return { ok: false, action: v.action, reason: 'LIFE_RELEASE_NPM_INSTALL_FAILED', stderr: npmInstall.stderr?.slice(0, 500) };
       }
-      const npmTest = spawnSync('cmd.exe', ['/d', '/s', '/c', 'npm', 'test'], { cwd: appSrc, encoding: 'utf8', timeout: 60_000 });
+      const npmTest = spawnSync('cmd.exe', ['/d', '/s', '/c', 'npm', 'test'], { cwd: checkDir, encoding: 'utf8', timeout: 60_000 });
       if (npmTest.status !== 0) {
         return { ok: false, action: v.action, reason: 'LIFE_RELEASE_TESTS_FAILED', output: (npmTest.stdout + '\n' + npmTest.stderr).slice(-800) };
       }
       testPassed = true;
 
-      // Backup current target environment before deploying
+      // Backup current target environment (preserving start scripts & secrets)
       const backupDir = backupCurrentEnv(v.env, cfg, currentState?.currentSha, backupRoot);
 
-      // Deploy while preserving start script & secrets
-      spawnSync('schtasks', ['/End', '/TN', cfg.taskName], { encoding: 'utf8', timeout: 10_000 });
-      const psScript = `Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -like "*${cfg.appDir.replace(/\\/g, '\\\\')}*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
-      spawnSync('powershell.exe', ['-NoProfile', '-Command', psScript], { encoding: 'utf8', timeout: 10_000 });
-
-      cpSync(appSrc, cfg.appDir, {
+      stopLifeProcesses(cfg.taskName, cfg.appDir);
+      cpSync(checkDir, cfg.appDir, {
         recursive: true,
         force: true,
-        filter: (src) => !src.includes('node_modules') && !src.includes(`${path.sep}tests`)
+        filter: (src) => !src.includes('node_modules') && !src.includes(`${path.sep}tests`) && !src.includes(`${path.sep}.git`)
       });
+
       const prodInstall = spawnSync('cmd.exe', ['/d', '/s', '/c', 'npm', 'ci', '--omit=dev'], { cwd: cfg.appDir, encoding: 'utf8', timeout: 60_000 });
       if (prodInstall.status !== 0) {
         restoreFromBackup(cfg, backupDir);
@@ -345,8 +324,9 @@ export async function executeLifeRelease(args = {}, opts = {}) {
 
       const nextState = {
         env: v.env,
+        repo: 'newsdayads/tigeriq-life',
         currentSha: targetSha,
-        previousSha: currentState?.currentSha || baselineSha,
+        previousSha: currentState?.currentSha || null,
         backupDir,
         updatedAt: new Date().toISOString(),
         receiptId
@@ -356,9 +336,9 @@ export async function executeLifeRelease(args = {}, opts = {}) {
         receiptId,
         action: v.action,
         env: v.env,
+        repo: 'newsdayads/tigeriq-life',
         targetSha,
         previousSha: nextState.previousSha,
-        changedFiles,
         testPassed,
         backupDir,
         loopback,
