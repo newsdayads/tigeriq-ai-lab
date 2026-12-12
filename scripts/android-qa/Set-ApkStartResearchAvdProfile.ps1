@@ -87,7 +87,7 @@ if ($PSCmdlet.ShouldProcess($config, 'Apply the reviewed ApkStart hardware profi
     $temporary = "$config.$([guid]::NewGuid()).tmp"
     try {
         [IO.File]::WriteAllText($temporary, $updated, [Text.UTF8Encoding]::new($false, $true))
-        [IO.File]::Replace($temporary, $config, $null)
+        [IO.File]::Replace($temporary, $config, [NullString]::Value)
     } finally {
         if (Test-Path -LiteralPath $temporary) {
             Remove-Item -LiteralPath $temporary
