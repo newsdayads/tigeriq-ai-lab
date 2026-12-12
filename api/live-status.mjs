@@ -2,6 +2,7 @@ import { authorizedDevice } from './live-device-auth.mjs';
 import { parseExecutableIssue, safeAutoWorkAdmission } from '../apps/tigeriq-core/github-intake.mjs';
 import {validateWorkOrderLifecycleV2} from '../apps/tigeriq-core/work-order-lifecycle-v2.mjs';
 import {completionProof} from '../apps/shared/work-center-history.mjs';
+import {historicalWorkOrderDisplay} from '../apps/tigeriq-core/web-control-history-classification.mjs';
 import { parseOwnerBacklogOrder, OWNER_BACKLOG_ISSUE } from '../apps/tigeriq-core/owner-backlog-order.mjs';
 import { parseCodingIssue } from '../apps/tigeriq-core/github-coding-intake.mjs';
 import { discoverNv03MilestoneQa } from '../apps/tigeriq-core/nv03-qa-milestone-inbox.mjs';
@@ -697,6 +698,7 @@ export function parseRecentClosedIssue(issue, now = Date.now()) {
   const verified = parseRecentCompletedIssue(issue, now);
   if (verified) return verified;
   if (!issue || issue.pull_request || issue.state !== 'closed') return null;
+  const historyClassification=historicalWorkOrderDisplay(issue);
   const reason = String(issue.state_reason || '').toLowerCase();
   const body = String(issue.body || '');
   // GitHub closure ends dispatch, not proof of completion. Flag unfinished
@@ -714,22 +716,23 @@ export function parseRecentClosedIssue(issue, now = Date.now()) {
     /^OWNER_CHAT_[0-9]{4}_[0-9]{2}_[0-9]{2}$/.test(bodyValue(body, 'OWNER_CLOSEOUT_SOURCE')) &&
     bodyValue(body, 'OWNER_CLOSEOUT_TECHNICAL_ACCEPTANCE').toLowerCase() === 'false';
   const blockedPhase = /(?:^|_)BLOCKED(?:_|$)/.test(phase);
-  const closureConflict = declaredIncomplete && !ownerAdministrativeCloseout &&
+  const closureConflict = !historyClassification && declaredIncomplete && !ownerAdministrativeCloseout &&
     (reason === 'completed' || (reason === 'not_planned' && blockedPhase));
-  if (reason === 'duplicate' || (reason === 'not_planned' && !closureConflict)) return null;
-  if (['CANCELLED','CANCELED','SUPERSEDED','NOT_PLANNED'].includes(bodyValue(body,'STATE').toUpperCase()) ||
-      /^SUPERSEDED(?:_BY)?=/mi.test(body)) return null;
+  if (!historyClassification && (reason === 'duplicate' || (reason === 'not_planned' && !closureConflict))) return null;
+  if (!historyClassification && (['CANCELLED','CANCELED','SUPERSEDED','NOT_PLANNED'].includes(bodyValue(body,'STATE').toUpperCase()) ||
+      /^SUPERSEDED(?:_BY)?=/mi.test(body))) return null;
   const closedAt = issue.closed_at || issue.updated_at || null;
   const ms = Date.parse(closedAt || '');
   if (!Number.isFinite(ms) || ms > now) return null;
   const classification = classifyOpenIssue(issue);
-  if (classification.workKind !== 'WORK') return null;
+  if (!historyClassification && classification.workKind !== 'WORK') return null;
   const priority = issuePriority(issue);
   return {
     number: Number(issue.number), title: String(issue.title || ''),
     priority, effectivePriority: priority, sourcePriority: priority,
     employeeId: issueEmployeeId(issue),
-    status: 'CLOSED_UNVERIFIED', workKind: 'WORK',
+    status: 'CLOSED_UNVERIFIED', workKind: historyClassification?classification.workKind:'WORK',
+    historyClassification, completionSyncState:historyClassification?.kind??'VERIFY_EVIDENCE_MISSING',
     ...workflowRelationsForIssue(issue),
     closureConflict, closureReason: reason, ownerAdministrativeCloseout,
     closureConflictReason: closureConflict
@@ -738,7 +741,7 @@ export function parseRecentClosedIssue(issue, now = Date.now()) {
     blocker: closureConflict ? bodyValue(body, 'BLOCKER').slice(0, 320) || (blockedPhase ? phase : 'DONE=false') : null,
     nextStep: closureConflict ? 'Đối chiếu quyết định đóng và cổng thiết bị với Owner; không tự mở lại hoặc giao việc' : null,
     progressPercent: null, progressSource: 'closed_unverified',
-    progressDetail: closureConflict ? 'LỆCH TRẠNG THÁI: GitHub đã đóng nhưng DONE=false, chưa nghiệm thu' :
+    progressDetail: historyClassification?historyClassification.scope:closureConflict ? 'LỆCH TRẠNG THÁI: GitHub đã đóng nhưng DONE=false, chưa nghiệm thu' :
       ownerAdministrativeCloseout ? 'Đã kết thúc theo quyết định Owner; chưa nghiệm thu kỹ thuật' :
       'Đã đóng trên GitHub; chưa xác minh nghiệm thu',
     completionVerified: false,
