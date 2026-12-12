@@ -210,6 +210,9 @@ export function createOAuthSessionStore(filePath = resolveDefaultStorePath()) {
       if (!target.spentHashes.includes(oldHash)) {
         target.spentHashes.push(oldHash);
       }
+      if (target.spentHashes.length > 200) {
+        target.spentHashes = target.spentHashes.slice(-200);
+      }
       target.activeHash = newHash;
       target.hash = newHash;
       target.updatedAt = Date.now();
@@ -217,6 +220,18 @@ export function createOAuthSessionStore(filePath = resolveDefaultStorePath()) {
 
       saveInternal(sessions);
       return { success: true, session: target };
+    });
+  };
+
+  const upsert = session => {
+    return withFileLock(lockPath, () => {
+      const normalized = Array.isArray(session?.spentHashes) && session.spentHashes.length > 200
+        ? { ...session, spentHashes: session.spentHashes.slice(-200) }
+        : session;
+      const sessions = load().filter(s => s && s.familyId !== normalized.familyId);
+      sessions.push(normalized);
+      saveInternal(sessions);
+      return normalized;
     });
   };
 
@@ -246,6 +261,7 @@ export function createOAuthSessionStore(filePath = resolveDefaultStorePath()) {
     lockPath,
     load,
     save,
+    upsert,
     rotate,
     revoke,
   };

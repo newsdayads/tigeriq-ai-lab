@@ -475,4 +475,24 @@ describe('PC01 Owner-authenticated self-hosted OAuth',()=>{
       rmSync(tmpDir,{recursive:true,force:true});
     }
   });
+
+  it('bounds spentHashes to 200 entries across many rotations',async()=>{
+    const tmpDir=mkdtempSync(path.join(tmpdir(),'tigeriq-mcp-bound-'));
+    const storePath=path.join(tmpDir,'sessions.json');
+    try {
+      const store=createOAuthSessionStore(storePath);
+      const f=fixture(store);
+      let rt=JSON.parse((await f.exchange(await f.code())).body).refresh_token;
+      for(let i=0;i<210;i++){
+        const res=await f.call('/oauth/token',{method:'POST',data:{grant_type:'refresh_token',client_id:CHATGPT_CLIENT,refresh_token:rt}});
+        expect(res.status).toBe(200);
+        rt=JSON.parse(res.body).refresh_token;
+      }
+      const saved=store.load();
+      expect(saved.length).toBe(1);
+      expect(saved[0].spentHashes.length).toBeLessThanOrEqual(200);
+    } finally {
+      rmSync(tmpDir,{recursive:true,force:true});
+    }
+  });
 });
