@@ -87,7 +87,18 @@ export function createAppServer({ storage, auth, importRepo = null, publicDir = 
 
       if (req.method === 'GET' && pathname === '/healthz') {
         await storage.ping();
-        return sendJson(res, 200, { status: 'ok', service: 'tigeriq-life', version: '0.2.0' });
+        return sendJson(res, 200, { status: 'ok', service: 'tigeriq-life', version: '0.2.1' });
+      }
+
+      const versionedAssets = {
+        '/assets/v021-1/manifest.webmanifest': 'manifest.webmanifest',
+        '/assets/v021-1/icon.svg': 'icon.svg',
+        '/assets/v021-1/styles.css': 'styles.css',
+        '/assets/v021-1/app.js': 'app.js',
+        '/sw-v021-1.js': 'sw.js'
+      };
+      if (req.method === 'GET' && Object.hasOwn(versionedAssets, pathname)) {
+        return serveStatic(res, versionedAssets[pathname], { cache: 'no-store' });
       }
 
       if (req.method === 'GET' && pathname === '/manifest.webmanifest') {
@@ -107,6 +118,10 @@ export function createAppServer({ storage, auth, importRepo = null, publicDir = 
       }
 
       if (req.method === 'GET' && pathname === '/__auth/google') {
+        if (auth.readSession(req)) {
+          res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' });
+          return res.end();
+        }
         return auth.renderLoginPage(res);
       }
       if (req.method === 'POST' && pathname === '/__auth/google/credential') {

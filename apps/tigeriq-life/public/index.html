@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#681C26">
+  <meta name="theme-color" content="#F5F7FA">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>TigerIQ Life</title>
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="/icon.svg">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="manifest" href="/assets/v021-1/manifest.webmanifest">
+  <link rel="icon" href="/assets/v021-1/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/v021-1/icon.svg">
+  <link rel="stylesheet" href="/assets/v021-1/styles.css">
 </head>
 <body>
   <div class="shell">
     <header>
-      <img src="/icon.svg" alt="TigerIQ Life" width="44" height="44">
+      <img src="/assets/v021-1/icon.svg" alt="TigerIQ Life" width="44" height="44">
       <div class="brand">
         <b>TigerIQ <em>Life</em></b>
         <small>IMPERIAL LUXURY LEDGER</small>
@@ -61,9 +61,9 @@
             <span>Không suy ra từ dòng tiền</span>
           </div>
           <div class="totals">
-            <div><span>Tiền vào (Gross)</span><b class="income" id="grossIn">—</b></div>
-            <div><span>Tiền ra (Gross)</span><b class="expense" id="grossOut">—</b></div>
-            <div class="net"><span>Chênh lệch Gross</span><b id="grossNet">—</b></div>
+            <div><span>Tiền vào</span><b class="income" id="grossIn">—</b></div>
+            <div><span>Tiền ra</span><b class="expense" id="grossOut">—</b></div>
+            <div class="net"><span>Chênh lệch dòng tiền</span><b id="grossNet">—</b></div>
             <small id="normalNet">Thu/chi chuẩn: —</small>
           </div>
         </section>
@@ -101,7 +101,7 @@
         </div>
         <div class="panel">
           <p id="email">Đang tải…</p>
-          <p>Đăng nhập Google · TigerIQ Life V0.2</p>
+          <p>Đăng nhập Google · TigerIQ Life V0.2.1</p>
           <button type="button" id="logout">Đăng xuất</button>
         </div>
       </section>
@@ -119,24 +119,26 @@
             </div>
             <label>Số tiền (VND)<input id="amount" inputmode="numeric" autocomplete="off" placeholder="0" required></label>
             <output id="calcResult" aria-live="polite"></output>
-            <div class="keys" id="keys"></div>
+            <details class="keypad-details"><summary>Máy tính</summary><div class="keys" id="keys"></div></details>
           </div>
 
           <div class="panel details">
-            <label>Sổ<select id="entryLedger" required></select></label>
-            <label>Ví<select id="entryWallet" required></select></label>
-            <label>Danh mục<input id="categorySearch" type="search" placeholder="Tìm danh mục…" aria-label="Tìm danh mục"></label>
+            <div class="entry-context"><label>Sổ<select id="entryLedger" required></select></label>
+            <label>Ví<select id="entryWallet" required></select></label></div>
+            <div class="category-heading"><strong>Danh mục</strong><button id="allCategories" type="button" aria-expanded="false">Tất cả</button></div>
+            <label id="categorySearchField" hidden>Tìm danh mục<input id="categorySearch" type="search" placeholder="Tìm danh mục…" aria-label="Tìm danh mục"></label>
+            <div id="categoryHint" class="entry-hint"></div>
             <div id="categories" class="categories"></div>
-            <label>Ngày<input id="date" type="date" required></label>
-            <label>Ghi chú<input id="note" maxlength="1000"></label>
-            <label class="check"><input id="excluded" type="checkbox"> Loại khỏi báo cáo chuẩn</label>
+            <div class="entry-context"><label>Ngày<input id="date" type="date" required></label>
+            <label>Ghi chú (tùy chọn)<input id="note" maxlength="1000" placeholder="Thêm ghi chú"></label></div>
+            <details id="extraDetails"><summary>Chi tiết mở rộng</summary><label class="check"><input id="excluded" type="checkbox"> Loại khỏi báo cáo chuẩn</label></details>
             <p id="feedback" role="status"></p>
-            <button class="primary" id="save" type="submit">Lưu giao dịch</button>
+            <div class="entry-save"><button class="primary" id="save" type="submit">Lưu giao dịch</button></div>
           </div>
         </form>
       </section>
     </main>
   </div>
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="/assets/v021-1/app.js"></script>
 </body>
 </html>

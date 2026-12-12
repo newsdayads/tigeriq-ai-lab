@@ -54,6 +54,19 @@ test('TigerIQ Life HTTP server enforces Google auth, idempotency, and revision c
     assert.equal(hz.status, 200);
     const mf = await fetch(`${base}/manifest.webmanifest`);
     assert.equal(mf.status, 200);
+    assert.equal((await hz.json()).version, '0.2.1');
+    for (const [asset, mime] of [
+      ['/assets/v021-1/styles.css', 'text/css'],
+      ['/assets/v021-1/app.js', 'application/javascript'],
+      ['/assets/v021-1/icon.svg', 'image/svg+xml'],
+      ['/assets/v021-1/manifest.webmanifest', 'application/manifest+json'],
+      ['/sw-v021-1.js', 'application/javascript']
+    ]) {
+      const response = await fetch(base + asset, {redirect:'manual'});
+      assert.equal(response.status, 200, asset);
+      assert.ok(response.headers.get('content-type').startsWith(mime), asset);
+      assert.equal(response.headers.get('cache-control'), 'no-store', asset);
+    }
 
     // 2. Unauthenticated redirects / denies
     const rootAnon = await fetch(`${base}/`, { redirect: 'manual' });
@@ -135,6 +148,13 @@ test('TigerIQ Life HTTP server enforces Google auth, idempotency, and revision c
     assert.equal(okLogin.status, 200);
     const sessionCookie = extractCookies(okLogin).split('; ').find((c) => c.startsWith('life_session='));
     assert.ok(sessionCookie);
+    const remembered = await fetch(base + '/__auth/google', {headers:{Cookie:sessionCookie},redirect:'manual'});
+    assert.equal(remembered.status, 302);
+    assert.equal(remembered.headers.get('location'), '/');
+    const reopened = await fetch(base + '/', {headers:{Cookie:sessionCookie},redirect:'manual'});
+    assert.equal(reopened.status,200);
+    assert.equal(reopened.headers.get('cache-control'),'no-store');
+    assert.match(await reopened.text(), /\/assets\/v021-1\/app\.js/);
 
     // 7. Create transaction + idempotent replay + mismatch
     const txPayload = {

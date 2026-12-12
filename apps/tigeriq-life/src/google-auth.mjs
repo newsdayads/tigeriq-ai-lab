@@ -201,8 +201,8 @@ export function createGoogleAuth(config, { fetchImpl = fetch, jwksUrl = GOOGLE_J
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#681C26">
   <title>TigerIQ Life — Đăng nhập</title>
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/assets/v021-1/manifest.webmanifest">
+  <link rel="icon" href="/assets/v021-1/icon.svg" type="image/svg+xml">
   <style>
     :root{color-scheme:dark}
     *{box-sizing:border-box}
@@ -218,7 +218,7 @@ export function createGoogleAuth(config, { fetchImpl = fetch, jwksUrl = GOOGLE_J
 </head>
 <body>
   <main class="card">
-    <img src="/icon.svg" alt="TigerIQ Life" width="60" height="60" class="logo">
+    <img src="/assets/v021-1/icon.svg" alt="TigerIQ Life" width="60" height="60" class="logo">
     <div class="brand">TigerIQ Life V0.2</div>
     <h1>Imperial Luxury Ledger</h1>
     <p>Đăng nhập bằng tài khoản Google được cấp quyền để truy cập sổ thu chi cá nhân.</p>
