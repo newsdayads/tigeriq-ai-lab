@@ -1,4 +1,30 @@
-﻿# LIVE STATE CHECKPOINT — 2026-12-06 — REGISTRY V73 / CODING READINESS
+# LIVE STATE CHECKPOINT — 2026-12-07 — REGISTRY V80 / BOOTSTRAP SYNC
+
+REGISTRY=#335 V80
+SCOPE=NEW_P1_P5_GITHUB_WORK_ORDERS_ONLY
+CURRENT_MAPPING=NV02_PRIMARY_GITHUB_CODER_EXECUTOR|NV03_INDEPENDENT_REVIEW_QA_PRIMARY
+NV02_NEW_WORK_IMPLEMENTATION=true|NV03_NEW_WORK_IMPLEMENTATION=false|NV03_REVIEW_ONLY_FOR_NEW_WORK=true
+EXISTING_ASSIGNMENTS_UNCHANGED=#5935 NV02 executor/NV03 reviewer; #5821 NV03 writer/NV02 reviewer; #5955 NV02 executor/NV03 reviewer; #5853 NV02 executor/NV03 QA
+ONE_RESOURCE_SCOPE_ONE_WRITER=true|REVIEWER_MUST_NOT_MUTATE_REVIEWED_WORK=true|SELF_REVIEW_FORBIDDEN=true
+P0_OWNER_VY_ONLY=true|OWNER_HOLD_AND_HARD_GATES=PRESERVED
+NO_DIRECT_MAIN=true|NO_GITHUB_ACTIONS=true|NO_PAID_COST=true
+NO_CREDENTIAL_CHANGE=true|NO_SECURITY_BOUNDARY_CHANGE=true|NO_DESTRUCTIVE_IRREVERSIBLE=true|NO_PRODUCTION_BYPASS=true
+NV02_SELF_PULL_AUTHORIZED=false|NV02_SELF_PULL_ACTIVE=false|NV03_SELF_PULL_AUTHORIZED=false|NV03_SELF_PULL_ACTIVE=false
+RUNTIME_BINDING=NOT_VERIFIED|REPOSITORY_WRITE_PERMISSION=NOT_GRANTED_BY_ROLE_POLICY|PC01_RDC_AND_NATIVE_DISPATCH=NOT_VERIFIED
+CORE_LEASE=REQUIRED_WHERE_WORK_ORDER_CONTRACT_REQUIRES
+PR_V79=#5971_OPEN_DRAFT_UNMERGED_SUPERSEDED_DO_NOT_MERGE
+PR_V80=#5972_OPEN_READY_FOR_REVIEW_UNMERGED
+BOOTSTRAP_V80_SYNC=PR_OPEN_READY_FOR_REVIEW|BRANCH=vy/registry-v80-bootstrap-sync-20261207|ASSERTIONS=9_OF_9|INDEPENDENT_REVIEW=NOT_PERFORMED|OWNER_WAIVER=EXISTS_CANONICAL_REPO_SCOPE|WAIVER_APPLICABILITY_TO_BOOTSTRAP_DOCS=NOT_VERIFIED|MERGE=NOT_PERFORMED
+
+- V80 is the current Registry authority for NEW P1–P5 role mapping only. It does not alter existing Work Orders, leases, branches, PRs, writers or RESOURCE_SCOPE.
+- Issue #504 contains an Owner review waiver for eligible canonical-repository source work; its recorded runtime acceptance is scoped to Coding Lane/Foundation Test Path. This documentation-only Bootstrap PR is not proven to fall within that runtime scope. Do not claim an independent review, and do not impose NV03 review as a blocker without checking the actual GitHub protected-branch requirements.
+- `mergeable=true` and an empty status list do not prove branch-protection requirements are satisfied. Merge remains unperformed pending a fresh GitHub merge-gate/branch-protection readback.
+- Role designation does not grant repository write permission, runtime binding, self-pull, native dispatch, PC01/RDC access or Core lease.
+- The prior V73 checkpoint below is historical evidence and is not the current role mapping.
+
+---
+
+# HISTORICAL CHECKPOINT — 2026-12-06 — REGISTRY V73 / CODING READINESS
 
 RDC_DECISION=NO_RDC | REASON=GitHub source and open-queue readback only; no PC01/native action | WORK_ORDER=#280
 - Registry #335 V73 is authoritative for NEW P1–P5 Work Orders: NV03 (ChatGPT Go) coder/executor; NV02 (ChatGPT Plus) independent reviewer/QA. Existing Work Orders remain grandfathered: #5935 NV02 executor/NV03 reviewer; #5821 NV03 writer/NV02 reviewer; #5955 NV02 executor/NV03 reviewer; #5853 NV02 executor/NV03 QA.
