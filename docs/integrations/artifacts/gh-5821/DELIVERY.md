@@ -60,13 +60,26 @@ The static/local pilot deliverables above remain the completed product output of
 - Offline bundle verifier: current exact-main blob `0f57907e9854799e435268680b818d559583b6bd`; Python 3.13.5 `py_compile` PASS and self-test 41/41 adversarial cases PASS. This validates the verifier and synthetic fixtures only, not the historical delivered ZIP or HyperFrames extraction.
 
 ### Remaining product/security acceptance — NOT PASS
-1. Bun 1.4.4 detached-signature verification, isolated executable extraction/install, and `bun install --frozen-lockfile --dry-run` remain NOT RUN. Official Windows archive SHA-256 was checked in memory only.
+1. Bun 1.4.4 GPG good signature and `bun install --frozen-lockfile --dry-run --ignore-scripts --no-save` both PASS (exit 0); Windows archive SHA-256 matched signed manifest. Fingerprint was pinned from upstream Dockerfile but is not independently GPG-certified. No package install, lifecycle execution, lock mutation or runtime activation occurred. Isolated executable extraction/install remain NOT RUN.
 2. Actual Windows `tar.exe`/PowerShell extraction, NTFS junction/reparse-point behavior, ACL acceptance and OS-level outbound-deny canary remain NOT RUN.
-3. Offline Viewer post-label-correction Chromium rerun, native Windows `file://` open, and historical delivered ZIP replay remain NOT RUN.
+3. Offline Viewer candidate HTML blob `f34a3ba2da0474b9ef2d3bb5c27f301c85da802b` (25,862 bytes; SHA-256 `44fc5ab878e55f8285e8aca5a81aae97dcb4bbe2c1829e32d9617e2de4cc974e`) received 28/28 browser checks plus 5 additional trusted-keyboard conditions (33 distinct conditions). The final visible Bun-status HTML (26,248 bytes; SHA-256 `de2dd04d14a0725249bad051eef00f2f401195b782322feb4e9f30bc7ef79ffb`) was independently verified on exact bytes: browser 28/28 PASS and trusted-keyboard 8/8 PASS, with five additional distinct keyboard conditions (33 distinct total); evidence is PR #5934 comment #7427197292. Historical delivered ZIP replay remains NOT RUN; the separate TEST ZIP integrity suite 17/17 is not historical replay. Explorer double-click remains NOT TESTED. Historical delivered ZIP replay remains NOT RUN; separate TEST ZIP integrity suite was 17/17, not historical replay. Explorer double-click: NOT TESTED.
 4. LGPL corresponding-source availability, source-offer/relinking obligations and intended distribution model remain OPEN; obtain qualified legal review before redistributing binaries.
-5. Pinned `ws@8.22.1` HIGH advisory remains open; `ws@8.23.0` is a checksum-verified candidate only and the lock is unchanged. `adm-zip@0.6.1` advisory remains present; reviewed direct extraction sinks were not found, so reachability is reduced, not dismissed.
+5. Pinned `ws@8.22.1` HIGH advisory remains open; `ws@8.23.1` is a checksum/SRI-verified candidate only; the lock remains at `ws@8.22.1` and is unchanged. `adm-zip@0.6.1` advisory remains present; reviewed direct extraction sinks were not found, so reachability is reduced, not dismissed.
 6. Independent provenance of the installed TUF verifier and durable rollback history remain NOT VERIFIED.
 
-`STATIC_PILOT=DELIVERED|HYPERFRAMES_TARBALL_AUDIT=PASS_IN_MEMORY|TRANSITIVE_TARBALLS=125_OF_125_SRI_PASS|TAR_PATH_TESTS=35_NEGATIVE_PLUS_VALID_PASS|BUNDLE_VERIFIER=41_OF_41_PASS|WINDOWS_HARNESS=8_OF_8_LINUX_ONLY|WINDOWS_NATIVE=NOT_RUN|BUN_1_4_4_DRY_RUN=NOT_RUN|VIEWER_NATIVE=NOT_RUN|LICENSE_OBLIGATIONS=OPEN|WS_HIGH=OPEN|ADM_ZIP=ADVISORY_PRESENT|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
+`STATIC_PILOT=DELIVERED|HYPERFRAMES_TARBALL_AUDIT=PASS_IN_MEMORY|TRANSITIVE_TARBALLS=125_OF_125_SRI_PASS|TAR_PATH_TESTS=35_NEGATIVE_PLUS_VALID_PASS|BUNDLE_VERIFIER=41_OF_41_PASS|WINDOWS_HARNESS=8_OF_8_LINUX_ONLY|WINDOWS_NATIVE=NOT_RUN|BUN_1_4_4_SIGNATURE=GPG_GOOD_SIGNATURE_QUALIFIED|FROZEN_DRY_RUN=PASS_EXIT_0|VIEWER_CANDIDATE_BROWSER=28_OF_28|TRUSTED_KEYBOARD=5_ADDITIONAL|FINAL_STATUS_UPDATE_RERUN=PASS_EXACT_HTML_SHA|EXPLORER_DOUBLE_CLICK=NOT_TESTED|VIEWER_POST_LABEL_CHROMIUM_RERUN=PASS_EXACT_HTML_SHA|HISTORICAL_ZIP_REPLAY=NOT_RUN|LICENSE_OBLIGATIONS=OPEN|WS_HIGH=OPEN|ADM_ZIP=ADVISORY_PRESENT|R05=OPEN|HYPERFRAMES=DEFAULT_DENY|TIGERIQ_EXECUTABLE=false|DONE=false`
 
 No package install/execution, telemetry, external upload, payment/checkout, credential/security mutation, GitHub Actions or runtime activation occurred.
+
+
+## Superseding exact-head review update — 2026-12-05
+
+NV02 independently verified the final HTML bytes on PR #5934 HEAD `203b8f90ed4d88db6c37b1b4ccb876c960a93183`:
+- `runtime/index.html`: 26,248 bytes; SHA-256 `de2dd04d14a0725249bad051eef00f2f401195b782322feb4e9f30bc7ef79ffb`.
+- Chrome browser suite: 28/28 PASS; trusted-keyboard suite: 8/8 PASS, of which five are additional distinct conditions. Total distinct conditions = 33, not 36.
+- Evidence: PR #5934 comment #7427197292; PC01 evidence `JOB-MCP-99f81a2c-5838-4ac8-8dc1-8c89e0a43699`, SHA-256 `24dbeaf35ac6f7d40203f92dc242203c401a5db61cd57524c63d824c0cf44fe4`, readback 4,998/4,998 bytes.
+- Explorer double-click and OS-level outbound-deny remain NOT TESTED. The browser's offline/URL-blocked context is not proof of OS-level egress denial.
+
+Dependency status correction: `ws@8.23.1` is the verified candidate (35,940-byte tarball; SRI and SHA-256 verified; six static assertions PASS), superseding the earlier `8.23.0` candidate wording. HyperFrames lock remains at `ws@8.22.1`; no lock mutation or install occurred. The HIGH advisory remains open until controlled lock remediation and exact dependency-graph verification. See #5821 comment #7426704840.
+
+All remaining R05 boundaries remain open: historical delivered ZIP replay; native Windows hostile extraction/NTFS/ACL/OS-egress; Apache/LGPL legal disposition; `adm-zip@0.6.1` advisory; `@puppeteer/browsers@3.3.1` HOLD; independent TUF verifier provenance. `HYPERFRAMES=DEFAULT_DENY`, `TIGERIQ_EXECUTABLE=false`, `R05=OPEN`, `DONE=false`.
