@@ -46,6 +46,7 @@ export function createPc01AuthorizationServer({
   const publicJwk = createPublicKey(key).export({format:'jwk'});
   const kid = hash(publicJwk.n).slice(0,24);
 
+  const MAX_SPENT_HASHES = 200;
   const pending = new Map(), codes = new Map(), refresh = new Map();
   const spentRefresh = new Map(); // tokenHash -> familyId
   const revokedFamilies = new Set();
@@ -110,6 +111,9 @@ export function createPc01AuthorizationServer({
     const renewal = random();
     const renewalHash = hash(renewal);
     const familyId = grant.familyId || random();
+    const boundedSpent = Array.isArray(grant.spentHashes)
+      ? grant.spentHashes.slice(-MAX_SPENT_HASHES)
+      : [];
     const session = {
       familyId,
       clientId: grant.clientId,
@@ -117,7 +121,7 @@ export function createPc01AuthorizationServer({
       scopes: grant.scopes,
       activeHash: renewalHash,
       hash: renewalHash,
-      spentHashes: grant.spentHashes || [],
+      spentHashes: boundedSpent,
       revoked: false,
       revokedReason: null,
       revokedAt: null,
@@ -127,9 +131,13 @@ export function createPc01AuthorizationServer({
     };
     refresh.set(renewalHash, session);
 
-    const existing = (sessionStore.load?.() || []).filter(s => s && s.familyId !== familyId);
-    existing.push(session);
-    sessionStore.save?.(existing);
+    if (typeof sessionStore.upsert === 'function') {
+      sessionStore.upsert(session);
+    } else {
+      const existing = (sessionStore.load?.() || []).filter(s => s && s.familyId !== familyId);
+      existing.push(session);
+      sessionStore.save?.(existing);
+    }
 
     events('OAUTH_TOKEN_ISSUED', {clientId:grant.clientId,scopes:grant.scopes});
     return {access_token:access,token_type:'Bearer',expires_in:600,scope:grant.scopes.join(' '),refresh_token:renewal};
@@ -246,7 +254,7 @@ export function createPc01AuthorizationServer({
 
           refresh.delete(renewalHash);
           spentRefresh.set(renewalHash, grant.familyId);
-          const nextSpent = [...(grant.spentHashes || []), renewalHash];
+          const nextSpent = [...(grant.spentHashes || []), renewalHash].slice(-MAX_SPENT_HASHES);
           const nextGrant = {
             ...grant,
             familyId: grant.familyId,
