@@ -20,6 +20,13 @@ OWNER_DIRECT=true | SCOPE=ALL_TIGERIQ_PROJECTS_AND_AGENTS | GITHUB_ACTIONS=RETIR
 - Phạm vi mọi chat mới, Work và nhân sự AI đã nạp nguồn; không tuyên bố ép thực thi trên phiên chưa nạp nguồn. Ca hồi quy: PhoneBox PR #5817 — bản sửa CSS kiểm thử PC01 6/6, hợp nhất d307674e9d0cceb37e6bab385618ef19dda918d8, phát hành CSS có biên nhận; không khôi phục Actions.
 <!-- /OWNER_NO_GITHUB_ACTIONS_20261129 -->
 
+<!-- TIGERIQ_LIFE_INDEPENDENT_REPO_20261212 -->
+## P0 — TIGERIQ LIFE: REPO ĐỘC LẬP & PHÁT HÀNH TỰ CHỦ (OWNER 12/12/2026)
+OWNER_DIRECT=true | REPO=newsdayads/tigeriq-life | DOMAIN=https://life.tigeriq.io.vn | ISSUE=newsdayads/tigeriq-ai-lab#5991
+- **TigerIQ Life** là sản phẩm độc lập trên repository private `newsdayads/tigeriq-life` (`main`), tách khỏi lịch sử commit và điều phối của `newsdayads/tigeriq-ai-lab` / TigerIQ Core.
+- Phát hành lên PC01 qua công cụ MCP `life_release` (`TigerIQ MCP PC01`, scope `pc01:write`): `CODE → BACKUP → DEPLOY → LIVE` (`action="deploy"` mặc định `main` lên `https://life.tigeriq.io.vn`, `action="stage"` lên `https://life-staging.tigeriq.io.vn`, `action="rollback"` hoàn nguyên khi cần). Giữ nguyên PostgreSQL 16 (`tigeriq_life`), Google Login và dữ liệu hiện hữu.
+<!-- /TIGERIQ_LIFE_INDEPENDENT_REPO_20261212 -->
+
 <!-- TIGERIQ_3D_DRIVE_DESTINATION_20261112 -->
 ## TIGERIQ 3D — GOOGLE DRIVE ĐÍCH LƯU MẶC ĐỊNH (OWNER 12/11/2026)
 OWNER_DIRECT=true | STORAGE_TARGET=GOOGLE_DRIVE | FOLDER_ID=1QFje3OTZfDIeCMfrH5aHoMWqXNwJP2xM

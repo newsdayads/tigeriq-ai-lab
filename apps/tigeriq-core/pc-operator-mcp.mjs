@@ -1323,11 +1323,11 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
   wrapTool(
     authorizedTools,
     'life_release',
-    'Phát hành an toàn riêng cho TigerIQ Life (apps/tigeriq-life/): status, stage, promote, rollback; kiểm tra phạm vi, test, backup và HTTPS.',
+    'Phát hành độc lập cho TigerIQ Life từ repo newsdayads/tigeriq-life: status, deploy (CODE->BACKUP->DEPLOY->LIVE lên Production), stage, promote, rollback.',
     {
-      action: z.enum(['status', 'stage', 'promote', 'rollback']).default('status'),
-      ref: z.string().optional().describe('Commit SHA, branch hoặc pr/<số> (chỉ chấp nhận thay đổi trong apps/tigeriq-life/)'),
-      env: z.enum(['staging', 'production']).optional().describe('Môi trường đích cho rollback (mặc định staging)'),
+      action: z.enum(['status', 'deploy', 'stage', 'promote', 'rollback']).default('status'),
+      ref: z.string().optional().describe('Branch (mặc định main cho deploy), commit SHA 40 ký tự hoặc pr/<số> trên newsdayads/tigeriq-life'),
+      env: z.enum(['staging', 'production']).optional().describe('Môi trường đích (mặc định production cho deploy/promote/rollback, staging cho stage)'),
     },
     async ({ action, ref, env }) => {
       const res = await executeLifeRelease({ action, ref, env });
