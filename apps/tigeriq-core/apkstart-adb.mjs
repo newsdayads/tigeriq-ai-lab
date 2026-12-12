@@ -1,12 +1,13 @@
 /**
  * Dedicated ApkStart Research Emulator ADB controller for TigerIQ PC Operator MCP.
- * Strictly isolated from physical devices / Box Phone Farm (ports 5037 / 5044).
- * Uses dedicated ADB server port 5055 and enforces emulator-only serials (^emulator-\d+$)
- * plus ro.kernel.qemu === '1' verification before mutating/inspecting.
+ * Uses a dedicated ADB server with USB and discovery disabled.
+ * Binds operations to the research AVD and verifies ro.kernel.qemu before guest actions.
  */
 import { createHash } from 'node:crypto';
 import { promises as fs, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createConnection } from 'node:net';
 import path from 'node:path';
 
 const win = path.win32;
@@ -17,6 +18,16 @@ export const APKSTART_EMU_EXE = win.join(APKSTART_ROOT, 'runtime', 'emulator', '
 export const APKSTART_AVD_HOME = win.join(APKSTART_ROOT, 'qa-avd');
 export const APKSTART_ADB_PORT = 5055;
 export const APKSTART_DEFAULT_SERIAL = 'emulator-5562';
+const APKSTART_AVD_NAME = 'apkstart_clean';
+const APKSTART_CONSOLE_PORT = 5562;
+// An even transport port is skipped by ADB's default odd-port emulator scan.
+const APKSTART_TRANSPORT_PORT = 5586;
+const APKSTART_PORTS = `${APKSTART_CONSOLE_PORT},${APKSTART_TRANSPORT_PORT}`;
+// The emulator's native announcement derives the wrong serial for nonadjacent ports.
+// Send it to an unused loopback port and register the actual pair explicitly on 5055.
+const APKSTART_ANNOUNCEMENT_PORT = 5057;
+const bootTimeoutSec = 180;
+let emulatorStart;
 export const APKSTART_ARTIFACT_DIR = 'D:\\TigerIQ\\Temp\\apkstart-artifacts';
 export const APKSTART_REA_DIR = 'D:\\TigerIQ\\Temp\\apkstart-rea';
 
@@ -31,7 +42,6 @@ const DENIED_HOST_FRAGMENTS = [
 ];
 
 const PACKAGE_NAME_RE = /^[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)+$/;
-const EMULATOR_SERIAL_RE = /^emulator-\d{4,5}$/;
 const SAFE_COMPONENT_RE = /^[a-zA-Z0-9_.]+\/[a-zA-Z0-9_.$]+$/;
 const SAFE_PERMISSION_RE = /^[a-zA-Z0-9_.]+$/;
 const SAFE_TAG_RE = /^[a-zA-Z0-9_.:-]+$/;
@@ -48,8 +58,8 @@ const FORBIDDEN_REA_SHELL_PATTERNS = [
 
 export function assertEmulatorSerial(serial = APKSTART_DEFAULT_SERIAL) {
   const s = String(serial || APKSTART_DEFAULT_SERIAL).trim();
-  if (!EMULATOR_SERIAL_RE.test(s)) {
-    const err = new Error(`APKSTART_REAL_DEVICE_DENIED: Invalid emulator serial '${s}'. Only ^emulator-\\d+$ is allowed.`);
+  if (s !== APKSTART_DEFAULT_SERIAL) {
+    const err = new Error(`APKSTART_REAL_DEVICE_DENIED: Only ${APKSTART_DEFAULT_SERIAL} is allowed.`);
     err.code = 'APKSTART_REAL_DEVICE_DENIED';
     throw err;
   }
@@ -156,20 +166,28 @@ export function parseUiDumpNodes(xml, maxNodes = 120) {
   return nodes;
 }
 
+function apkStartEnvironment(adbPort = APKSTART_ADB_PORT) {
+  const env = {
+    ...process.env,
+    ANDROID_ADB_SERVER_PORT: String(adbPort),
+    ANDROID_AVD_HOME: APKSTART_AVD_HOME,
+    ANDROID_SDK_HOME: APKSTART_AVD_HOME,
+    ADB_USB: '0',
+    ADB_EMU: '0',
+    ADB_MDNS: '0',
+  };
+  delete env.ADB_SERVER_SOCKET;
+  delete env.ANDROID_ADB_SERVER_ADDRESS;
+  delete env.ADBHOST;
+  return env;
+}
+
 function defaultSpawnBinary(exe, args, { env = {}, timeoutMs = 60000, binaryStdout = false } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(exe, args, {
       shell: false,
       windowsHide: true,
-      env: {
-        ...process.env,
-        ANDROID_ADB_SERVER_PORT: String(APKSTART_ADB_PORT),
-        ANDROID_AVD_HOME: APKSTART_AVD_HOME,
-        ANDROID_SDK_HOME: APKSTART_AVD_HOME,
-        ADB_LIBUSB: '0',
-        ADB_MDNS: '0',
-        ...env,
-      },
+      env: { ...apkStartEnvironment(), ...env },
     });
     const stdoutChunks = [];
     const stderrChunks = [];
@@ -200,45 +218,75 @@ function defaultSpawnBinary(exe, args, { env = {}, timeoutMs = 60000, binaryStdo
   });
 }
 
-function resolveApkStartAvdName() {
-  return existsSync(win.join(APKSTART_AVD_HOME, 'apkstart_clean.ini')) ? 'apkstart_clean' : 'apkstart';
+function hasLoopbackListener(port) {
+  return new Promise((resolve, reject) => {
+    const socket = createConnection({ host: '127.0.0.1', port });
+    socket.setTimeout(1000, () => socket.destroy(new Error('APKSTART_TCP_PROBE_TIMEOUT')));
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', (err) => {
+      if (err.code === 'ECONNREFUSED') resolve(false);
+      else reject(err);
+    });
+  });
 }
 
-function defaultStartDetachedEmulator(serial = APKSTART_DEFAULT_SERIAL) {
-  const port = assertEmulatorSerial(serial).split('-')[1];
-  const avdName = resolveApkStartAvdName();
-  const child = spawn(
-    APKSTART_EMU_EXE,
-    [
-      '-avd', avdName,
-      '-port', port,
-      '-no-audio',
-      '-no-boot-anim',
-      '-no-metrics',
-      '-crash-report-mode', 'disabled',
-      '-gpu', 'software',
-      '-memory', '4096',
-      '-cores', '4',
-      '-change-locale', 'en-US',
-      '-skin', '1920x1080',
-      '-no-window',
-      '-no-snapshot',
-    ],
-    {
-      detached: true,
-      stdio: 'ignore',
-      shell: false,
-      windowsHide: true,
-      env: {
-        ...process.env,
-        ANDROID_ADB_SERVER_PORT: String(APKSTART_ADB_PORT),
-        ANDROID_AVD_HOME: APKSTART_AVD_HOME,
-        ANDROID_SDK_HOME: APKSTART_AVD_HOME,
-        ADB_LIBUSB: '0',
-        ADB_MDNS: '0',
-      },
+export function apkStartEmulatorArgs() {
+  return [
+    '-avd', APKSTART_AVD_NAME,
+    '-ports', APKSTART_PORTS,
+    '-no-audio',
+    '-no-boot-anim',
+    '-no-metrics',
+    '-crash-report-mode', 'disabled',
+    '-accel', 'on',
+    '-gpu', 'host',
+    '-memory', '12288',
+    '-cores', '8',
+    '-change-locale', 'en-US',
+    '-skin', '2560x1440',
+    '-no-window',
+    '-no-snapshot',
+    // Emulator 37 clamps -cores to six, so the final QEMU SMP argument sets eight.
+    '-qemu', '-smp', 'cores=8',
+  ];
+}
+
+async function defaultStartDetachedEmulator() {
+  const avdIni = win.join(APKSTART_AVD_HOME, `${APKSTART_AVD_NAME}.ini`);
+  const avdDir = win.join(APKSTART_AVD_HOME, `${APKSTART_AVD_NAME}.avd`);
+  const ini = await fs.readFile(avdIni, 'utf8');
+  const avdPath = /^path=(.+)$/m.exec(ini)?.[1]?.trim();
+  if (!avdPath || win.normalize(avdPath).toLowerCase() !== avdDir.toLowerCase()) {
+    throw new Error('APKSTART_UNEXPECTED_AVD_PATH');
+  }
+  const config = await fs.readFile(win.join(avdDir, 'config.ini'), 'utf8');
+  const requiredSettings = [
+    'hw.cpu.ncore=8', 'hw.ramSize=12288', 'hw.gpu.enabled=yes', 'hw.gpu.mode=host',
+    'hw.lcd.width=2560', 'hw.lcd.height=1440', 'hw.lcd.density=240',
+  ];
+  const configLines = new Set(config.split(/\r?\n/));
+  if (requiredSettings.some((setting) => !configLines.has(setting))) {
+    throw new Error('APKSTART_AVD_PERFORMANCE_PROFILE_NOT_CONFIGURED');
+  }
+  if (await hasLoopbackListener(APKSTART_ANNOUNCEMENT_PORT)) {
+    throw new Error('APKSTART_ANNOUNCEMENT_PORT_IN_USE');
+  }
+  const child = spawn(APKSTART_EMU_EXE, apkStartEmulatorArgs(), {
+    cwd: APKSTART_ROOT,
+    detached: true,
+    stdio: 'ignore',
+    shell: false,
+    windowsHide: true,
+    env: {
+      ...apkStartEnvironment(APKSTART_ANNOUNCEMENT_PORT),
+      // An explicit host prevents emulator-launched adb clients from starting a server there.
+      ADB_SERVER_SOCKET: `tcp:127.0.0.1:${APKSTART_ANNOUNCEMENT_PORT}`,
     },
-  );
+  });
+  await once(child, 'spawn');
   child.unref();
   return child.pid;
 }
@@ -250,6 +298,7 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
   const startEmu = deps.startEmu || defaultStartDetachedEmulator;
   const adbExe = deps.adbExe || APKSTART_ADB_EXE;
   const sleep = deps.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const hasListener = deps.hasListener || hasLoopbackListener;
 
   async function runAdb(adbArgs, opts = {}) {
     const fullArgs = ['-P', String(APKSTART_ADB_PORT), ...adbArgs];
@@ -264,90 +313,73 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
     return runAdb(['-s', serial, ...targetArgs], opts);
   }
 
-  async function recoverAdbServer5055() {
-    // Only reset the isolated 5055 ADB server; never touch physical ports 5037 or 5044.
-    try { await runBin(adbExe, ['-P', String(APKSTART_ADB_PORT), 'kill-server'], { timeoutMs: 8000 }); } catch {}
-    await runAdb(['start-server'], { timeoutMs: 15000 });
+  async function readDeviceState() {
+    const result = await runAdb(['devices', '-l'], { timeoutMs: 5000 });
+    if (result.exitCode !== 0) throw new Error(`APKSTART_ADB_LIST_FAILED: ${result.stderr}`);
+    const lines = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter(
+      (line) => line && line !== 'List of devices attached',
+    );
+    if (lines.some((line) => line.split(/\s+/, 1)[0] !== serial)) {
+      throw new Error('APKSTART_ADB_FOREIGN_TRANSPORT_ON_5055');
+    }
+    return { online: lines[0]?.split(/\s+/)[1] === 'device', emulatorDevices: lines };
   }
 
-  async function startAndWaitEmulator(timeoutSec = 90) {
-    await runAdb(['start-server'], { timeoutMs: 15000 });
-    const check = await runTarget(['shell', 'getprop', 'sys.boot_completed'], { timeoutMs: 5000 }).catch(() => ({ exitCode: 1, stdout: '' }));
-    if (check.exitCode === 0 && check.stdout.trim() === '1') {
-      return null;
-    }
-    const spawnedPid = startEmu(serial);
-    const boundedSec = Math.max(15, Math.min(180, Number(timeoutSec || 90)));
-    const deadline = Date.now() + boundedSec * 1000;
-    let booted = false;
-    while (Date.now() < deadline) {
-      await sleep(2000);
-      const probe = await runTarget(['shell', 'getprop', 'sys.boot_completed'], { timeoutMs: 5000 }).catch(() => ({ exitCode: 1, stdout: '' }));
-      if (probe.exitCode === 0 && probe.stdout.trim() === '1') {
-        booted = true;
-        break;
-      }
-    }
-    if (!booted) {
-      throw new Error(`APKSTART_EMULATOR_BOOT_TIMEOUT after ${boundedSec}s`);
-    }
-    return spawnedPid;
+  async function registerTarget() {
+    return runAdb(['connect', `emu:${APKSTART_PORTS}`], { timeoutMs: 5000 });
   }
 
   async function ensureEmulatorTargetReady() {
-    let qemuRes;
-    try {
-      qemuRes = await runTarget(['shell', 'getprop', 'ro.kernel.qemu'], { timeoutMs: 10000 });
-    } catch {
-      qemuRes = { exitCode: 124, stdout: '', timedOut: true };
-    }
-
-    // Fail closed immediately if a connected device explicitly reports non-emulator.
-    if (qemuRes.exitCode === 0 && qemuRes.stdout.trim() !== '1') {
-      const err = new Error(
-        `APKSTART_TARGET_NOT_READY_OR_NOT_EMULATOR: serial=${serial}, exit=${qemuRes.exitCode}, qemu=${qemuRes.stdout.trim()}`,
-      );
-      err.code = 'APKSTART_TARGET_NOT_READY_OR_NOT_EMULATOR';
-      throw err;
-    }
-
-    if (qemuRes.exitCode !== 0 && deps.autoRecover !== false) {
-      await recoverAdbServer5055();
-      try {
-        qemuRes = await runTarget(['shell', 'getprop', 'ro.kernel.qemu'], { timeoutMs: 8000 });
-      } catch {
-        qemuRes = { exitCode: 124, stdout: '', timedOut: true };
-      }
-      if (qemuRes.exitCode !== 0) {
-        await startAndWaitEmulator(90);
-        qemuRes = await runTarget(['shell', 'getprop', 'ro.kernel.qemu'], { timeoutMs: 10000 });
-      }
-    }
-
-    if (qemuRes.exitCode !== 0 || qemuRes.stdout.trim() !== '1') {
-      const err = new Error(
-        `APKSTART_TARGET_NOT_READY_OR_NOT_EMULATOR: serial=${serial}, exit=${qemuRes.exitCode}, qemu=${qemuRes.stdout.trim()}`,
-      );
-      err.code = 'APKSTART_TARGET_NOT_READY_OR_NOT_EMULATOR';
-      throw err;
+    await readDeviceState();
+    const qemu = await runTarget(['shell', 'getprop', 'ro.kernel.qemu'], { timeoutMs: 5000 });
+    if (qemu.exitCode !== 0 || qemu.stdout.trim() !== '1') {
+      throw new Error(`APKSTART_TARGET_NOT_READY_OR_NOT_EMULATOR: serial=${serial}`);
     }
   }
 
-  if (action === 'emulator_status') {
-    await runAdb(['start-server'], { timeoutMs: 15000 });
-    const devRes = await runAdb(['devices', '-l'], { timeoutMs: 10000 });
-    const emulatorLines = devRes.stdout
-      .split(/\r?\n/)
-      .filter((l) => /^emulator-\d+\s+/.test(l.trim()));
-    const isOnline = emulatorLines.some((l) => l.startsWith(`${serial} `) || l.startsWith(`${serial}\t`))
-      && emulatorLines.some((l) => l.includes(`${serial}`) && /\bdevice\b/.test(l));
+  async function bootEmulator(timeoutSec) {
+    const server = await runAdb(['start-server'], { timeoutMs: 15000 });
+    if (server.exitCode !== 0) throw new Error(`APKSTART_ADB_START_FAILED: ${server.stderr}`);
+    const initial = await readDeviceState();
+    const consoleOpen = await hasListener(APKSTART_CONSOLE_PORT);
+    if (initial.online && !consoleOpen) throw new Error('APKSTART_UNEXPECTED_CONSOLE_STATE');
+    const spawnedPid = consoleOpen ? null : await startEmu(serial);
+    const boundedSec = Math.max(15, Math.min(300, Number(timeoutSec) || bootTimeoutSec));
+    const deadline = Date.now() + boundedSec * 1000;
+    while (Date.now() < deadline) {
+      const state = await readDeviceState();
+      if (!state.emulatorDevices.length) {
+        await registerTarget();
+      }
+      if (state.emulatorDevices[0]?.split(/\s+/)[1] === 'unauthorized') {
+        throw new Error('APKSTART_ADB_AUTHORIZATION_REQUIRED');
+      }
+      if (state.online) {
+        await ensureEmulatorTargetReady();
+        const probe = await runTarget(['shell', 'getprop', 'sys.boot_completed'], { timeoutMs: 5000 });
+        if (probe.exitCode === 0 && probe.stdout.trim() === '1') return spawnedPid;
+      }
+      await sleep(1000);
+    }
+    throw new Error(`APKSTART_EMULATOR_BOOT_TIMEOUT after ${boundedSec}s`);
+  }
 
+  async function startAndWaitEmulator(timeoutSec) {
+    if (!emulatorStart) {
+      emulatorStart = bootEmulator(timeoutSec).finally(() => { emulatorStart = undefined; });
+    }
+    return emulatorStart;
+  }
+
+  if (action === 'emulator_status') {
+    const { online: isOnline, emulatorDevices: emulatorLines } = await readDeviceState();
     let bootCompleted = null;
     let androidVersion = null;
     let wmSize = null;
     let wmDensity = null;
     let qemuProp = null;
     if (isOnline) {
+      await ensureEmulatorTargetReady();
       const [b, v, s, d, q] = await Promise.all([
         runTarget(['shell', 'getprop', 'sys.boot_completed']),
         runTarget(['shell', 'getprop', 'ro.build.version.release']),
@@ -377,8 +409,7 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
   }
 
   if (action === 'emulator_start') {
-    const spawnedPid = await startAndWaitEmulator(args.timeoutSec || 90);
-    await ensureEmulatorTargetReady();
+    const spawnedPid = await startAndWaitEmulator(args.timeoutSec);
     return {
       action,
       adbPort: APKSTART_ADB_PORT,
@@ -389,6 +420,7 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
   }
 
   if (action === 'emulator_stop') {
+    await ensureEmulatorTargetReady();
     const res = await runTarget(['emu', 'kill'], { timeoutMs: 15000 });
     return {
       action,
@@ -400,7 +432,10 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
     };
   }
 
-  // All remaining actions operate on the running emulator target.
+  // Recover registration/boot on demand without restarting any ADB server.
+  if (!(await readDeviceState()).online && deps.autoRecover !== false) {
+    await startAndWaitEmulator(bootTimeoutSec);
+  }
   await ensureEmulatorTargetReady();
 
   if (action === 'install') {
