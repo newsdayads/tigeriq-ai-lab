@@ -239,6 +239,7 @@ export function apkStartEmulatorArgs() {
     '-ports', APKSTART_PORTS,
     '-no-audio',
     '-no-boot-anim',
+    '-delay-adb',
     '-no-metrics',
     '-crash-report-mode', 'disabled',
     '-accel', 'on',
@@ -346,13 +347,12 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
     const spawnedPid = consoleOpen ? null : await startEmu(serial);
     const boundedSec = Math.max(15, Math.min(300, Number(timeoutSec) || bootTimeoutSec));
     const deadline = Date.now() + boundedSec * 1000;
+    let lastTransportState;
     while (Date.now() < deadline) {
       const state = await readDeviceState();
+      lastTransportState = state.emulatorDevices[0]?.split(/\s+/)[1];
       if (!state.emulatorDevices.length) {
         await registerTarget();
-      }
-      if (state.emulatorDevices[0]?.split(/\s+/)[1] === 'unauthorized') {
-        throw new Error('APKSTART_ADB_AUTHORIZATION_REQUIRED');
       }
       if (state.online) {
         await ensureEmulatorTargetReady();
@@ -361,6 +361,7 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
       }
       await sleep(1000);
     }
+    if (lastTransportState === 'unauthorized') throw new Error('APKSTART_ADB_AUTHORIZATION_REQUIRED');
     throw new Error(`APKSTART_EMULATOR_BOOT_TIMEOUT after ${boundedSec}s`);
   }
 
