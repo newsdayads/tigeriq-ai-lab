@@ -303,3 +303,9 @@ STATE=DIRECT_CHAT_PRE_SEND_VALIDATOR_V3
 
 ## Fail-safe
 Nếu GitHub connector đã được kết nối nhưng một raw URL trả 404, phải thử lại bằng GitHub connector theo repo/branch/path trước khi kết luận SOURCE_UNAVAILABLE. Chỉ khi canonical path vẫn không đọc được mới fail closed; không fallback sang bản `(1)/(2)`, timestamped copy, file cũ trong Drive hay memory.
+
+## APKSTART ADB MCP — CHUYÊN BIỆT MÁY ẢO NGHIÊN CỨU (OWNER 2026-12-12)
+- ChatGPT được cấp quyền sử dụng tool MCP `apkstart_adb` (trên `TigerIQ MCP PC01`) để trực tiếp nghiên cứu, cài đặt, điều khiển và kiểm thử REA ứng dụng Android trên máy ảo **ApkStart** của PC01.
+- **Cách ly tuyệt đối thiết bị thật:** `apkstart_adb` chỉ chạy qua `D:\TigerIQ\Tools\ApkStart\v0.6.4\runtime\platform-tools\adb.exe` trên cổng ADB cô lập `5055` và serial máy ảo `^emulator-\d{4,5}$` (mặc định `emulator-5560`, xác minh `ro.kernel.qemu=1`). Tuyệt đối không chạm cổng `5037`/`5044` hoặc điện thoại thật / Box Phone Farm.
+- **Nhóm lệnh hỗ trợ đầy đủ:** `emulator_status` / `emulator_start` / `emulator_stop`; `install` / `install_multiple` / `uninstall` / `list_packages` / `package_info` / `clear_data` / `pull_apk` / `permissions`; `launch` / `force_stop` / `current_activity`; `tap` / `swipe` / `long_press` / `keyevent` / `text`; `ui_dump` (trả XML + tọa độ tâm node); `screenshot` (lưu PNG + trả ảnh trực tiếp); `logcat` / `logcat_clear` / `rea_shell`.
+- `shell_exec` vẫn giữ nguyên `adb-safety-guard.mjs` (read-only) cho thiết bị thật; toàn bộ thao tác máy ảo nghiên cứu đi qua `apkstart_adb`.

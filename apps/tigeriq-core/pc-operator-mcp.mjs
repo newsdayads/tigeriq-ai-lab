@@ -20,6 +20,7 @@ import { probeS7Fleet, runS7LocalInference } from './s7-local-inference.mjs';
 import { evaluateSpecPreflight, evaluateSpecIntegrity } from './spec-integrity-gate.mjs';
 import { assertAdbCommandAllowed } from './adb-safety-guard.mjs';
 import { executeLifeRelease } from './life-release.mjs';
+import { executeApkStartAdb } from './apkstart-adb.mjs';
 
 const { Pool } = pg;
 const win = path.win32;
@@ -81,6 +82,7 @@ export const PC_OPERATOR_MCP_TOOLS = Object.freeze([
   's7_local_inference',
   'spec_gate_verify',
   'life_release',
+  'apkstart_adb',
 ]);
 
 const NV06_RESOURCE_ID = 'res:openclaw:operator-local:default:pc01';
@@ -88,7 +90,7 @@ const GENERAL_OPERATOR_SCOPE = 'TIGERIQ_PC_OPERATOR_MCP_AUTHENTICATED_MUTATION';
 const MUTATING_GENERAL_TOOLS = new Set([
   'file_write', 'shell_exec', 'task_action', 'ui_screenshot',
   'ui_action', 'test_run', 'evidence_record', 'writer_create_odt',
-  'life_release',
+  'life_release', 'apkstart_adb',
 ]);
 const leaseApiDefault = {
   acquire: acquireSharedResourceLease,
@@ -232,20 +234,33 @@ function wrapTool(server, name, description, schemaObj, handler) {
 
     try {
       const started = Date.now();
-      const receipt = await handler(args, jobId);
-      const result = {
-        content: [{
-          type: 'text',
-          text: JSON.stringify({
-            ok: true,
-            jobId,
-            leasePolicy: 'PC_OPERATOR_DIRECT_FENCE',
-            completedStepId: name,
-            elapsedMs: Date.now() - started,
-            receipt,
-          }, null, 2),
-        }],
-      };
+      const rawReceipt = await handler(args, jobId);
+      let mcpImage = null;
+      let receipt = rawReceipt;
+      if (rawReceipt && typeof rawReceipt === 'object' && rawReceipt.__mcpImage) {
+        const { __mcpImage, ...rest } = rawReceipt;
+        mcpImage = __mcpImage;
+        receipt = rest;
+      }
+      const content = [{
+        type: 'text',
+        text: JSON.stringify({
+          ok: true,
+          jobId,
+          leasePolicy: 'PC_OPERATOR_DIRECT_FENCE',
+          completedStepId: name,
+          elapsedMs: Date.now() - started,
+          receipt,
+        }, null, 2),
+      }];
+      if (mcpImage?.data) {
+        content.push({
+          type: 'image',
+          data: mcpImage.data,
+          mimeType: mcpImage.mimeType || 'image/png',
+        });
+      }
+      const result = { content };
       if (dedupKey) deduplicationCache.set(dedupKey, { timestamp: Date.now(), result });
       return result;
     } catch (error) {
@@ -1339,6 +1354,52 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
       }
       return res;
     }
+  );
+
+  // 30. apkstart_adb
+  wrapTool(
+    authorizedTools,
+    'apkstart_adb',
+    'Điều khiển ADB chuyên biệt trên máy ảo nghiên cứu ApkStart (cổng cô lập 5055, serial emulator-5560, cách ly hoàn toàn thiết bị thật): emulator_status/start/stop, install/install_multiple/uninstall/list_packages/package_info/clear_data/pull_apk/permissions, launch/force_stop/current_activity, tap/swipe/long_press/keyevent/text, ui_dump, screenshot, logcat/logcat_clear, rea_shell.',
+    {
+      action: z.enum([
+        'emulator_status', 'emulator_start', 'emulator_stop',
+        'install', 'install_multiple', 'uninstall', 'list_packages', 'package_info', 'clear_data', 'pull_apk', 'permissions',
+        'launch', 'force_stop', 'current_activity',
+        'tap', 'swipe', 'long_press', 'keyevent', 'text',
+        'ui_dump', 'screenshot',
+        'logcat', 'logcat_clear', 'rea_shell',
+      ]).default('emulator_status'),
+      serial: z.string().optional().describe('Serial máy ảo (mặc định emulator-5560, chỉ chấp nhận ^emulator-\\d+$)'),
+      apkPath: z.string().optional().describe('Đường dẫn tệp .apk trên PC01 (trong D:\\TigerIQ) cho install'),
+      apkPaths: z.array(z.string()).optional().describe('Danh sách tệp split .apk cho install_multiple'),
+      packageName: z.string().optional().describe('Tên gói Android (ví dụ com.bookmark.money)'),
+      component: z.string().optional().describe('Component pkg/activity cho launch'),
+      intentAction: z.string().optional().describe('Intent action cho launch (am start -a)'),
+      dataUri: z.string().optional().describe('Deep link / data URI cho launch (am start -d)'),
+      keepData: z.boolean().optional().describe('Giữ dữ liệu khi uninstall (-k)'),
+      thirdPartyOnly: z.boolean().optional().describe('Chỉ liệt kê app bên thứ 3 (mặc định true)'),
+      filter: z.string().optional().describe('Bộ lọc tên package cho list_packages'),
+      permission: z.string().optional().describe('Tên quyền Android cho permissions'),
+      permissionOp: z.enum(['grant', 'revoke']).optional().describe('Thao tác quyền grant hoặc revoke'),
+      x: z.number().optional().describe('Tọa độ X cho tap/long_press'),
+      y: z.number().optional().describe('Tọa độ Y cho tap/long_press'),
+      x1: z.number().optional().describe('Tọa độ X1 cho swipe'),
+      y1: z.number().optional().describe('Tọa độ Y1 cho swipe'),
+      x2: z.number().optional().describe('Tọa độ X2 cho swipe'),
+      y2: z.number().optional().describe('Tọa độ Y2 cho swipe'),
+      durationMs: z.number().optional().describe('Thời gian giữ/vuốt (ms)'),
+      keycode: z.string().optional().describe('Mã phím Android cho keyevent (BACK, HOME, ENTER, 4, ...)'),
+      text: z.string().optional().describe('Chuỗi văn bản nhập liệu cho text'),
+      includeImage: z.boolean().optional().describe('Trả về ảnh PNG trực tiếp trong MCP content cho screenshot (mặc định true)'),
+      lines: z.number().optional().describe('Số dòng logcat (mặc định 100, tối đa 1000)'),
+      buffer: z.enum(['main', 'system', 'crash', 'events', 'all']).optional().describe('Buffer logcat'),
+      tag: z.string().optional().describe('Lọc tag cho logcat'),
+      level: z.enum(['V', 'D', 'I', 'W', 'E', 'F']).optional().describe('Mức log tối thiểu cho tag logcat'),
+      command: z.string().optional().describe('Lệnh shell Android cho rea_shell (chỉ chạy trên emulator)'),
+      timeoutSec: z.number().optional().describe('Timeout (giây) cho emulator_start hoặc rea_shell'),
+    },
+    async (args) => executeApkStartAdb(args)
   );
 }
 
