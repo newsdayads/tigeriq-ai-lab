@@ -16,7 +16,7 @@ export const APKSTART_ADB_EXE = win.join(APKSTART_ROOT, 'runtime', 'platform-too
 export const APKSTART_EMU_EXE = win.join(APKSTART_ROOT, 'runtime', 'emulator', 'emulator.exe');
 export const APKSTART_AVD_HOME = win.join(APKSTART_ROOT, 'qa-avd');
 export const APKSTART_ADB_PORT = 5055;
-export const APKSTART_DEFAULT_SERIAL = 'emulator-5560';
+export const APKSTART_DEFAULT_SERIAL = 'emulator-5562';
 export const APKSTART_ARTIFACT_DIR = 'D:\\TigerIQ\\Temp\\apkstart-artifacts';
 export const APKSTART_REA_DIR = 'D:\\TigerIQ\\Temp\\apkstart-rea';
 
