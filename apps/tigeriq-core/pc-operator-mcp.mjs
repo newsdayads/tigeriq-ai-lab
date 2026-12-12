@@ -1360,7 +1360,7 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
   wrapTool(
     authorizedTools,
     'apkstart_adb',
-    'Điều khiển ADB chuyên biệt trên máy ảo nghiên cứu ApkStart (cổng cô lập 5055, serial emulator-5560, cách ly hoàn toàn thiết bị thật): emulator_status/start/stop, install/install_multiple/uninstall/list_packages/package_info/clear_data/pull_apk/permissions, launch/force_stop/current_activity, tap/swipe/long_press/keyevent/text, ui_dump, screenshot, logcat/logcat_clear, rea_shell.',
+    'Điều khiển ADB chuyên biệt trên máy ảo nghiên cứu ApkStart (cổng cô lập 5055, serial emulator-5562, cách ly hoàn toàn thiết bị thật): emulator_status/start/stop, install/install_multiple/uninstall/list_packages/package_info/clear_data/pull_apk/permissions, launch/force_stop/current_activity, tap/swipe/long_press/keyevent/text, ui_dump, screenshot, logcat/logcat_clear, rea_shell.',
     {
       action: z.enum([
         'emulator_status', 'emulator_start', 'emulator_stop',
@@ -1370,7 +1370,7 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
         'ui_dump', 'screenshot',
         'logcat', 'logcat_clear', 'rea_shell',
       ]).default('emulator_status'),
-      serial: z.string().nullish().describe('Serial máy ảo (mặc định emulator-5560, chỉ chấp nhận ^emulator-\\d+$)'),
+      serial: z.string().nullish().describe('Serial máy ảo (mặc định emulator-5562, chỉ chấp nhận ^emulator-\\d+$)'),
       apkPath: z.string().nullish().describe('Đường dẫn tệp .apk trên PC01 (trong D:\\TigerIQ) cho install'),
       apkPaths: z.array(z.string()).nullish().describe('Danh sách tệp split .apk cho install_multiple'),
       packageName: z.string().nullish().describe('Tên gói Android (ví dụ com.bookmark.money)'),
