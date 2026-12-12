@@ -537,6 +537,7 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
   }
 
   if (action === 'tap') {
+    if (args.x == null || args.y == null) throw new Error('APKSTART_INVALID_COORDINATES');
     const x = Math.round(Number(args.x));
     const y = Math.round(Number(args.y));
     if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('APKSTART_INVALID_COORDINATES');
@@ -545,8 +546,12 @@ export async function executeApkStartAdb(args = {}, deps = {}) {
   }
 
   if (action === 'swipe' || action === 'long_press') {
-    const x1 = Math.round(Number(args.x1 ?? args.x));
-    const y1 = Math.round(Number(args.y1 ?? args.y));
+    const rawX1 = args.x1 ?? args.x;
+    const rawY1 = args.y1 ?? args.y;
+    if (rawX1 == null || rawY1 == null) throw new Error('APKSTART_INVALID_COORDINATES');
+    if (action === 'swipe' && (args.x2 == null || args.y2 == null)) throw new Error('APKSTART_INVALID_COORDINATES');
+    const x1 = Math.round(Number(rawX1));
+    const y1 = Math.round(Number(rawY1));
     const x2 = action === 'long_press' ? x1 : Math.round(Number(args.x2));
     const y2 = action === 'long_press' ? y1 : Math.round(Number(args.y2));
     const durationMs = Math.max(50, Math.min(10000, Math.round(Number(args.durationMs || (action === 'long_press' ? 800 : 300)))));
