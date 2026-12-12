@@ -21,8 +21,8 @@ function parseSsePayload(text) {
 }
 
 describe('TigerIQ PC Operator MCP Server', () => {
-  it('exposes exactly the 27 comprehensive tools', () => {
-    expect(PC_OPERATOR_MCP_TOOLS.length).toBe(27);
+  it('exposes exactly the 28 comprehensive tools', () => {
+    expect(PC_OPERATOR_MCP_TOOLS.length).toBe(28);
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_preflight');
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_health');
     expect(PC_OPERATOR_MCP_TOOLS).not.toContain('paperclip_lab_broker_install');
@@ -53,6 +53,7 @@ describe('TigerIQ PC Operator MCP Server', () => {
     expect(PC_OPERATOR_MCP_TOOLS).toContain('s7_fleet_status');
     expect(PC_OPERATOR_MCP_TOOLS).toContain('s7_local_inference');
     expect(PC_OPERATOR_MCP_TOOLS).toContain('spec_gate_verify');
+    expect(PC_OPERATOR_MCP_TOOLS).toContain('life_release');
   });
 
   it('handles GET /mcp/health check endpoint', async () => {
@@ -72,7 +73,7 @@ describe('TigerIQ PC Operator MCP Server', () => {
       const json = await res.json();
       expect(json.ok).toBe(true);
       expect(json.version).toBe('2.0.0');
-      expect(json.toolsCount).toBe(27);
+      expect(json.toolsCount).toBe(28);
       expect(json.tools).toEqual(PC_OPERATOR_MCP_TOOLS);
     } finally {
       server.close();

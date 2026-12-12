@@ -19,6 +19,7 @@ import { executeNv21WithSingleLease } from '../tigeriq-coding-lane/nv21-opencode
 import { probeS7Fleet, runS7LocalInference } from './s7-local-inference.mjs';
 import { evaluateSpecPreflight, evaluateSpecIntegrity } from './spec-integrity-gate.mjs';
 import { assertAdbCommandAllowed } from './adb-safety-guard.mjs';
+import { executeLifeRelease } from './life-release.mjs';
 
 const { Pool } = pg;
 const win = path.win32;
@@ -79,6 +80,7 @@ export const PC_OPERATOR_MCP_TOOLS = Object.freeze([
   's7_fleet_status',
   's7_local_inference',
   'spec_gate_verify',
+  'life_release',
 ]);
 
 const NV06_RESOURCE_ID = 'res:openclaw:operator-local:default:pc01';
@@ -86,6 +88,7 @@ const GENERAL_OPERATOR_SCOPE = 'TIGERIQ_PC_OPERATOR_MCP_AUTHENTICATED_MUTATION';
 const MUTATING_GENERAL_TOOLS = new Set([
   'file_write', 'shell_exec', 'task_action', 'ui_screenshot',
   'ui_action', 'test_run', 'evidence_record', 'writer_create_odt',
+  'life_release',
 ]);
 const leaseApiDefault = {
   acquire: acquireSharedResourceLease,
@@ -1313,6 +1316,28 @@ Write-Output "SAVED:$($b.Width)x$($b.Height)"
         );
       }
       return evaluateSpecPreflight({ spec, plan });
+    }
+  );
+
+  // 29. life_release
+  wrapTool(
+    authorizedTools,
+    'life_release',
+    'Phát hành an toàn riêng cho TigerIQ Life (apps/tigeriq-life/): status, stage, promote, rollback; kiểm tra phạm vi, test, backup và HTTPS.',
+    {
+      action: z.enum(['status', 'stage', 'promote', 'rollback']).default('status'),
+      ref: z.string().optional().describe('Commit SHA, branch hoặc pr/<số> (chỉ chấp nhận thay đổi trong apps/tigeriq-life/)'),
+      env: z.enum(['staging', 'production']).optional().describe('Môi trường đích cho rollback (mặc định staging)'),
+    },
+    async ({ action, ref, env }) => {
+      const res = await executeLifeRelease({ action, ref, env });
+      if (!res?.ok) {
+        const err = new Error(res?.reason || 'LIFE_RELEASE_FAILED');
+        err.code = res?.reason || 'LIFE_RELEASE_FAILED';
+        err.details = res;
+        throw err;
+      }
+      return res;
     }
   );
 }
