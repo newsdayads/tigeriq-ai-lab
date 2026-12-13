@@ -105,6 +105,8 @@ describe('coding autonomy durable GitHub receipts',()=>{
     };
     await expect(backfillGithubRetryReceipts(db,{fetchImpl:fetchMock})).resolves.toEqual({posted:1,existing:0,failed:0});
     expect(firstSql[0]).toContain('order by e.id desc');
+    expect(firstSql[0]).toContain("to_jsonb(o)->'metadata' as metadata");
+    expect(firstSql[0]).not.toMatch(/\bo\.metadata\b/);
     const post=calls.find(x=>x.options.method==='POST');
     expect(post).toBeTruthy();
     const payload=JSON.parse(post.options.body);

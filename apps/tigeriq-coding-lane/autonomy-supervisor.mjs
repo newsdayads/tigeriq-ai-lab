@@ -121,7 +121,7 @@ async function postGithubIssueComment(issueNumber,body,fetchImpl=fetch){
 export async function backfillGithubRetryReceipts(pool,{fetchImpl=fetch,limit=10}={}){
   const cap=Math.max(1,Math.min(50,Number(limit)||10));
   const q=await pool.query(`
-    select e.id,e.payload,o.objective,o.metadata
+    select e.id,e.payload,o.objective,to_jsonb(o)->'metadata' as metadata
     from tigeriq_coding_watchdog_events e
     left join tigeriq_coding_objectives o on o.id=e.payload->>'objectiveId'
     where e.kind='RETRY_QUEUED'
