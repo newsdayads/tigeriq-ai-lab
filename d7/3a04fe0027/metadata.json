@@ -1,0 +1,33 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "d73a04fe0027",
+  "strategy": "manual-commit",
+  "branch": "feat/mcp-life-release-apkstart-adb",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "apps/tigeriq-core/apkstart-adb.mjs",
+    "apps/tigeriq-core/pc-operator-mcp.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/d7/3a04fe0027/0/metadata.json",
+      "transcript": "/d7/3a04fe0027/0/full.jsonl",
+      "content_hash": "/d7/3a04fe0027/0/content_hash.txt",
+      "prompt": "/d7/3a04fe0027/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 138,
+    "layers": {
+      "betterleaks": 18,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 37,
+      "credentialed_uri": 1,
+      "entropy": 88,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
