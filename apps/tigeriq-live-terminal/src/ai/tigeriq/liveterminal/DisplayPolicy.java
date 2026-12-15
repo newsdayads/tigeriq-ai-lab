@@ -4,6 +4,7 @@ public final class DisplayPolicy {
  public static boolean freshFix(long nowNanos,long fixNanos){return fixNanos>0&&nowNanos>=fixNanos&&nowNanos-fixNanos<=12000000000L;}
  public static boolean twoFreshFixes(long nowNanos,long firstNanos,long secondNanos){return firstNanos<secondNanos&&freshFix(nowNanos,firstNanos)&&freshFix(nowNanos,secondNanos);}
  public static int stationarySamples(int count,long previousMs,long currentMs){if(currentMs<=0)return 0;if(currentMs<=previousMs)return count;return previousMs<=0||currentMs-previousMs>12000?1:Math.min(2,count+1);}
+ public static long movingIntervalNanos(long previous,long current,double distance,double speed){if(previous<=0||current<=previous||!Double.isFinite(distance)||distance<0||!Double.isFinite(speed)||speed<0.5)return 0;long dt=current-previous;return dt<=12000000000L&&distance<=Math.max(30,speed*dt/1e9*2+15)?dt:0;}
  public static int next(int mode,int count){return (mode+1)%count;}
  public static int shuffledNext(int mode,int count,int draw){if(count<2)return mode;return (mode+1+Math.floorMod(draw,count-1))%count;}
  public static int countdown(long elapsed,int seconds){return Math.max(0,seconds-(int)Math.max(0,elapsed/1000));}
