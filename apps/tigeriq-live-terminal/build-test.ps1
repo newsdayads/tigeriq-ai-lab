@@ -31,14 +31,15 @@ foreach($asset in $assets){
  Write-Output "Driver asset $($asset.Name) SHA256=$($asset.Sha)"
 }
 & "$bt\aapt2.exe" compile --dir $resourceDir -o "$OutputDir\resources.zip"; Check 'resource compile'
-& "$bt\aapt2.exe" link -o "$OutputDir\unsigned.apk" -I $android --manifest "$src\AndroidManifest.xml" "$OutputDir\resources.zip"; Check 'resource link'
+& "$src\bundle-odo.ps1" -OutputDir $OutputDir
+& "$bt\aapt2.exe" link -A "$OutputDir\assets" -o "$OutputDir\unsigned.apk" -I $android --manifest "$src\AndroidManifest.xml" "$OutputDir\resources.zip"; Check 'resource link'
 $files=@(Get-ChildItem "$src\src" -Recurse -Filter '*.java' | ForEach-Object {$_.FullName})
 javac -encoding UTF-8 -source 8 -target 8 -classpath $android -d "$OutputDir\classes" @files; Check 'javac'
 jar cf "$OutputDir\classes.jar" -C "$OutputDir\classes" .; Check 'jar'
 & "$bt\d8.bat" --lib $android --min-api 26 --output "$OutputDir\dex" "$OutputDir\classes.jar"; Check 'd8'
 jar uf "$OutputDir\unsigned.apk" -C "$OutputDir\dex" classes.dex; Check 'insert dex'
 & "$bt\zipalign.exe" -f -p 4 "$OutputDir\unsigned.apk" "$OutputDir\aligned.apk"; Check 'zipalign'
-$apk="$OutputDir\TigerIQ-LiveTerminal-v1.0.6.apk"
+$apk="$OutputDir\TigerIQ-LiveTerminal-v1.0.7.apk"
 # Standard Android DEBUG key only. Not a production signer.
 & "$bt\apksigner.bat" sign --ks $TestKey --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out $apk "$OutputDir\aligned.apk"; Check 'test sign'
 & "$bt\apksigner.bat" verify --verbose --print-certs $apk; Check 'verify'
