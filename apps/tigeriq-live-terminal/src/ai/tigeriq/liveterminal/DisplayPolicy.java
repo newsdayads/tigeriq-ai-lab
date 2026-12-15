@@ -2,6 +2,7 @@ package ai.tigeriq.liveterminal;
 public final class DisplayPolicy {
  public static boolean stationary(boolean resumed,boolean thermal,boolean enabled,int count,long age,boolean moving){return resumed&&!thermal&&enabled&&count>=2&&age>=0&&age<=12000&&!moving;}
  public static int next(int mode,int count){return (mode+1)%count;}
+ public static int shuffledNext(int mode,int count,int draw){if(count<2)return mode;return (mode+1+Math.floorMod(draw,count-1))%count;}
  public static int countdown(long elapsed,int seconds){return Math.max(0,seconds-(int)Math.max(0,elapsed/1000));}
  public static int speed(double mps,boolean verifiedMoving){return !Double.isFinite(mps)||mps<0?-1:(int)Math.round(mps*3.6)+(verifiedMoving?1:0);}
  public static double norm(double a){return ((a%360)+360)%360;}
