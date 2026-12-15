@@ -2,6 +2,7 @@ package ai.tigeriq.liveterminal;
 public final class DisplayPolicy {
  public static boolean stationary(boolean resumed,boolean thermal,boolean enabled,int count,long age,boolean moving){return resumed&&!thermal&&enabled&&count>=2&&age>=0&&age<=12000&&!moving;}
  public static boolean freshFix(long nowNanos,long fixNanos){return fixNanos>0&&nowNanos>=fixNanos&&nowNanos-fixNanos<=12000000000L;}
+ public static boolean twoFreshFixes(long nowNanos,long firstNanos,long secondNanos){return firstNanos<secondNanos&&freshFix(nowNanos,firstNanos)&&freshFix(nowNanos,secondNanos);}
  public static int stationarySamples(int count,long previousMs,long currentMs){if(currentMs<=0)return 0;if(currentMs<=previousMs)return count;return previousMs<=0||currentMs-previousMs>12000?1:Math.min(2,count+1);}
  public static int next(int mode,int count){return (mode+1)%count;}
  public static int shuffledNext(int mode,int count,int draw){if(count<2)return mode;return (mode+1+Math.floorMod(draw,count-1))%count;}
