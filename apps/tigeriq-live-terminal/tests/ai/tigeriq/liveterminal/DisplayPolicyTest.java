@@ -1,0 +1,5 @@
+package ai.tigeriq.liveterminal;
+public class DisplayPolicyTest{
+ static int n=0; static void ok(boolean b){if(!b)throw new AssertionError("case "+n);n++;}
+ public static void main(String[] a){ok(DisplayPolicy.stationary(true,false,true,2,1000,false));ok(!DisplayPolicy.stationary(true,false,true,1,1000,false));ok(!DisplayPolicy.stationary(true,false,true,2,13000,false));ok(!DisplayPolicy.stationary(true,false,true,2,1000,true));ok(!DisplayPolicy.stationary(true,true,true,2,1000,false));ok(!DisplayPolicy.stationary(true,false,false,2,1000,false));ok(DisplayPolicy.next(5,6)==0);ok(DisplayPolicy.countdown(14000,15)==1);ok(DisplayPolicy.countdown(16000,15)==0);ok(DisplayPolicy.speed(0,false)==0);ok(DisplayPolicy.speed(10,true)==37);ok(DisplayPolicy.speed(Double.NaN,false)==-1);ok(DisplayPolicy.delta(359,1)==2);ok(DisplayPolicy.speedColor(120)==0xffff3429);System.out.println("DisplayPolicyTest: "+n+"/"+n+" passed");}
+}
