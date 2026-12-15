@@ -12,6 +12,10 @@ javac -encoding UTF-8 -d "$OutputDir\unit" $b $t "$src\src\ai\tigeriq\livetermin
 java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.BatteryPolicyTest; Check 'unit tests'
 java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.DisplayPolicyTest; Check 'display policy tests'
 java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.UpdatePolicyTest; Check 'update policy tests'
+$g=Join-Path $src 'src\ai\tigeriq\liveterminal\SessionCookieGate.java'
+$gt=Join-Path $src 'tests\ai\tigeriq\liveterminal\SessionCookieGateTest.java'
+javac -encoding UTF-8 -d "$OutputDir\unit" $g $gt; Check 'session test compile'
+java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.SessionCookieGateTest; Check 'session unit tests'
 $resourceDir="$OutputDir\res"
 Copy-Item "$src\res" $resourceDir -Recurse
 Remove-Item "$resourceDir\drawable\ic_launcher.xml"
