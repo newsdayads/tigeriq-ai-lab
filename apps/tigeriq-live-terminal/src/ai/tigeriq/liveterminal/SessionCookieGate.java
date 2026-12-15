@@ -4,7 +4,9 @@ package ai.tigeriq.liveterminal;
 final class SessionCookieGate {
     interface ClearMarker { boolean pending(); boolean save(boolean pending); }
     private final ClearMarker marker;
-    SessionCookieGate(ClearMarker marker) { this.marker=marker; clearing=marker.pending(); }
+    // A failed logout cannot be distinguished from a valid saved cookie after process death.
+    // Start closed; only verified removal can admit a new, explicitly paired session.
+    SessionCookieGate(ClearMarker marker) { this.marker=marker; clearing=true; }
     private int generation;
     private boolean writing, clearing, removing;
     int generation() { return generation; }
