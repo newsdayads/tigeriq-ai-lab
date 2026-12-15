@@ -43,7 +43,7 @@ jar cf "$OutputDir\classes.jar" -C "$OutputDir\classes" .; Check 'jar'
 & "$bt\d8.bat" --lib $android --min-api 26 --output "$OutputDir\dex" "$OutputDir\classes.jar"; Check 'd8'
 jar uf "$OutputDir\unsigned.apk" -C "$OutputDir\dex" classes.dex; Check 'insert dex'
 & "$bt\zipalign.exe" -f -p 4 "$OutputDir\unsigned.apk" "$OutputDir\aligned.apk"; Check 'zipalign'
-$apk="$OutputDir\TigerIQ-LiveTerminal-v1.0.9.apk"
+$apk="$OutputDir\TigerIQ-LiveTerminal-v1.0.10.apk"
 # Standard Android DEBUG key only. Not a production signer.
 & "$bt\apksigner.bat" sign --ks $TestKey --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out $apk "$OutputDir\aligned.apk"; Check 'test sign'
 & "$bt\apksigner.bat" verify --verbose --print-certs $apk; Check 'verify'
