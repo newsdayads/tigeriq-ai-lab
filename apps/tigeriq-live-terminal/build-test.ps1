@@ -8,9 +8,10 @@ New-Item -ItemType Directory -Path "$OutputDir\classes","$OutputDir\dex","$Outpu
 function Check($step){if($LASTEXITCODE -ne 0){throw "$step failed ($LASTEXITCODE)"}}
 $b=Join-Path $src 'src\ai\tigeriq\liveterminal\BatteryPolicy.java'
 $t=Join-Path $src 'tests\ai\tigeriq\liveterminal\BatteryPolicyTest.java'
-javac -encoding UTF-8 -d "$OutputDir\unit" $b $t "$src\src\ai\tigeriq\liveterminal\DisplayPolicy.java" "$src\tests\ai\tigeriq\liveterminal\DisplayPolicyTest.java"; Check 'test compile'
+javac -encoding UTF-8 -d "$OutputDir\unit" $b $t "$src\src\ai\tigeriq\liveterminal\DisplayPolicy.java" "$src\tests\ai\tigeriq\liveterminal\DisplayPolicyTest.java" "$src\src\ai\tigeriq\liveterminal\UpdatePolicy.java" "$src\tests\ai\tigeriq\liveterminal\UpdatePolicyTest.java"; Check 'test compile'
 java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.BatteryPolicyTest; Check 'unit tests'
 java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.DisplayPolicyTest; Check 'display policy tests'
+java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.UpdatePolicyTest; Check 'update policy tests'
 $resourceDir="$OutputDir\res"
 Copy-Item "$src\res" $resourceDir -Recurse
 Remove-Item "$resourceDir\drawable\ic_launcher.xml"
@@ -37,7 +38,7 @@ jar cf "$OutputDir\classes.jar" -C "$OutputDir\classes" .; Check 'jar'
 & "$bt\d8.bat" --lib $android --min-api 26 --output "$OutputDir\dex" "$OutputDir\classes.jar"; Check 'd8'
 jar uf "$OutputDir\unsigned.apk" -C "$OutputDir\dex" classes.dex; Check 'insert dex'
 & "$bt\zipalign.exe" -f -p 4 "$OutputDir\unsigned.apk" "$OutputDir\aligned.apk"; Check 'zipalign'
-$apk="$OutputDir\TigerIQ_LIVE_TERMINAL_1.0.0_TEST4.apk"
+$apk="$OutputDir\TigerIQ-LiveTerminal-v1.0.5.apk"
 # Standard Android DEBUG key only. Not a production signer.
 & "$bt\apksigner.bat" sign --ks $TestKey --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out $apk "$OutputDir\aligned.apk"; Check 'test sign'
 & "$bt\apksigner.bat" verify --verbose --print-certs $apk; Check 'verify'
