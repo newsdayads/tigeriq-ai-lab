@@ -44,7 +44,7 @@ function completion(row){
  if(t.finishVerified!==true||!t.finishedAt)return false;
  return row.lifecycleContract&&row.lifecycleContract.valid===true&&row.progressChecklistVerified===true&&Number(row.progressDone)>0&&Number(row.progressDone)===Number(row.progressTotal);
 }
-function viewStatus(row){const canonical=String(row?.liveTruth?.status||'').toUpperCase();if(canonical&&LABELS[canonical])return canonical;return status(row)==='DONE'&&!completion(row)?'VERIFY':status(row)}
+function viewStatus(row){if(row?.historyClassification?.displayOnly===true&&row.completionVerified!==true)return 'CLOSED_UNVERIFIED';const canonical=String(row?.liveTruth?.status||'').toUpperCase();if(canonical&&LABELS[canonical])return canonical;return status(row)==='DONE'&&!completion(row)?'VERIFY':status(row)}
 function priority(row){const p=txt(row&& (row.effectivePriority||row.priority)||'META').toUpperCase();return /^P[0-5]$/.test(p)?p:'META'}
 function title(row){let t=readableText(row&&row.title||'Chưa có tên việc').replace(/^\s*#?\d+\s*[-–—:]?\s*/,'').trim();while(/^\[[^\]]+\]\s*/.test(t))t=t.replace(/^\[[^\]]+\]\s*/,'');return t||'Chưa có tên việc'}
 function person(row){const verified=txt(row&&row.activeWorker||'').toUpperCase();if(row&&row.activeLease===true&&row.heartbeatFresh===true&&/^NV\d{2}$/.test(verified))return verified;
@@ -128,7 +128,7 @@ function rawRowsFor(data,filter,closedOrder,openOrder){
  const ready=x=>['OPEN','WAITING','QUEUED'].includes(effective(x))&&(effective(x)==='QUEUED'||x.executionEligibility==='READY');
  const effective=x=>viewStatus(x);
  const f=filter||'action';
- const ended=done.filter(x=>work(x)&&(completion(x)||effective(x)==='CLOSED_UNVERIFIED'));
+ const ended=done.filter(x=>(work(x)||x?.historyClassification?.displayOnly===true)&&(completion(x)||effective(x)==='CLOSED_UNVERIFIED'));
  const closureConflicts=ended.filter(x=>x.closureConflict===true&&effective(x)==='CLOSED_UNVERIFIED');
  if(f==='all'){
   const seen=new Set(o.filter(work).map(x=>Number(x.number)).filter(n=>Number.isInteger(n)&&n>0));
@@ -217,10 +217,10 @@ function renderCards(container,rows,options){
   const showNext=!blocker&&Boolean(row.nextStep);
   const stripped=showNext?summary.replace(/^(?:bước\s+tiếp(?:\s+theo)?|next(?:\s+step)?)\s*[:：–—-]\s*/i,''):summary;
   const arrow='<svg class="next-step-icon" role="img" aria-label="Bước tiếp theo" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/><path d="m13 5 7 7-7 7"/></svg>';
-  const signature=JSON.stringify([s,p,person(row),pr.percent,summary,project,stream,row.parentNumber,steps,bar,started,ended,row.lastActivityAt,row.lastActivitySummary,truth,opt.compact,childGroup?.count,childGroup?.done,childGroup?.visible,childrenExpanded]);
+  const signature=JSON.stringify([s,row.historyClassification?.kind,p,person(row),pr.percent,summary,project,stream,row.parentNumber,steps,bar,started,ended,row.lastActivityAt,row.lastActivitySummary,truth,opt.compact,childGroup?.count,childGroup?.done,childGroup?.visible,childrenExpanded]);
   const past=lastSignatures.get(number);lastSignatures.set(number,signature);
   if(past&&past!==signature)el.classList.add('recently-updated');
-  el.innerHTML='<div class="work-main"><div class="work-top"><span class="rank">'+txt(index+1).padStart(2,'0')+'</span><span class="work-id">#'+esc(number)+'</span><span class="priority '+p.toLowerCase()+'">'+esc(p)+'</span><span class="work-nv">'+esc(person(row))+'</span><span class="state '+s.toLowerCase()+'">'+badgeIcon(s)+esc(row.closureConflict===true?'LỆCH: ĐÓNG / CÒN CHẶN':s==='VERIFY'&&status(row)==='DONE'?'CHỜ NGHIỆM THU':LABELS[s]||s)+'</span></div>'
+  el.innerHTML='<div class="work-main"><div class="work-top"><span class="rank">'+txt(index+1).padStart(2,'0')+'</span><span class="work-id">#'+esc(number)+'</span><span class="priority '+p.toLowerCase()+'">'+esc(p)+'</span><span class="work-nv">'+esc(person(row))+'</span><span class="state '+s.toLowerCase()+'">'+badgeIcon(s)+esc(row.historyClassification?.label|| (row.closureConflict===true?'LỆCH: ĐÓNG / CÒN CHẶN':s==='VERIFY'&&status(row)==='DONE'?'CHỜ NGHIỆM THU':LABELS[s]||s))+'</span></div>'
    +'<div class="work-hierarchy">'+esc(project)+' <span aria-hidden="true">›</span> '+esc(stream)+'</div>'+parentLine
    +'<div class="work-title">'+esc(title(row))+'</div>'
    +(childGroup?'<div class="tiq-project-child-summary"><span>VIỆC CON: '+childGroup.done+'/'+childGroup.count+' đã nghiệm thu</span> '+(childGroup.visible?'<button type="button" class="tiq-project-children-toggle" aria-expanded="'+childrenExpanded+'">'+(childrenExpanded?'THU GỌN':'XEM VIỆC CON')+'</button>':'')+'</div>':'')
@@ -270,6 +270,11 @@ function auditMarkup(row,events){
     +'<div><small>Nội dung GitHub</small><strong>'+esc(readableText(String(row.lastActivitySummary||'Đã ghi nhận sự kiện').replace(/\s+/g,' ').trim().slice(0,500)))+'</strong></div>';
   }
   html+='</div>';
+ }
+ const historical=row?.historyClassification;
+ if(historical?.displayOnly===true){
+  const href=typeof historical.auditUrl==='string'&&/^https:\/\/github\.com\/newsdayads\/tigeriq-ai-lab\/issues\/280#issuecomment-\d+$/.test(historical.auditUrl)?'<a href="'+esc(historical.auditUrl)+'" target="_blank" rel="noopener">Hồ sơ #280 ↗</a>':'';
+  html+='<h4>PHÂN LOẠI LỊCH SỬ</h4><p>'+esc(historical.label)+' — '+esc(historical.scope)+'</p><p>Không phải nghiệm thu V2, không cấp quyền thực thi. '+href+'</p>';
  }
  if(row&&row.completionSyncState==='VERIFY_EVIDENCE_MISSING'){
   const reasons=Array.isArray(row.completionMissing)?row.completionMissing.slice(0,12):[];
