@@ -12,6 +12,10 @@ javac -encoding UTF-8 -d "$OutputDir\unit" $b $t "$src\src\ai\tigeriq\livetermin
 java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.BatteryPolicyTest; Check 'unit tests'
 java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.DisplayPolicyTest; Check 'display policy tests'
 java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.UpdatePolicyTest; Check 'update policy tests'
+$g=Join-Path $src 'src\ai\tigeriq\liveterminal\SessionCookieGate.java'
+$gt=Join-Path $src 'tests\ai\tigeriq\liveterminal\SessionCookieGateTest.java'
+javac -encoding UTF-8 -d "$OutputDir\unit" $g $gt; Check 'session test compile'
+java -cp "$OutputDir\unit" ai.tigeriq.liveterminal.SessionCookieGateTest; Check 'session unit tests'
 $resourceDir="$OutputDir\res"
 Copy-Item "$src\res" $resourceDir -Recurse
 Remove-Item "$resourceDir\drawable\ic_launcher.xml"
@@ -39,7 +43,7 @@ jar cf "$OutputDir\classes.jar" -C "$OutputDir\classes" .; Check 'jar'
 & "$bt\d8.bat" --lib $android --min-api 26 --output "$OutputDir\dex" "$OutputDir\classes.jar"; Check 'd8'
 jar uf "$OutputDir\unsigned.apk" -C "$OutputDir\dex" classes.dex; Check 'insert dex'
 & "$bt\zipalign.exe" -f -p 4 "$OutputDir\unsigned.apk" "$OutputDir\aligned.apk"; Check 'zipalign'
-$apk="$OutputDir\TigerIQ-LiveTerminal-v1.0.7.apk"
+$apk="$OutputDir\TigerIQ-LiveTerminal-v1.0.8.apk"
 # Standard Android DEBUG key only. Not a production signer.
 & "$bt\apksigner.bat" sign --ks $TestKey --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out $apk "$OutputDir\aligned.apk"; Check 'test sign'
 & "$bt\apksigner.bat" verify --verbose --print-certs $apk; Check 'verify'
