@@ -31,7 +31,7 @@ OWNER_DIRECT=true | WORK_ORDER=GH-5772 | SCOPE=ALL_TIGERIQ_ANDROID_TEST_WORKFLOW
 Version: 4.2
 Status: Source of Truth
 Priority: P0
-Updated: 2026-12-06 (Registry #335 V73; NV03 coder/executor, NV02 independent reviewer for NEW P1-P5)
+Updated: 2026-12-07 (Registry #335 V80; NV02 coder/executor, NV03 independent reviewer for NEW P1-P5)
 
 ## OWNER INTERACTION V6 — P0 (14/10/2026)
 - **Cập nhật mẫu iPhone 22/11/2026:** Với mọi phản hồi Owner-facing, nạp V6 mục `OWNER 22/11/2026 — MẪU THẺ ĐƯỢC DUYỆT`; báo cáo nhiều bước theo cùng thẻ bo góc/viền trung tính/icon Lucide/kết luận trong thẻ, tối đa ba kết quả chính, không Markdown bullet. Câu hỏi ngắn linh hoạt, BCCT V5/prompt Copy giữ nguyên. Cách hiển thị do nguồn chuẩn V6 quyết định, không tạo mẫu thứ hai. Áp dụng trong phiên được nạp, không tự nhận toàn bộ chat/host đã cập nhật.
@@ -335,13 +335,13 @@ Với thay đổi Loader/Bootstrap cốt lõi: bắt buộc regression tối thi
 
 ## 20. Ranh giới Core ↔ NV02/NV03/NV04 — phân quyền tách biệt
 
-### OWNER DIRECT — ROLE POLICY 03↔02 — 2026-12-06 (CURRENT; REGISTRY #335 V73)
+### OWNER DIRECT — ROLE POLICY 02↔03 — 2026-12-07 (CURRENT; REGISTRY #335 V80)
 SCOPE=NEW_P1_P5_GITHUB_WORK_ORDERS_ONLY
-NV03=PRIMARY_GITHUB_CODER_EXECUTOR
-NV02=INDEPENDENT_REVIEW_QA_PRIMARY
-NV03_NEW_WORK_IMPLEMENTATION=true
-NV02_NEW_WORK_IMPLEMENTATION=false
-NV02_REVIEW_ONLY_FOR_NEW_WORK=true
+NV02=PRIMARY_GITHUB_CODER_EXECUTOR
+NV03=INDEPENDENT_REVIEW_QA_PRIMARY
+NV02_NEW_WORK_IMPLEMENTATION=true
+NV03_NEW_WORK_IMPLEMENTATION=false
+NV03_REVIEW_ONLY_FOR_NEW_WORK=true
 EXISTING_WORK_ORDERS_LEASES_BRANCHES_PRS_WRITERS_RESOURCE_SCOPES=UNCHANGED
 #5935=NV02_EXECUTOR|NV03_REVIEWER
 #5821=NV03_WRITER|NV02_REVIEWER
@@ -359,18 +359,18 @@ NO_CREDENTIAL_CHANGE=true
 NO_SECURITY_BOUNDARY_CHANGE=true
 NO_DESTRUCTIVE_IRREVERSIBLE=true
 NO_PRODUCTION_BYPASS=true
-NV03_SELF_PULL_AUTHORIZED=false
-NV03_SELF_PULL_ACTIVE=false
 NV02_SELF_PULL_AUTHORIZED=false
 NV02_SELF_PULL_ACTIVE=false
+NV03_SELF_PULL_AUTHORIZED=false
+NV03_SELF_PULL_ACTIVE=false
 RUNTIME_BINDING=NOT_VERIFIED
 REPOSITORY_WRITE_PERMISSION=NOT_GRANTED_BY_ROLE_POLICY
 NATIVE_DISPATCH=NOT_VERIFIED
 PC01_RDC_AND_NATIVE_DISPATCH=NOT_VERIFIED
 CORE_LEASE=REQUIRED_WHERE_WORK_ORDER_CONTRACT_REQUIRES
 
-- Đây là mapping hiện hành theo Registry #335 V73 cho **Work Order P1–P5 mới**. **NV03 (ChatGPT Go)** là coder/executor chính; **NV02 (ChatGPT Plus)** là reviewer/QA độc lập, review-only.
-- Role designation không tự cấp quyền repository, runtime binding, native dispatch, PC01/RDC, self-pull hoặc Core lease. NV03 chỉ thực thi sau khi xác minh runtime, quyền repository, dispatch, one-writer và lease/admission khi Work Order yêu cầu.
+- Đây là mapping hiện hành theo Registry #335 V80 cho **Work Order P1–P5 mới**. **NV02 (ChatGPT Plus)** là coder/executor chính; **NV03 (ChatGPT Go)** là reviewer/QA độc lập, review-only.
+- Role designation không tự cấp quyền repository, runtime binding, native dispatch, PC01/RDC, self-pull hoặc Core lease. NV02 chỉ thực thi sau khi xác minh runtime, quyền repository, dispatch, one-writer và lease/admission khi Work Order yêu cầu.
 - Các Work Order đã tồn tại giữ nguyên executor, reviewer, lease, branch, PR, writer và RESOURCE_SCOPE; không hồi tố theo role mapping mới.
 - Reviewer phải khác implementer, không mutate RESOURCE_SCOPE đang review và xác minh đúng immutable SHA/evidence; self-review bị cấm.
 - P0/OWNER_HOLD và toàn bộ hard gates vẫn giữ nguyên.
@@ -385,7 +385,7 @@ CORE_LEASE=REQUIRED_WHERE_WORK_ORDER_CONTRACT_REQUIRES
 - Ngoại lệ này không nới quyền cho bất kỳ actor nào khác: system chỉ được READ/OBSERVE App Chrome nếu cần dashboard; mutation App Chrome từ system luôn bị cấm.
 
 ## 20.2. LỊCH SỬ ĐÃ BỊ THAY THẾ — Owner 2026-10-10 (KHÔNG PHẢI ROLE POLICY HIỆN HÀNH)
-- Khối dưới đây lưu chính sách tự nhận việc lịch sử của NV02; không được dùng để suy ra vai trò coder/reviewer cho Work Order mới. Registry #335 V73 và mục 20 hiện hành là authority: Work Order P1–P5 mới dùng NV03 coder, NV02 reviewer; assignment hiện hữu được giữ nguyên theo từng Work Order.
+- Khối dưới đây lưu chính sách tự nhận việc lịch sử của NV02; không được dùng để suy ra vai trò coder/reviewer cho Work Order mới. Tại thời điểm lịch sử của khối này, Registry #335 V73 quy định Work Order P1–P5 mới dùng NV03 coder, NV02 reviewer; mapping đó đã bị V80 thay thế.
 - `NV02_SELF_PULL_AUTHORIZED=false` và `NV02_SELF_PULL_ACTIVE=false`; không được tự pull/claim khi chưa có Owner authorization riêng và receipt runtime/quyền/admission hợp lệ.
 - Phải chứng minh Core không giao trùng hoặc đồng thời cho NV02 ở chế độ tự lấy; mọi nhiệm vụ `QUEUED|DISPATCHING|SUBMITTED|WORKING|WAITING_EVIDENCE|VERIFY` cùng worker/resource phải được xét trước khi mở quyền tự lấy.
 - Claim phải nguyên tử hoặc có một cơ chế lease toàn hệ thống tương đương; bỏ qua P0, OWNER_HOLD, lease còn hiệu lực, trùng scope, hard gates và bước chưa executable; ghi durable checkpoint và nhả lease khi DONE/BLOCKED/EXTERNAL_WAIT.
@@ -394,7 +394,7 @@ CORE_LEASE=REQUIRED_WHERE_WORK_ORDER_CONTRACT_REQUIRES
 - NV04: chỉ đề xuất tự lấy `research|analysis|review`; **chưa phê duyệt kích hoạt**; giữ Core typed assignment khi chưa có đường đọc/claim GitHub tin cậy và bằng chứng kiểm thử.
 
 ## 20.3. LỊCH SỬ ĐÃ BỊ THAY THẾ — Owner NV03 2026-10-10 (KHÔNG CẤP SELF-PULL HIỆN HÀNH)
-- Khối dưới đây là lịch sử điều phối NV03, không phải bằng chứng self-pull đang được cấp hoặc kích hoạt. Registry #335 V73 hiện quy định NV03 coder cho Work Order P1–P5 mới nhưng `NV03_SELF_PULL_AUTHORIZED=false` và `NV03_SELF_PULL_ACTIVE=false`; role coder không đồng nghĩa quyền tự nhận việc.
+- Khối dưới đây là lịch sử điều phối NV03, không phải bằng chứng self-pull đang được cấp hoặc kích hoạt. Tại thời điểm lịch sử của khối này, Registry #335 V73 từng quy định NV03 coder cho Work Order P1–P5 mới nhưng `NV03_SELF_PULL_AUTHORIZED=false` và `NV03_SELF_PULL_ACTIVE=false`; role coder không đồng nghĩa quyền tự nhận việc.
 - Owner chỉ đạo NV03 tự lấy việc GitHub P1–P5 giống NV02; Core không còn giao/đẩy việc mới tới NV03 khi cổng vận hành TIGERIQ_NV03_CORE_DISPATCH_DISABLED=1 được bật trên Core runtime PC01. Không tự đặt giá trị này trong mã hoặc giả runtime đã bật.
 - Đối với công việc Core đã có: chỉ rời việc sau khi được checkpoint/terminal có bằng chứng, không xóa nhiệm vụ chạy dở và không tuyên bố DONE nếu bị BLOCKED.
 - App Chrome PC01 LOCAL-only nhắc NV03 tự kiểm tra nguồn GitHub và tự nhận công việc trên tài khoản NV03; không phải dịch vụ claim GitHub. Chỉ được mutation sau khi chính NV03 xác minh GitHub hợp lệ và claim/lease không trùng. Không xung đột RESOURCE_SCOPE, không P0/hard gates, không tự review mã do chính mình làm.
