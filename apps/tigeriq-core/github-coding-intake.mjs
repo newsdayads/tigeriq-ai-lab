@@ -467,8 +467,8 @@ async function activeCodingDispatches(pool,laneStatus,{fetchImpl=fetch,owner=DEF
     if(!n||!objectiveId||seen.has(n))continue;
     seen.add(n);
     const liveObjective=(laneStatus?.objectives||[]).find(x=>String(x?.id||'')===objectiveId);
-    if(await hasCompletedCodingResult(pool,n)||await hasEffectiveBlockedFinal(pool,n,liveObjective?.summary,objectiveId))continue;
     if(!liveObjectiveIds.has(objectiveId))continue;
+    if(await hasCompletedCodingResult(pool,n)||await hasEffectiveBlockedFinal(pool,n,liveObjective?.summary,objectiveId))continue;
     try{
       const sourceIssue=await gh(fetchImpl,owner,repo,`/issues/${n}`,token);
       const sourceState=String(sourceIssue?.state||'').toLowerCase();
