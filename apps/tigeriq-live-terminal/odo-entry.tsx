@@ -11,7 +11,3 @@ function render(){root.render(<div id="odo-fit" className="main-content radar-gl
 (window as any).tigOdo=(p:any)=>{current={...initial,...p,geoUpdatedAt:p.geoUpdatedAt?new Date(p.geoUpdatedAt):null};render()};
 render();
 
-// Fit only the outer host, preserving every internal Driver CSS rule and animation.
-let observed:Element|null=null;
-function fit(){const el=document.getElementById('odo-fit');if(!el)return;const w=el.offsetWidth,h=el.offsetHeight;if(w<1||h<1)return;const factor=Math.min(1,(window.innerWidth-2)/w,(window.innerHeight-2)/h);el.style.transform='scale('+Math.max(.1,factor)+')';el.style.transformOrigin='center top';if(observed!==el){observed=el;ro.observe(el)}}
-const ro=new ResizeObserver(fit);ro.observe(document.getElementById('root')!);window.addEventListener('resize',fit);new MutationObserver(fit).observe(document.getElementById('root')!,{childList:true,subtree:true});requestAnimationFrame(fit);
