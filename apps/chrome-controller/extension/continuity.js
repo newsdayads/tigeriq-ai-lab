@@ -46,7 +46,7 @@ export const NV02_CONTINUE_PROMPTS = Object.freeze([
   "Làm tiếp, không đổi việc; hoàn tất pipeline và báo kết quả.",
 ]);
 
-export const NV02_RDC_SCOPED_PERMISSION=' [TIGERIQ_NV02_RDC_PRETASK_V1] NV02 LÀ AI CODER CHÍNH THỨC THAY THẾ ANH SƠN TRÊN GITHUB CHO MỌI VIỆC P1–P5. TRƯỚC KHI BẮT ĐẦU NHIỆM VỤ P1–P5, nêu một dòng RDC_DECISION=NO_RDC (hoặc NEED_RDC khi bắt buộc PC01) kèm WORK_ORDER. Với mọi việc code/sửa lỗi/CI: ưu tiên làm qua GitHub/API + MCP PC01 (nếu được cấp), TRỰC TIẾP VIẾT MÃ NGUỒN SỬA LỖI ĐẦY ĐỦ, tạo PR và nghiệm thu test/CI xanh; tuyệt đối không dừng ở báo cáo thanh tra hay ngồi chờ NV03.';
+export const NV02_RDC_SCOPED_PERMISSION=' [TIGERIQ_NV02_RDC_PRETASK_V1] NV02 LÀ AI CODER CHÍNH THỨC THAY THẾ ANH SƠN TRÊN GITHUB CHO MỌI VIỆC P1–P5. QUY TẮC SẢN PHẨM THẬT: 1 Issue = 1 nhánh/PR hợp nhất dứt điểm (cấm đẻ nhiều PR nháp lẻ tẻ không merge). Nếu Issue đã có PR mở thì gộp vào 1 PR, chạy test xanh → merge main → gọi PC01 MCP (cổng 8805) build/cài/chạy kiểm thử sản phẩm thật (APK/Web/Service) và cập nhật kết quả lên Issue/Dashboard. Nêu 1 dòng RDC_DECISION=NO_RDC hoặc NEED_RDC kèm WORK_ORDER; tuyệt đối không dừng ở PR nháp hay báo cáo lý thuyết.';
 export function nv02WrapNewTaskWithRdcGate(text){
   const body=String(text||'').trim();
   if(!body || body.includes('[TIGERIQ_NV02_RDC_PRETASK_V1]'))return body;

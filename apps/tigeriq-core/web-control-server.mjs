@@ -38,7 +38,7 @@ const GITHUB_REPO = process.env.TIGERIQ_GITHUB_REPO?.trim() || 'tigeriq-ai-lab';
 const GITHUB_API_BASE = (process.env.TIGERIQ_GITHUB_API_BASE?.trim() || 'https://api.github.com').replace(/\/$/,'');
 const GITHUB_TOKEN = process.env.TIGERIQ_GITHUB_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim() || '';
 const GITHUB_WORK_ORDERS_DISABLED = process.env.TIGERIQ_GITHUB_WORK_ORDERS_DISABLE === '1';
-const WORK_ORDER_CACHE_MS = 30000;
+const WORK_ORDER_CACHE_MS = 10000;
 let workOrderCache = { at: 0, workOrders: [], workOrdersRecent: [], meta: { ok: false, source: 'github', stale: true } };
 const baseHtml = readFileSync(new URL('./web-control.html', import.meta.url), 'utf8');
 // Read from the source tree for normal execution, from the atomic bundle for PC01.
@@ -180,10 +180,10 @@ export function projectWorkOrder(issue, source = {}) {
   };
 }
 
-async function githubWorkOrders() {
+async function githubWorkOrders(forceRefresh = false) {
   if (GITHUB_WORK_ORDERS_DISABLED) return { workOrders: [], workOrdersRecent: [], meta: { ok: true, source: 'github', disabled: true, stale: false } };
   const now=Date.now();
-  if (now-workOrderCache.at < WORK_ORDER_CACHE_MS) return workOrderCache;
+  if (!forceRefresh && now-workOrderCache.at < WORK_ORDER_CACHE_MS) return workOrderCache;
   const controller=new AbortController();
   // Owner decisions must not vanish because the GitHub issues read took >1.5s.
   // Keep a finite timeout; failure remains stale (no actions), never a fake approval.
@@ -285,7 +285,14 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/css; charset=utf-8' });
       return res.end(routingCss);
     }
+    if (req.method === 'GET' && url.pathname === '/api/work-orders') {
+      const forceRefresh = url.searchParams.get('refresh') === '1';
+      const snap = await githubWorkOrders(forceRefresh);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ ok: Boolean(snap.meta?.ok), workOrders: snap.workOrders, workOrdersRecent: snap.workOrdersRecent, meta: snap.meta }));
+    }
     if (req.method === 'GET' && url.pathname === '/api/status') {
+      const forceRefresh = url.searchParams.get('refresh') === '1';
       const coreResponse = await upstream(CORE_URL, '/api/status', 4000);
       if (coreResponse.status !== 200) {
         res.writeHead(coreResponse.status, { 'content-type': coreResponse.contentType });
@@ -298,7 +305,7 @@ const server = createServer(async (req, res) => {
       }
       const {workforce,workforceMeta}=workforceSnapshot();
       const resources=normalizeRuntimeResources(core.resources,workforce);
-      const [codingLane,workOrderSnapshot] = await Promise.all([codingStatus(),githubWorkOrders()]);
+      const [codingLane,workOrderSnapshot] = await Promise.all([codingStatus(),githubWorkOrders(forceRefresh)]);
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ ...core, resources, workforce, workforceMeta, codingLane, workOrders: workOrderSnapshot.workOrders, workOrdersRecent: workOrderSnapshot.workOrdersRecent, workOrdersMeta: workOrderSnapshot.meta }));
     }

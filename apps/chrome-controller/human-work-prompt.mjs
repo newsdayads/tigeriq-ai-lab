@@ -42,7 +42,7 @@ export function buildHumanWorkPrompt({
   const titleText = title ? ` (${String(title).trim()})` : '';
   const skillNote = summarizeMatchedSkills(`${title} ${nextStep} ${targetRef}`, { registryPath });
   const selfQuestions =
-    'Trước khi trả lời, tự chất vấn 3 điểm: (1) Đã sửa/kiểm chứng trực tiếp trên code, PR hoặc comment thật chưa hay mới phân tích lý thuyết? (2) Còn bước nào tự xử lý được bằng công cụ hiện có không? (3) Đã có URL bằng chứng thật hoặc đúng 1 nút thắt kỹ thuật cụ thể chưa? Thiếu thì làm nốt ngay.';
+    'Trước khi trả lời, tự chất vấn 3 điểm: (1) Đã hợp nhất vào 1 PR duy nhất và chạy/build/cài được sản phẩm thật chưa hay lại mở thêm PR nháp rời rạc? (2) Còn bước nào tự xử lý được bằng GitHub/PC01 MCP (cổng 8805) không? (3) Đã có URL PR/merge thật hoặc sản phẩm chạy thật (APK/Web/Service) chưa? Thiếu thì làm nốt ngay.';
 
   if (mode === 'UNBLOCK') {
     return [
@@ -74,8 +74,8 @@ export function buildHumanWorkPrompt({
 
   if (mode === 'NEW_TASK') {
     return [
-      `${id} — Là AI Coder chính thức thay thế anh Sơn, làm dứt điểm ${targetRef}${titleText}.`,
-      `Công cụ hiện có: ${toolsHint}. Kiểm tra code & CI trên main, tự sửa thẳng code trên nhánh riêng, chạy kiểm thử và gửi lại link PR + kết quả thật — không dừng ở thanh tra thủ tục chung chung.`,
+      `${id} — Là AI Coder chính thức thay thế anh Sơn, làm dứt điểm ${targetRef}${titleText} tới sản phẩm chạy thật.`,
+      `Công cụ hiện có: ${toolsHint}. Quy tắc bắt buộc: 1 Issue = 1 nhánh/PR hợp nhất dứt điểm (cấm mở nhiều PR nháp rời rạc; nếu đã có PR mở cho Issue này thì gộp/cập nhật vào 1 PR, chạy đủ test → merge main → build/cài/chạy sản phẩm thật trên PC01 rồi mới đóng thẻ).`,
       nextStep ? `Bước cần chốt: ${nextStep}.` : '',
       selfQuestions,
       skillNote,
