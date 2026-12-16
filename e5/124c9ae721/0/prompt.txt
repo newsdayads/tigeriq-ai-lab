@@ -1,0 +1,3 @@
+/grill-me Tôi muốn tái cấu trúc lại toàn bộ hệ thống và dự án. 
+Bạn phân tích xem mục tiêu của tôi là biến PC01 và các AI tự điều phối và làm việc tôi giao, nghiên cứu dự án, Xây dựng 1 đội AI, 1 Công ty AI hoàn chỉnh. Giờ bạn lên kế hoạch cụ thể cho tôi xem nên thay đổi thế nào ! Lưu ý, toàn bộ phải là miễn phí. 
+Github Action là gì ? Tôi thấy lịch sử trước đây nó gây tốn phí hệ thống (nằm ngoài quy định công ty). Loại bỏ hoàn toàn nha.

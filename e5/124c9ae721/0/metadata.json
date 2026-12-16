@@ -1,0 +1,37 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "e5124c9ae721",
+  "session_id": "04a47245-8e81-4e1b-9075-c2765b070cc3",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-16T07:24:46.8746342Z",
+  "branch": "feat/unblock-cards-dashboard-nv02",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "apps/chrome-controller/extension/continuity.js",
+    "apps/chrome-controller/human-work-prompt.mjs",
+    "apps/tigeriq-core/github-coding-intake.mjs",
+    "apps/tigeriq-core/web-control-server.mjs"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-hydrogen-medium",
+  "turn_id": "3699d093fa30",
+  "checkpoint_transcript_start": 4660,
+  "transcript_lines_at_start": 4660,
+  "redaction": {
+    "replacements": 140,
+    "layers": {
+      "betterleaks": 18,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 38,
+      "credentialed_uri": 1,
+      "entropy": 89,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 128
+  }
+}
