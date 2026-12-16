@@ -1,0 +1,34 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "185f55e4fa29",
+  "strategy": "manual-commit",
+  "branch": "feat/core-nv-fleet-recovery",
+  "checkpoints_count": 5,
+  "files_touched": [
+    "apps/shared/legacy-cloud-api-retirement.mjs",
+    "apps/tigeriq-core/core.mjs",
+    "tests/legacy-cloud-api-retirement.test.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/18/5f55e4fa29/0/metadata.json",
+      "transcript": "/18/5f55e4fa29/0/full.jsonl",
+      "content_hash": "/18/5f55e4fa29/0/content_hash.txt",
+      "prompt": "/18/5f55e4fa29/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 175,
+    "layers": {
+      "betterleaks": 22,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 68,
+      "credentialed_uri": 1,
+      "entropy": 94,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
