@@ -1,0 +1,32 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "28757e0042a7",
+  "strategy": "manual-commit",
+  "branch": "feat/core-intake-fast-lookup",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "apps/tigeriq-core/github-coding-intake.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/28/757e0042a7/0/metadata.json",
+      "transcript": "/28/757e0042a7/0/full.jsonl",
+      "content_hash": "/28/757e0042a7/0/content_hash.txt",
+      "prompt": "/28/757e0042a7/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 202,
+    "layers": {
+      "betterleaks": 23,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 81,
+      "credentialed_uri": 13,
+      "entropy": 96,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
