@@ -20,7 +20,7 @@ public final class HotspotPolicy {
   return new Snapshot(count,enabled,at,rows);
  }
  public static String cleanName(String s){
-  if(s==null)return "";s=s.replaceAll("[\\p{Cntrl}\\p{Cf}]","").trim();
+  if(s==null)return "";s=s.replaceAll("[\\p{Cntrl}\\p{Cf}]","").replaceAll("(?i)[0-9a-f]{2}(?::[0-9a-f]{2}){5}","").trim();
   if(s.isEmpty()||s.length()>48||s.matches("(?i)[0-9a-f]{2}(?::[0-9a-f]{2}){5}")||s.matches("(?i)[0-9a-f]{12}"))return "";
   return s;
  }
@@ -29,6 +29,13 @@ public final class HotspotPolicy {
   for(String p:s.split("\\."))if(Integer.parseInt(p)>255)return "";
   if(s.equals("0.0.0.0")||s.equals("255.255.255.255")||s.startsWith("127."))return "";
   return s;
+ }
+ public static Snapshot project(int state,boolean valid,long now,Set<String> associated,Map<String,Row> details){
+  if(state==11)return accept(0,false,now,Collections.emptyList());
+  if(state!=13||!valid||associated==null||details==null)return unknown();
+  ArrayList<Row> rows=new ArrayList<>();
+  for(String key:new TreeSet<>(associated)){Row row=details.get(key);rows.add(row==null?new Row("",""):row);}
+  return accept(rows.size(),true,now,rows);
  }
  public static String label(Row row,int index){return row.name.isEmpty()?String.format(Locale.US,"Thiết bị %02d",index+1):row.name;}
 }
