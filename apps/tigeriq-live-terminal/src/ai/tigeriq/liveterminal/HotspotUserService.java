@@ -70,11 +70,7 @@ public final class HotspotUserService extends Binder {
    if(tRegistered)tetherReady.await(450,TimeUnit.MILLISECONDS);
    synchronized(lock){
     long now=SystemClock.elapsedRealtime();
-    if(gotState[0]&&state[0]==11)return HotspotPolicy.accept(0,false,now,Collections.emptyList());
-    if(!gotState[0]||state[0]!=13||!gotClients[0]||!validClients[0])return HotspotPolicy.unknown();
-    ArrayList<HotspotPolicy.Row> rows=new ArrayList<>();
-    for(String key:associated){HotspotPolicy.Row row=addresses.get(key);rows.add(row==null?new HotspotPolicy.Row("",""):row);}
-    return HotspotPolicy.accept(rows.size(),true,now,rows);
+    return HotspotPolicy.project(gotState[0]?state[0]:-1,gotClients[0]&&validClients[0],now,associated,addresses);
    }
   }finally{
    if(tRegistered)try{tUnregister.invoke(tm,tcb);}catch(Exception ignored){}
