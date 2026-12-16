@@ -1,5 +1,5 @@
 package ai.tigeriq.liveterminal;
-import android.app.*;import android.content.*;import android.content.pm.PackageManager;import android.os.*;import java.util.*;import java.util.concurrent.*;
+import android.app.*;import android.widget.Toast;import android.content.*;import android.content.pm.PackageManager;import android.os.*;import java.util.*;import java.util.concurrent.*;
 import rikka.shizuku.Shizuku;
 /** Foreground-only optional, owner-approved Shizuku monitor. */
 public final class HotspotMonitor {
@@ -9,7 +9,8 @@ public final class HotspotMonitor {
  private boolean active,busy,closed,enabled;private long next=0,generation=0;
  private HotspotPolicy.Snapshot snapshot=HotspotPolicy.unknown();private String message="Chưa cấp quyền Hotspot";
  private static final int REQUEST=6071;
- private final Shizuku.OnRequestPermissionResultListener permission=(code,result)->{if(code!=REQUEST)return;h.post(()->{if(closed)return;enabled=result==PackageManager.PERMISSION_GRANTED;activity.getPreferences(0).edit().putBoolean("hotspot_read",enabled).apply();message=enabled?"Đang đọc Hotspot":"Quyền Hotspot chưa cấp";next=0;changed.run();});};
+ private final Shizuku.OnRequestPermissionResultListener permission=this::permissionResult;
+ private void permissionResult(int code,int result){if(code!=REQUEST)return;h.post(()->{if(closed)return;enabled=result==PackageManager.PERMISSION_GRANTED;activity.getPreferences(0).edit().putBoolean("hotspot_read",enabled).apply();message=enabled?"Đang đọc Hotspot":"Quyền Hotspot chưa cấp";next=0;changed.run();});}
  public HotspotMonitor(Activity a,Runnable onChanged){
   activity=a;changed=onChanged;enabled=a.getPreferences(0).getBoolean("hotspot_read",false);
   args=new Shizuku.UserServiceArgs(new ComponentName(a,HotspotUserService.class)).daemon(false).tag("tig-hotspot-read").processNameSuffix("hotspot_read").version(1).debuggable(false);
