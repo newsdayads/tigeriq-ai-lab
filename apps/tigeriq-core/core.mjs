@@ -109,7 +109,7 @@ function isOwnerStoppedEmployee(employeeId=''){
 }
 // NV08 is manager-only. NV10 remains registered for history but is excluded
 // from every new admission path while Owner-stopped.
-const CORE_AUTOWORK_EMPLOYEES = Object.freeze(['NV09','NV11','NV12'].filter(id=>!isRetiredCloudApi(id)));
+const CORE_AUTOWORK_EMPLOYEES = Object.freeze(['NV11','NV12','NV13','NV17','NV20','NV09','NV08'].filter(id=>!isRetiredCloudApi(id)));
 const NV09_TIMEOUT_MS = Math.max(30000, Number(process.env.TIGERIQ_NV09_TIMEOUT_MS || 240000));
 const OPENCLAW_GATEWAY_HEALTH_URL = process.env.TIGERIQ_OPENCLAW_GATEWAY_HEALTH_URL?.trim() || 'http://127.0.0.1:18789/health';
 const OPENCLAW_ACTIVATION_FILE = process.env.TIGERIQ_OPENCLAW_ACTIVATION_FILE?.trim() || 'D:\\TigerIQ\\State\\openclaw-core-resource-enabled.json';
@@ -209,19 +209,19 @@ const resources = [
   nv21Resource,
   ...s7ResourceList(),
   R('NV11','Groq','groq',process.env.TIGERIQ_GROQ_MODEL || 'openai/gpt-oss-120b',[['GROQ_API_KEY'],['TIGERIQ_GROQ_FREE_TIER_VERIFIED','true']],10),
-  R('NV12','Gemini','gemini',process.env.TIGERIQ_GEMINI_MODEL || 'gemini-3.5-flash-lite',[['GEMINI_API_KEY'],['TIGERIQ_GEMINI_FREE_TIER_VERIFIED','true']],20),
+  R('NV12','Gemini','gemini',process.env.TIGERIQ_GEMINI_MODEL || 'gemini-flash-lite-latest',[['GEMINI_API_KEY'],['TIGERIQ_GEMINI_FREE_TIER_VERIFIED','true']],20),
   R('NV13','OpenRouter','openrouter','openrouter/free',[['OPENROUTER_API_KEY']],30),
   R('NV14','Mistral','mistral','mistral-small-latest',[['MISTRAL_API_KEY']],35),
   R('NV15','Cloudflare','cloudflare','@cf/meta/llama-3.1-8b-instruct',[['CLOUDFLARE_ACCOUNT_ID'],['CLOUDFLARE_AUTH_TOKEN']],40),  R('NV16','HuggingFace','huggingface','openai/gpt-oss-120b:fastest',[['HF_TOKEN']],45),
   R('NV17','Inception','inception',process.env.TIGERIQ_INCEPTION_MODEL || 'mercury-2.5',[['INCEPTION_API_KEY'],['TIGERIQ_INCEPTION_FREE_TIER_VERIFIED','true']],50),
   R('NV18','Watsonx','watsonx',process.env.WATSONX_MODEL_ID || 'configured-model',[['WATSONX_API_KEY'],['WATSONX_PROJECT_ID'],['WATSONX_MODEL_ID'],['TIGERIQ_WATSONX_LITE_CONFIRMED','true']],55),
   R('NV19','Cohere','cohere','command-a-plus-05-2026',[['COHERE_API_KEY'],['TIGERIQ_COHERE_TRIAL_CONFIRMED','true']],60),
-  R('NV20','NVIDIA','nvidia','nvidia/nemotron-3-super-120b-a12b',[['NVIDIA_API_KEY'],['TIGERIQ_NVIDIA_FREE_DEV_CONFIRMED','true']],65),
+  R('NV20','NVIDIA','nvidia','nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',[['NVIDIA_API_KEY'],['TIGERIQ_NVIDIA_FREE_DEV_CONFIRMED','true']],65),
 ].filter(r=>!isRetiredCloudApi(r.id));
 const nowIso = () => new Date().toISOString();
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const credentialEnvByProvider = { groq:['GROQ_API_KEY'], gemini:['GEMINI_API_KEY'], openrouter:['OPENROUTER_API_KEY'], mistral:['MISTRAL_API_KEY'], cloudflare:['CLOUDFLARE_AUTH_TOKEN'], huggingface:['HF_TOKEN'], inception:['INCEPTION_API_KEY'], watsonx:['WATSONX_API_KEY'], cohere:['COHERE_API_KEY'], nvidia:['NVIDIA_API_KEY'] };
-const credentialPresent = (r) => r.provider === 'ollama' || (credentialEnvByProvider[r.provider] || []).every(k => process.env[k]);
+const credentialPresent = (r) => r.provider === 'ollama' || r.provider === 'opencode' || (credentialEnvByProvider[r.provider] || []).every(k => process.env[k]);
 const reqReady = (r) => r.req.every(([k,v]) => process.env[k] && (v === undefined || process.env[k] === v));
 
 function providerErrorCode(body={}) {
@@ -535,6 +535,11 @@ async function invokeProvider(r, prompt, providerContext={}) {
         const e=new Error(decision.code);e.kind='invalid_response';throw e;
       }
       const e=new Error('EMPTY_RESPONSE');e.kind='invalid_response';throw e;
+    }
+    case 'opencode': {
+      const h = await fetch(`http://127.0.0.1:${process.env.OPENCODE_BRIDGE_PORT || 8082}/health`, { signal: AbortSignal.timeout(10000) });
+      if (!h.ok) { const e = new Error(`OPENCODE_HEALTH_HTTP_${h.status}`); e.kind = 'provider_unavailable'; throw e; }
+      return 'NV21_OPENCODE_BRIDGE_READY';
     }
     default: { const e=new Error('PROVIDER_UNSUPPORTED'); e.kind='configuration'; throw e; }
   }
