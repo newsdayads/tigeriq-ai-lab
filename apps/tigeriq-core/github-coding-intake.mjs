@@ -163,7 +163,7 @@ export function codingScopesOverlap(a,b){
   return overlaps(a.paths||[],b.paths||[]);
 }
 
-const OWNER_DEFERRED_ISSUES=new Set([5135,5611,5612,5615,5616]);
+const OWNER_DEFERRED_ISSUES=new Set([5135,5612,5615,5616]);
 
 export function parseCodingIssue(issue,{optOut=process.env.TIGERIQ_OPT_OUT_P1_P5==='true'}={}){
   if(!issue||issue.pull_request||issue.state!=='open')return null;
