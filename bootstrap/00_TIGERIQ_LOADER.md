@@ -21,10 +21,13 @@ OWNER_DIRECT=true | SCOPE=ALL_TIGERIQ_PROJECTS_AND_AGENTS | GITHUB_ACTIONS=RETIR
 <!-- /OWNER_NO_GITHUB_ACTIONS_20261129 -->
 
 <!-- TIGERIQ_LIFE_INDEPENDENT_REPO_20261212 -->
-## P0 — TIGERIQ LIFE: REPO ĐỘC LẬP & PHÁT HÀNH TỰ CHỦ (OWNER 12/12/2026)
+## P0 — TIGERIQ LIFE: OWNER HOLD / KHÓA TỰ SỬA (16/12/2026)
 OWNER_DIRECT=true | REPO=newsdayads/tigeriq-life | DOMAIN=https://life.tigeriq.io.vn | ISSUE=newsdayads/tigeriq-ai-lab#5991
-- **TigerIQ Life** là sản phẩm độc lập trên repository private `newsdayads/tigeriq-life` (`main`), tách khỏi lịch sử commit và điều phối của `newsdayads/tigeriq-ai-lab` / TigerIQ Core.
-- Phát hành lên PC01 qua công cụ MCP `life_release` (`TigerIQ MCP PC01`, scope `pc01:write`): `CODE → BACKUP → DEPLOY → LIVE` (`action="deploy"` mặc định `main` lên `https://life.tigeriq.io.vn`, `action="stage"` lên `https://life-staging.tigeriq.io.vn`, `action="rollback"` hoàn nguyên khi cần). Giữ nguyên PostgreSQL 16 (`tigeriq_life`), Google Login và dữ liệu hiện hữu.
+PRIORITY=P0 | OWNER_HOLD=true | OWNER_POLICY=MANUAL | OWNER_DIRECT_FULL_AUTO=false | AUTO_DISPATCH=false | AUTO_REPAIR=false | AUTONOMOUS_CODE=false | AUTO_MERGE=false | AUTO_RELEASE=false | OWNER_APPROVAL_REQUIRED=true
+- Quyết định Owner 16/12/2026: “Đưa LIFE về P0. Không cho hệ thống tự sửa.” Quyết định này ưu tiên hơn mọi miễn duyệt FULL AUTO, auto-merge và tự phát hành trước đây đối với LIFE; không tự mở khóa.
+- LIFE vẫn là repo độc lập private `newsdayads/tigeriq-life`, không đổi PostgreSQL 16, Google Login, Production hay dữ liệu. Giữ bản V0.9.4 đã phát hành. Cấm hệ thống/AI tự sửa mã, UI/CSS, cấu hình, dữ liệu, tự dispatch, chạy job sửa lỗi, merge, deploy/promote/rollback. Chỉ được đọc, kiểm tra và báo lỗi.
+- Mọi thay đổi LIFE chỉ theo lệnh riêng, rõ phạm vi, do Owner giao sau quyết định này. Các lệnh FULL AUTO cũ không có hiệu lực với LIFE. Không cản trở sử dụng ứng dụng hoặc ghi Thu Chi/thanh toán theo thao tác/lệnh rõ ràng của Owner. Không ảnh hưởng dự án khác.
+- Trước mọi nhiệm vụ LIFE, đọc trạng thái Issue #5991 hiện hành. Nếu HOLD, không tự sửa; nếu Owner yêu cầu thay đổi cụ thể, chỉ thực hiện trong phạm vi mới được duyệt. Phát hành chỉ theo quyền mới đúng phạm vi qua `life_release`. Không coi cập nhật chính sách là bằng chứng khóa kỹ thuật tại mọi runtime/host; cần kiểm chứng riêng.
 <!-- /TIGERIQ_LIFE_INDEPENDENT_REPO_20261212 -->
 
 <!-- TIGERIQ_3D_DRIVE_DESTINATION_20261112 -->
