@@ -24,7 +24,7 @@ const check=(v,m)=>{if(!v)throw Error(m)};
  check(document.querySelector('.radar-road-state')?.classList.contains('tempo-level-7'),'speed tone');
  const p=document.querySelector('.radar-road-only'),r=p.getBoundingClientRect();
  check(r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1,'layout '+JSON.stringify({x:r.x,y:r.y,w:r.width,h:r.height,vw:innerWidth,vh:innerHeight}));
- check(getComputedStyle(document.querySelector('.radar-odo-arc-live')).stroke!=='none','CSS');
+ check(r.width>=innerWidth-2,'full width '+r.width+'/'+innerWidth);check(getComputedStyle(document.querySelector('.radar-odo-arc-live')).stroke!=='none','CSS');
  document.body.setAttribute('data-qa','PASS');
  }catch(e){document.body.setAttribute('data-qa','FAIL: '+e.message)}})();
 `;
