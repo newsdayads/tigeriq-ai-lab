@@ -6,7 +6,7 @@ import {describe,expect,it} from 'vitest';
 
 describe('runtime updater squash merge gate resolution',()=>{
   it('refreshes canonical main into origin/main with an explicit refspec and verifies FETCH_HEAD',()=>{
-    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8');
+    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8').replace(/\r\n/g,'\n');
     expect(src).toContain("fetch origin '+refs/heads/main:refs/remotes/origin/main' --prune");
     expect(src).toContain("$remote=Head $controlRepo 'refs/remotes/origin/main'");
     expect(src).toContain("$fetchHead=Head $controlRepo 'FETCH_HEAD'");
@@ -16,7 +16,7 @@ describe('runtime updater squash merge gate resolution',()=>{
   });
 
   it('falls back from merge SHA to associated PR head SHA',()=>{
-    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8');
+    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8').replace(/\r\n/g,'\n');
     expect(src).toContain('function Resolve-GateSha');
     expect(src).toContain('commits/$remote/pulls');
     expect(src).toContain('Gates-Pass $head');
@@ -24,7 +24,7 @@ describe('runtime updater squash merge gate resolution',()=>{
   });
 
   it('keeps Runtime Updater gate independent from Vercel web-hosting checks',()=>{
-    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8');
+    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8').replace(/\r\n/g,'\n');
     const start=src.indexOf('function Gates-Pass');
     const end=src.indexOf('function Resolve-GateSha');
     expect(start).toBeGreaterThanOrEqual(0);
@@ -36,7 +36,7 @@ describe('runtime updater squash merge gate resolution',()=>{
   });
 
   it('stages Web Control bootstrap files before Web-only restart and after rollback',()=>{
-    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8');
+    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8').replace(/\r\n/g,'\n');
     expect(src).toContain("else{'D:\\TigerIQ\\Runtime\\WebControl24x7'}");
     expect(src).toContain('function Sync-WebRuntime');
     expect(src).toContain("src='apps\\tigeriq-core\\web-control-server.mjs'");
@@ -48,7 +48,7 @@ describe('runtime updater squash merge gate resolution',()=>{
   });
 
   it('restarts the full Core scheduled task so updated launcher logic is reloaded',()=>{
-    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8');
+    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8').replace(/\r\n/g,'\n');
     const start=src.indexOf('function Restart-Core');
     const end=src.indexOf('function Restart-ServiceTask');
     expect(start).toBeGreaterThanOrEqual(0);
@@ -64,7 +64,7 @@ describe('runtime updater squash merge gate resolution',()=>{
   });
 
   it('ensures node_modules via deterministic package-lock install with scripts disabled and fails closed if invalid or failed',()=>{
-    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8');
+    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8').replace(/\r\n/g,'\n');
     expect(src).toContain('function Ensure-NodeModules');
     expect(src).toContain('npm --prefix $repoPath ci --ignore-scripts --no-audit --no-fund');
     expect(src).toContain("throw 'NPM_CI_FAILED'");
@@ -73,7 +73,7 @@ describe('runtime updater squash merge gate resolution',()=>{
   });
 
   it('isolates runtime source from the developer worktree with SHA rollback',()=>{
-    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8');
+    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8').replace(/\r\n/g,'\n');
     expect(src).toContain("else{'D:\\TigerIQ\\Workspace\\tigeriq-ai-lab'}");
     expect(src).toContain("else{'D:\\TigerIQ\\Runtime\\CoreSource'}");
     expect(src).toContain('worktree add --detach $runtimeRepo $targetSha');
@@ -150,7 +150,7 @@ describe('runtime updater squash merge gate resolution',()=>{
     expect(launcher).toContain('Move-Item -LiteralPath $tmp -Destination $target -Force');
   });
   it('gates only OpenClaw changes on functional canary and keeps unrelated updater changes moving',()=>{
-    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8');
+    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8').replace(/\r\n/g,'\n');
     expect(src).toContain('function Reconcile-OpenClawRuntime([string]$installedSha)');
     expect(src).toContain("reason='terminal_canary_blocked'");
     expect(src).toContain("OPENCLAW_DEGRADED_NONBLOCKING");
@@ -162,7 +162,7 @@ describe('runtime updater squash merge gate resolution',()=>{
   });
 
   it('completes ProgramData migration only from a protected committed release receipt',()=>{
-    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8');
+    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8').replace(/\r\n/g,'\n');
     const guard=readFileSync('scripts/tigeriq-core/pc01-release-guard.ps1','utf8');
     expect(src).toContain("$releaseGuardScript='C:\\ProgramData\\TigerIQCoreRelease\\pc01-release-guard.ps1';if(-not $rollbackCanaryMode){. $releaseGuardScript}");
     expect(src).toContain('Initialize-ProtectedRuntimeIsolationMigration|Out-Null');
@@ -204,7 +204,7 @@ describe('runtime updater squash merge gate resolution',()=>{
   });
 
   it('persists GitHub REST cooldown across updater loops/restarts without App Chrome GitHub mutation',()=>{
-    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8');
+    const src=readFileSync('scripts/tigeriq-core/update-core-runtime.ps1','utf8').replace(/\r\n/g,'\n');
     expect(src).toContain("$githubApiBackoffState='D:\\TigerIQ\\State\\github-api-rate-limit-backoff.json'");
     expect(src).toContain('function Load-GithubApiBackoff');
     expect(src).toContain('function Save-GithubApiBackoff');

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('App Chrome NV02 V2 boundary', () => {
   const server = readFileSync('apps/chrome-controller/src/server.ts', 'utf8');
-  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs', 'utf8');
+  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs', 'utf8').replace(/\r\n/g, '\n');
   const supervisor = readFileSync('apps/chrome-controller/runtime/Start-Unified-AppChrome.ps1', 'utf8');
 
   it('keeps backlog selection and GitHub credentials out of App Chrome runtime', () => {
@@ -60,7 +60,7 @@ describe('App Chrome NV02 V2 boundary', () => {
 });
 
 describe('NV02 V2 independent maintenance timers', () => {
-  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8');
+  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8').replace(/\r\n/g,'\n');
 
   it('keeps F5 5-10m independent from Auto dispatch', () => {
     const dispatchStart=bridge.indexOf('async function noteNv02CommandDispatch()');
@@ -218,7 +218,7 @@ describe('NV02 V2 independent maintenance timers', () => {
 
 
 describe('NV02 chat lifecycle master contract', () => {
-  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8');
+  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8').replace(/\r\n/g,'\n');
 
   it('does not auto-rotate on terminal, idle, prompt-count, chat-age, or ordinary boot', () => {
     const nv02Loop=bridge.slice(bridge.indexOf('async function maybeNv02Continuity'),bridge.indexOf('async function handleCommand'));
@@ -243,7 +243,7 @@ describe('NV02 chat lifecycle master contract', () => {
 
 
 describe('NV02 archive rotation robustness', () => {
-  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8');
+  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8').replace(/\r\n/g,'\n');
 
   it('archives from the current conversation header menu only', () => {
     expect(bridge).toContain("source:direct.length?'HEADER_CONVERSATION_OPTIONS':'HEADER_TOOLBAR_MORE'");
@@ -273,7 +273,7 @@ describe('NV02 archive rotation robustness', () => {
 });
 
 describe('NV02 current-header archive generated-expression regression', () => {
-  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8');
+  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8').replace(/\r\n/g,'\n');
 
   it('parses the generated header-menu expression as executable JavaScript', () => {
     const start=bridge.indexOf('function archiveMenuPointExpr');
@@ -287,7 +287,7 @@ describe('NV02 current-header archive generated-expression regression', () => {
 });
 
 describe('NV02 current-header archive interaction', () => {
-  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8');
+  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8').replace(/\r\n/g,'\n');
 
   it('opens the unique header menu and activates Archive by keyboard semantics', () => {
     expect(bridge).toContain("cdpMouseClick(p,menuPoint,{paced:false})");
@@ -304,7 +304,7 @@ describe('NV02 current-header archive interaction', () => {
 });
 
 describe('NV02 broken-chat durable recovery contract', () => {
-  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8');
+  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8').replace(/\r\n/g,'\n');
 
   it('checkpoints before archive and dispatches only an exact prefixed continuation in the fresh Project chat', () => {
     const recovery=bridge.slice(bridge.indexOf('async function maybeRecoverChatLoadError'),bridge.indexOf('const MODEL_SELECTOR_POINT_EXPR'));
@@ -319,7 +319,7 @@ describe('NV02 broken-chat durable recovery contract', () => {
 
 
 describe('NV02 current-header archive confirmation', () => {
-  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8');
+  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8').replace(/\r\n/g,'\n');
 
   it('confirms only after leaving the exact current conversation or seeing Unarchive', () => {
     expect(bridge).toContain("sameConversation=Boolean(conversationId)&&location.pathname.endsWith('/c/'+conversationId)");
@@ -337,7 +337,7 @@ describe('NV02 current-header archive confirmation', () => {
 
 
 describe('NV02 archive activation via menu keyboard semantics', () => {
-  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8');
+  const bridge = readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8').replace(/\r\n/g,'\n');
 
   it('focuses the exact archive menuitem and activates it with Enter', () => {
     expect(bridge).toContain('function archiveFocusExpr()');

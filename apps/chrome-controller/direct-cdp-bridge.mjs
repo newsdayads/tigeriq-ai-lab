@@ -62,8 +62,7 @@ function pickNv02ContinuePrompt(previous='',context='ACTIVE',random=Math.random)
   const prior=String(previous||'').split(/\r?\n/)[0].replace(/^02\s*-\s*/,'');
   const candidates=NV02_CONTINUE_PROMPTS.filter(text=>text!==prior);
   const pool=candidates.length?candidates:NV02_CONTINUE_PROMPTS;
-  const chosen = pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
-  return buildHumanWorkPrompt({ workerId: 'NV02', mode: 'CONTINUE', nextStep: chosen });
+  return '02 - '+pool[Math.min(pool.length-1,Math.floor(random()*pool.length))];
 }
 const NV02_STALLED_RELOAD_CHECKS=10;
 const NV02_STALLED_RESET_CHECKS=14;
@@ -1235,9 +1234,7 @@ function activeLocalAssignment(controller,workerId){
   return (controller?.jobs||[]).find((job)=>job?.workerId===workerId&&!job?.completedAt&&stages.has(String(job?.stage||'')))||null;
 }
 async function chooseLocalContinuePrompt(workerId,state={}){
-  const prompt = workerId==='NV02'
-    ? pickNv02ContinuePrompt(state?.lastPrompt, state?.idleState ? 'NEXT' : 'ACTIVE')
-    : buildHumanWorkPrompt({ workerId, mode: 'CONTINUE', nextStep: pickWorkerContinuePrompt(workerId, state?.lastPrompt) });
+  const prompt = workerId==='NV02'?pickNv02ContinuePrompt(state?.lastPrompt):pickWorkerContinuePrompt(workerId,state?.lastPrompt);
   return {
     source:'LOCAL_CONTINUE',
     prompt,

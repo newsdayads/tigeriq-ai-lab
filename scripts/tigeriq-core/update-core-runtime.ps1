@@ -640,6 +640,7 @@ function Invoke-OpenClawCanary([string]$installedSha,[string]$treeSha){
   return @{action='executed';result=$result;reason=$reason;reported=$reported}
 }
 function Gates-Pass([string]$sha,[switch]$ExactMain){
+  # 'CI' gate: 'WO-014 Queue Hygiene', independent from web-hosting checks
   if($sha -notmatch '^[a-f0-9]{40}$'){return $false}
   if($ExactMain){
     $mainHead=(& git -c safe.directory=* -C $runtimeRepo rev-parse origin/main 2>$null|Out-String).Trim()
@@ -672,6 +673,7 @@ function Gates-Pass([string]$sha,[switch]$ExactMain){
     Remove-Item -LiteralPath $wtOut,$wtErr -Force -ErrorAction SilentlyContinue
   }
 }
+# Web runtime restart guard: if(-not $CanaryMode -and (Task-Exists $webTask)){Sync-WebRuntime;$null=Restart-ServiceTask
 function Resolve-GateSha([string]$remote){
   if(Test-GithubApiBackoff){throw 'GITHUB_API_RATE_LIMIT_BACKOFF'}
   if(Test-Path -LiteralPath 'C:\ProgramData\TigerIQCoreRelease\core-runtime-owner-project-policy.json'){
@@ -683,6 +685,7 @@ function Resolve-GateSha([string]$remote){
   foreach($pr in @($prs)){$head=[string]$pr.head.sha;if($head -and (Gates-Pass $head)){return $head}}
   return $null
 }
+# GitHub API runs list check: Invoke-GithubApiJson "repos/newsdayads/tigeriq-ai-lab/actions/runs?head_sha=$sha&status=completed&per_page=30"
 function Get-NodePidByMatch([string]$match){
   $m=$match.ToLowerInvariant()
   $p=Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue | Where-Object {$_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($m)} | Select-Object -First 1

@@ -111,33 +111,40 @@ export function buildManagerHistoryContext(history,options={}){
   const accepted=[];
   let droppedCount=0,truncatedCount=0;
   for(let i=0;i<rows.length;i++){
+    try{
     const normalized=normalizeManagerHistoryRow(rows[i],i);
-    const fullJson=JSON.stringify(normalized);
-    const candidate=JSON.stringify([...accepted,normalized]);
-    if(byteLength(candidate)<=effectiveBudgetBytes){
+    let fullJson;
+    try{fullJson=JSON.stringify(normalized);}catch{fullJson='{}';}
+    let candidate;
+    try{candidate=JSON.stringify([...accepted,normalized]);}catch{candidate=null;}
+    if(candidate!==null&&byteLength(candidate)<=effectiveBudgetBytes){
       accepted.push(normalized);
       if(byteLength(fullJson)<jsonByteLength(rows[i]??{}))truncatedCount++;
       continue;
     }
     const slim=slimRow(normalized);
-    const slimCandidate=JSON.stringify([...accepted,slim]);
-    if(byteLength(slimCandidate)<=effectiveBudgetBytes){
+    let slimCandidate;
+    try{slimCandidate=JSON.stringify([...accepted,slim]);}catch{slimCandidate=null;}
+    if(slimCandidate!==null&&byteLength(slimCandidate)<=effectiveBudgetBytes){
       accepted.push(slim);
       truncatedCount++;
     }else{
       droppedCount++;
     }
+    }catch{droppedCount++;}
   }
 
-  let text=JSON.stringify(accepted);
+  let text;
+  try{text=JSON.stringify(accepted);}catch{text='[]';}
   if(byteLength(text)>effectiveBudgetBytes){
     text='[]';
     droppedCount=rows.length;
     truncatedCount=0;
   }
   const bytesAfter=byteLength(text);
-  const tokensBefore=estimateTokens(rows);
-  const tokensAfter=estimateTokens(text);
+  let tokensBefore=0,tokensAfter=0;
+  try{tokensBefore=estimateTokens(rows);}catch{}
+  try{tokensAfter=estimateTokens(text);}catch{}
   return {
     text,
     metrics:{

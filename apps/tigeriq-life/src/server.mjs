@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -17,6 +18,7 @@ import { createPgStorage } from './storage-pg.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
+const BACKUP_DIR = path.resolve(__dirname, '../../.life-backup');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -212,6 +214,145 @@ export function createAppServer({ storage, auth, importRepo = null, publicDir = 
           nextStatus
         );
         return sendJson(res, 200, { transaction: updated });
+      }
+
+      // Backup / Restore
+      if (req.method === 'POST' && pathname === '/api/backup') {
+        if (!session) return sendJson(res, 401, { error: 'Chưa đăng nhập', code: 'UNAUTHENTICATED' });
+        const body = await readJsonBody(req);
+        const password = String(body.encryptionPassword || '');
+        const transactions = await storage.listAllTransactions(session.sub);
+        const catalog = await storage.getCatalog(session.sub);
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          ownerSub: session.sub,
+          catalog,
+          transactions,
+        };
+        let data = Buffer.from(JSON.stringify(payload, null, 2), 'utf8');
+        let encrypted = false;
+        if (password) {
+          const iv = crypto.randomBytes(16);
+          const key = crypto.scryptSync(password, 'tigeriq-life-backup', 32);
+          const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+          const encryptedData = Buffer.concat([cipher.update(data), cipher.final()]);
+          const tag = cipher.getAuthTag();
+          data = Buffer.concat([iv, tag, encryptedData]);
+          encrypted = true;
+        }
+        await fs.mkdir(BACKUP_DIR, { recursive: true });
+        const fileName = `backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json${encrypted ? '.enc' : ''}`;
+        const filePath = path.join(BACKUP_DIR, fileName);
+        await fs.writeFile(filePath, data);
+        return sendJson(res, 200, {
+          ok: true,
+          file: fileName,
+          encrypted,
+          transactionCount: transactions.length,
+          exportedAt: payload.exportedAt,
+        });
+      }
+
+      if (req.method === 'GET' && pathname === '/api/backup/latest') {
+        if (!session) return sendJson(res, 401, { error: 'Chưa đăng nhập', code: 'UNAUTHENTICATED' });
+        try {
+          await fs.mkdir(BACKUP_DIR, { recursive: true });
+          const files = await fs.readdir(BACKUP_DIR);
+          const backupFiles = files.filter((f) => f.startsWith('backup-') && f.endsWith('.json'));
+          if (backupFiles.length === 0) {
+            return sendJson(res, 404, { error: 'Không có bản sao lưu', code: 'NO_BACKUP' });
+          }
+          backupFiles.sort().reverse();
+          return sendJson(res, 200, { file: backupFiles[0], exists: true });
+        } catch {
+          return sendJson(res, 404, { error: 'Không có bản sao lưu', code: 'NO_BACKUP' });
+        }
+      }
+
+      if (req.method === 'POST' && pathname === '/api/backup/download') {
+        if (!session) return sendJson(res, 401, { error: 'Chưa đăng nhập', code: 'UNAUTHENTICATED' });
+        const body = await readJsonBody(req);
+        const fileName = String(body.file || '');
+        if (!/^backup-[0-9TZ:-]+\.json(\.enc)?$/.test(fileName)) {
+          return sendJson(res, 400, { error: 'Tên tệp không hợp lệ', code: 'INVALID_FILE' });
+        }
+        const filePath = path.join(BACKUP_DIR, fileName);
+        if (!(await fs.access(filePath).then(() => true).catch(() => false))) {
+          return sendJson(res, 404, { error: 'Không tìm thấy tệp sao lưu', code: 'BACKUP_NOT_FOUND' });
+        }
+        const data = await fs.readFile(filePath);
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${fileName}"`,
+          'Cache-Control': 'no-store',
+        });
+        return res.end(data);
+      }
+
+      if (req.method === 'POST' && pathname === '/api/restore') {
+        if (!session) return sendJson(res, 401, { error: 'Chưa đăng nhập', code: 'UNAUTHENTICATED' });
+        const body = await readJsonBody(req, 16 * 1024 * 1024);
+        let fileName = String(body.file || '');
+        const password = String(body.encryptionPassword || '');
+        if (fileName === 'latest') {
+          await fs.mkdir(BACKUP_DIR, { recursive: true });
+          const files = await fs.readdir(BACKUP_DIR);
+          const backupFiles = files.filter((f) => f.startsWith('backup-') && f.endsWith('.json'));
+          if (backupFiles.length === 0) {
+            return sendJson(res, 404, { error: 'Không có bản sao lưu', code: 'NO_BACKUP' });
+          }
+          backupFiles.sort().reverse();
+          fileName = backupFiles[0];
+        }
+        if (!/^backup-[0-9TZ:-]+\.json(\.enc)?$/.test(fileName)) {
+          return sendJson(res, 400, { error: 'Tên tệp không hợp lệ', code: 'INVALID_FILE' });
+        }
+        const filePath = path.join(BACKUP_DIR, fileName);
+        if (!(await fs.access(filePath).then(() => true).catch(() => false))) {
+          return sendJson(res, 404, { error: 'Không tìm thấy tệp sao lưu', code: 'BACKUP_NOT_FOUND' });
+        }
+        let data = await fs.readFile(filePath);
+        let payload;
+        if (fileName.endsWith('.enc')) {
+          if (!password) {
+            return sendJson(res, 400, { error: 'Cần mật khẩu giải mã', code: 'PASSWORD_REQUIRED' });
+          }
+          const iv = data.subarray(0, 16);
+          const tag = data.subarray(16, 32);
+          const encryptedData = data.subarray(32);
+          const key = crypto.scryptSync(password, 'tigeriq-life-backup', 32);
+          const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+          decipher.setAuthTag(tag);
+          data = Buffer.concat([decipher.update(encryptedData), decipher.final()]);
+        }
+        try {
+          payload = JSON.parse(data.toString('utf8'));
+        } catch {
+          return sendJson(res, 400, { error: 'Dữ liệu sao lưu không hợp lệ', code: 'INVALID_BACKUP' });
+        }
+        const transactions = payload.transactions || [];
+        const rows = transactions.map((tx, i) => [
+          String(i + 1),
+          tx.txType,
+          String(tx.amountVnd),
+          tx.txDate,
+          tx.note || '',
+          tx.walletId,
+          tx.categoryId,
+          tx.status || 'active',
+          String(tx.revision || 1),
+          tx.clientRequestId,
+          tx.id,
+        ]);
+        const expected = { count: transactions.length };
+        const importRepo = createPgImportRepository(storage.pool);
+        const result = await importFullSnapshot(importRepo, session.sub, rows, expected);
+        return sendJson(res, 200, {
+          ok: true,
+          inserted: result.inserted,
+          replayed: result.replayed,
+          manifest: result.manifest,
+        });
       }
 
       // Bounded import endpoints (authenticated session.sub only, 4MB limit scoped to import only)

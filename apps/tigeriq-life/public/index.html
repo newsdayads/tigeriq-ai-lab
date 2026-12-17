@@ -104,6 +104,14 @@
           <p>Đăng nhập Google · TigerIQ Life V0.2.1</p>
           <button type="button" id="logout">Đăng xuất</button>
         </div>
+        <div class="panel">
+          <small>SAO LƯU &amp; KHÔI PHỤC</small>
+          <label>Mật mã hóa (tùy chọn)<input id="backupPassword" type="password" placeholder="Nhập mật mã hóa sao lưu"></label>
+          <button type="button" class="primary" id="backupNow">Sao lưu ngay</button>
+          <button type="button" id="backupLatest">Tải bản sao lưu gần nhất</button>
+          <button type="button" id="backupRestore">Khôi phục từ tệp đã chọn</button>
+          <p id="backupStatus" role="status"></p>
+        </div>
       </section>
 
       <section id="entry" class="screen" hidden>

@@ -303,6 +303,18 @@ export function createPgStorage(connectionString) {
         client.release();
       }
     },
+    async listAllTransactions(ownerSub) {
+      const res = await pool.query(
+        `SELECT id, owner_sub, ledger_id, tx_type, amount_vnd, wallet_id, category_id,
+               tx_date, note, report_flag, status, revision, client_request_id,
+               created_at, updated_at
+         FROM life_transactions
+         WHERE owner_sub = $1
+         ORDER BY tx_date DESC, created_at DESC`,
+        [ownerSub]
+      );
+      return res.rows.map(mapRow);
+    },
     async close() {
       await pool.end();
     }

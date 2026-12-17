@@ -523,6 +523,75 @@ $('logout').onclick = async () => {
   }
 };
 
+// Backup / Restore
+const $backupStatus = $('backupStatus');
+const $backupPassword = $('backupPassword');
+const $backupNow = $('backupNow');
+const $backupLatest = $('backupLatest');
+const $backupRestore = $('backupRestore');
+
+function backupMessage(text, error = false) {
+  $backupStatus.textContent = text;
+  $backupStatus.classList.toggle('error', error);
+}
+
+$backupNow.onclick = async () => {
+  if (S.busy) return;
+  S.busy = true;
+  backupMessage('Đang sao lưu…');
+  try {
+    const j = await api('/api/backup', 'POST', { encryptionPassword: $backupPassword.value });
+    backupMessage(`Đã sao lưu ${j.transactionCount} giao dịch → ${j.file}`, false);
+    $backupPassword.value = '';
+  } catch (e) {
+    backupMessage(e.message, true);
+  } finally {
+    S.busy = false;
+  }
+};
+
+$backupLatest.onclick = async () => {
+  try {
+    const j = await api('/api/backup/latest', 'GET');
+    const r = await fetch('/api/backup/download', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ file: j.file }),
+    });
+    if (!r.ok) throw new Error('Tải xuống thất bại');
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = j.file;
+    a.click();
+    URL.revokeObjectURL(url);
+    backupMessage('Đã tải bản sao lưu: ' + j.file, false);
+  } catch (e) {
+    backupMessage(e.message, true);
+  }
+};
+
+$backupRestore.onclick = async () => {
+  if (S.busy) return;
+  if (!confirm('Khôi phục sẽ ghi đè dữ liệu hiện tại. Tiếp tục?')) return;
+  S.busy = true;
+  backupMessage('Đang khôi phục…');
+  try {
+    const j = await api('/api/restore', 'POST', {
+      file: 'latest',
+      encryptionPassword: $backupPassword.value,
+    });
+    backupMessage(`Đã khôi phục: inserted=${j.inserted}, replayed=${j.replayed}`, false);
+    await load();
+  } catch (e) {
+    backupMessage(e.message, true);
+  } finally {
+    S.busy = false;
+  }
+};
+
 async function changeStatus(r, action) {
   if (S.busy) return;
   if (!confirm(action === 'cancel' ? 'Hủy giao dịch này?' : 'Khôi phục giao dịch này?')) return;

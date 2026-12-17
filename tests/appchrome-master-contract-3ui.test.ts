@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 describe('App Chrome Master Contract 3 UI V1',()=>{
-  const bridge=readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8');
-  const continuity=readFileSync('apps/chrome-controller/extension/continuity.js','utf8');
-  const server=readFileSync('apps/chrome-controller/src/server.ts','utf8');
-  const supervisor=readFileSync('apps/chrome-controller/runtime/Start-Unified-AppChrome.ps1','utf8');
-  const installer=readFileSync('apps/chrome-controller/runtime/Install-ApprovedArtifact.ps1','utf8');
-  const doc=readFileSync('docs/app-chrome/APP_CHROME_MASTER_CONTRACT_3UI_V1.md','utf8');
+  const bridge=readFileSync('apps/chrome-controller/direct-cdp-bridge.mjs','utf8').replace(/\r\n/g,'\n');
+  const continuity=readFileSync('apps/chrome-controller/extension/continuity.js','utf8').replace(/\r\n/g,'\n');
+  const server=readFileSync('apps/chrome-controller/src/server.ts','utf8').replace(/\r\n/g,'\n');
+  const supervisor=readFileSync('apps/chrome-controller/runtime/Start-Unified-AppChrome.ps1','utf8').replace(/\r\n/g,'\n');
+  const installer=readFileSync('apps/chrome-controller/runtime/Install-ApprovedArtifact.ps1','utf8').replace(/\r\n/g,'\n');
+  const doc=readFileSync('docs/app-chrome/APP_CHROME_MASTER_CONTRACT_3UI_V1.md','utf8').replace(/\r\n/g,'\n');
 
   it('locks one canonical exact 21-command content pool and immutable worker prefixes',()=>{
     const poolStart=continuity.indexOf('export const CONTINUE_PROMPTS = Object.freeze([');

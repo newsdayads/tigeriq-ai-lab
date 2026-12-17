@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const home = readFileSync(
   new URL('../../apps/ultracarhcm-v2/app/src/main/java/ai/tigeriq/ultracarhcm/v2/HomeActivity.kt', import.meta.url),
   'utf8',
-);
+).replace(/\r\n/g, '\n');
 
 describe('GH-5135 F10 bottom Camera action source contract', () => {
   it('keeps the verified V1 three-action bottom order and restores Camera', () => {
