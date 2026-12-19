@@ -10,7 +10,7 @@ const EXPECTED = {
     WANonly: true,
     port: 18943,
     portBind: '127.0.0.1',
-    redirPort: 0,
+    redirPort: 0,\n    selfAudit: true,
     mpsPort: 0,
     relayPort: 0,
     swarmPort: 0,
