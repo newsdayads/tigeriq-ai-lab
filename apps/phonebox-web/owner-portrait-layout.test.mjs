@@ -12,11 +12,19 @@ function rule(selector){
 test('portrait layout patch is confined to portrait media query',()=>{
   assert.ok(css.includes(marker));
   assert.match(patch,/@media screen and \(max-width:700px\) and \(min-height:541px\) and \(orientation:portrait\)/);
-  let depth=0;
   const clean=patch.replace(/\/\*[\s\S]*?\*\//g,'');
-  const start=clean.indexOf('{');assert.ok(start>0);
-  for(let i=start;i<clean.length;i++){if(clean[i]==='{')depth++;if(clean[i]==='}')depth--;if(depth===0){assert.equal(clean.slice(i+1).trim(),'');break;}}
-  assert.equal(depth,0);
+  let rest=clean.trim(), count=0;
+  while(rest) {
+    const start=rest.indexOf('{'); assert.ok(start>0);
+    const header=rest.slice(0,start).trim();
+    assert.match(header,/^@media screen/);
+    for(const constraint of ['(max-width:700px)','(min-height:541px)','(orientation:portrait)']) assert.ok(header.includes(constraint),header);
+    let depth=0, end=-1;
+    for(let i=start;i<rest.length;i++){if(rest[i]==='{')depth++;if(rest[i]==='}')depth--;if(depth===0){end=i;break;}}
+    assert.ok(end>start);count++;rest=rest.slice(end+1).trim();
+  }
+  assert.ok(count>=1);
+
 });
 test('two-column system cards and independent non-home layout',()=>{
   assert.match(rule('.page:not([data-id="home"]) .grid'),/grid-template-columns:repeat\(2,minmax\(0,1fr\)\) !important/);
