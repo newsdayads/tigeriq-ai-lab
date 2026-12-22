@@ -103,9 +103,13 @@ class HTMLAudit(HTMLParser):
             self.errors.append(f"{tag}[srcdoc]=embedded HTML")
         if tag == "object" and attr_map.get("data"):
             self.errors.append("object[data]=embedded content")
-        if tag == "meta" and attr_map.get("http-equiv", "").strip().lower() == "refresh":
+        if tag == "meta" and "http-equiv" in attr_map and attr_map["http-equiv"] is None:
+            self.errors.append("meta[http-equiv]=missing attribute value")
+        elif tag == "meta" and (attr_map.get("http-equiv") or "").strip().lower() == "refresh":
             self.errors.append("meta[http-equiv]=refresh navigation")
-        if tag == "link" and "import" in attr_map.get("rel", "").lower().split():
+        if tag == "link" and "rel" in attr_map and attr_map["rel"] is None:
+            self.errors.append("link[rel]=missing attribute value")
+        elif tag == "link" and "import" in (attr_map.get("rel") or "").lower().split():
             self.errors.append("link[rel]=HTML import")
         if tag == "style": self.css_depth += 1
         if tag not in self.VOID_TAGS: self.stack.append(tag)
@@ -295,6 +299,8 @@ def self_test():
             ("object_data",mutated("object_data",change=lambda x:x.update({"pilot-video.html":b'<object data="data:text/html,boom"></object><img src="scene-01.svg"><script>const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"active embedded content"),
             ("file_scheme_url",mutated("file_scheme_url",change=lambda x:x.update({"pilot-video.html":b'<img src="file:///etc/passwd"><img src="scene-01.svg"><script>const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"HTML external/active"),
             ("meta_refresh",mutated("meta_refresh",change=lambda x:x.update({"pilot-video.html":b'<meta http-equiv="refresh" content="0;url=https://example.invalid"><img src="scene-01.svg"><script>const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"refresh navigation"),
+            ("html_meta_missing_http_equiv",mutated("html_meta_missing_http_equiv",change=lambda x:x.update({"pilot-video.html":b'<meta http-equiv><img src="scene-01.svg"><script>const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"meta[http-equiv]=missing attribute value"),
+            ("html_link_missing_rel",mutated("html_link_missing_rel",change=lambda x:x.update({"pilot-video.html":b'<link rel><img src="scene-01.svg"><script>const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"link[rel]=missing attribute value"),
             ("duplicate_attribute",mutated("duplicate_attribute",change=lambda x:x.update({"pilot-video.html":b'<meta http-equiv="refresh" http-equiv="default"><img src="scene-01.svg"><script>const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"duplicate HTML attribute"),
             ("css_escape",mutated("css_escape",change=lambda x:x.update({"pilot-video.html":b'<div style="background:u\\72l(https://example.invalid/x)"></div><img src="scene-01.svg"><script>const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"CSS escapes are forbidden"),
             ("malformed_html",mutated("malformed_html",change=lambda x:x.update({"pilot-video.html":b'<div><span></div><img src="scene-01.svg"><script>const pattern="scene-0${n}.svg";const files=["scene-01.svg","scene-02.svg","scene-03.svg"];const i=Number(n)-1;img.src=Number.isInteger(i)&&i>=0&&i<files.length?files[i]:"scene-01.svg";</script>'}),refresh=True),"malformed HTML nesting"),
