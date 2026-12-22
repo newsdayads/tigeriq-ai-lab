@@ -99,7 +99,7 @@ function renderEvents(d){const es=d.events||[];document.getElementById('eventsPr
 let workCenterWebFilter='action',workCenterWebClosedSort='finished',workCenterWebOpenSort='priority';
 function renderJobs(d){
  const works=Array.isArray(d.workOrders)?d.workOrders.filter(x=>!x.closed&&x.workKind==='WORK').slice(0,18):[];
- const history=Array.isArray(d.workOrdersRecent)?d.workOrdersRecent.filter(x=>x.closed&&x.workKind==='WORK').slice(0,18).map(x=>({...x,status:x.completionVerified===true?'DONE':'CLOSED_UNVERIFIED'})):[];
+ const history=Array.isArray(d.workOrdersRecent)?d.workOrdersRecent.filter(x=>x.closed&&(x.workKind==='WORK'||x.historyClassification?.displayOnly===true)).slice(0,18).map(x=>({...x,status:x.completionVerified===true?'DONE':'CLOSED_UNVERIFIED'})):[];
  const container=document.getElementById('workCenterWeb');
  const filters=document.getElementById('workCenterWebFilters');
  if(window.TigerIQWorkCenter){
