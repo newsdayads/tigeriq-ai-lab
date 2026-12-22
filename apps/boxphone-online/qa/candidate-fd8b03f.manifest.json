@@ -1,0 +1,242 @@
+{
+  "schema": "boxphone-qa-byte-manifest-v1",
+  "workOrder": "GH-5833",
+  "classification": "QA_ONLY_NOT_RELEASE_AUTHORIZATION",
+  "sourceHead": "fd8b03f16de74b96c21eb269ee99eda40cfdc160",
+  "upstreamHead": "a0462c9c4426eba156757cc6bd012f627259b453",
+  "runtime": "Microsoft.WindowsDesktop.App 10.0.15",
+  "sdk": "10.0.404",
+  "receipt": "JOB-MCP-9af6ddcd-da9b-4eef-8408-954d73965f5c",
+  "groups": [
+    {
+      "kind": "native",
+      "files": [
+        {
+          "path": "adb/adb.exe",
+          "bytes": 8273560,
+          "sha256": "b4a6b455702684652cccf7b46258b29e653538904359a58fd4931cf3ef286b3f"
+        },
+        {
+          "path": "adb/AdbWinApi.dll",
+          "bytes": 108184,
+          "sha256": "c1d653030b4bde65d3e07e4d0b0979e17be56df1436cdd15528630f27808050d"
+        },
+        {
+          "path": "adb/AdbWinUsbApi.dll",
+          "bytes": 73368,
+          "sha256": "0710e894d9b40f71a670c13c694079d564c92c1279da382cfe4850983aaebe1b"
+        },
+        {
+          "path": "avcodec-63.dll",
+          "bytes": 8685568,
+          "sha256": "191eead82d953d82f89f0c0fe6c961083cf1e31d0eb8467a72408b2fa9ce7498"
+        },
+        {
+          "path": "avutil-61.dll",
+          "bytes": 1047552,
+          "sha256": "c9700c1d751967c5da074b6c5527f89b741c5df9d6a5f3e5894d2e2295fe15e1"
+        },
+        {
+          "path": "ControlPhone.deps.json",
+          "bytes": 484,
+          "sha256": "07f1594d14dbe8fd1a7e09d621d4c1894b83c459504a5996e87eaba51b890804"
+        },
+        {
+          "path": "ControlPhone.dll",
+          "bytes": 541696,
+          "sha256": "bf1fb1699197a06ad864d2728d9bf900c7fd6e724aec3f21f7d59265b9fcebf5"
+        },
+        {
+          "path": "ControlPhone.exe",
+          "bytes": 162304,
+          "sha256": "1e575664dca850276aa234332849627f3c3d3c1705a733331454ee629ffd3986"
+        },
+        {
+          "path": "ControlPhone.pdb",
+          "bytes": 145324,
+          "sha256": "edce97183d78b49e307c1ac9b523705856851ae38ed6e2b44e8bcaabf111ed62"
+        },
+        {
+          "path": "ControlPhone.runtimeconfig.json",
+          "bytes": 631,
+          "sha256": "d2559794052766279a4868d8123661953696203a0595bb04846d9100263c76d7"
+        },
+        {
+          "path": "ControlPhoneKeyboard.apk",
+          "bytes": 12755,
+          "sha256": "1eb4efd7124ceb748d6d6821ae27ca349f41efef8301ef2311765ba1db3b7c1e"
+        },
+        {
+          "path": "lang/de.js",
+          "bytes": 51317,
+          "sha256": "de2951c3b407edb4fc834d4d7571a54fdd8783e6bd8043e22aa385fb00541b3a"
+        },
+        {
+          "path": "lang/en.js",
+          "bytes": 47992,
+          "sha256": "6245c54d2c8bc4a8706254471a50621d2b161e33b7202f22899b2d6ec3b83f36"
+        },
+        {
+          "path": "lang/fr.js",
+          "bytes": 52815,
+          "sha256": "92fbbec60dfa83bbb9157e65a54bc87aed308e74e6a423e8fab1c0b1c4c3015f"
+        },
+        {
+          "path": "lang/zh-CN.js",
+          "bytes": 47851,
+          "sha256": "406b826d11bb83823c2699efcc0ba28a8ed36425afa4a94555dfbde84f73f21e"
+        },
+        {
+          "path": "lang/zh-TW.js",
+          "bytes": 48433,
+          "sha256": "8519af9e2863335e2ca0e2afa1ecd712edb2a6b6a71b90716bce4bf27f912dd8"
+        },
+        {
+          "path": "recovery/cprec-arm",
+          "bytes": 263148,
+          "sha256": "8e767dc5a681617dc2e8b33df42d1ea082ab18799589e0e37abe15b88b69a6d0"
+        },
+        {
+          "path": "recovery/cprec-arm64",
+          "bytes": 423680,
+          "sha256": "af05bb02e03c5522306d2bea5cab95feda93b365f694958ca41e90a521e8e90b"
+        },
+        {
+          "path": "scrcpy/adb.exe",
+          "bytes": 8273560,
+          "sha256": "b4a6b455702684652cccf7b46258b29e653538904359a58fd4931cf3ef286b3f"
+        },
+        {
+          "path": "scrcpy/AdbWinApi.dll",
+          "bytes": 108184,
+          "sha256": "c1d653030b4bde65d3e07e4d0b0979e17be56df1436cdd15528630f27808050d"
+        },
+        {
+          "path": "scrcpy/AdbWinUsbApi.dll",
+          "bytes": 73368,
+          "sha256": "0710e894d9b40f71a670c13c694079d564c92c1279da382cfe4850983aaebe1b"
+        },
+        {
+          "path": "scrcpy/avcodec-63.dll",
+          "bytes": 8685568,
+          "sha256": "191eead82d953d82f89f0c0fe6c961083cf1e31d0eb8467a72408b2fa9ce7498"
+        },
+        {
+          "path": "scrcpy/avformat-63.dll",
+          "bytes": 743424,
+          "sha256": "72df8f0258ba41f503736fddcc00fe35d4da030adac028f6793f597403c5a76a"
+        },
+        {
+          "path": "scrcpy/avutil-61.dll",
+          "bytes": 1047552,
+          "sha256": "c9700c1d751967c5da074b6c5527f89b741c5df9d6a5f3e5894d2e2295fe15e1"
+        },
+        {
+          "path": "scrcpy/disconnected.png",
+          "bytes": 4703,
+          "sha256": "e394873cd3e2cc3ab0cca6212b10ed2a8a0fad11a05675c8a9fa6f26f3ae12c0"
+        },
+        {
+          "path": "scrcpy/libusb-1.0.dll",
+          "bytes": 227005,
+          "sha256": "b6f408ad4c1b2c52096a5636a625355f1b45a3bf8a153414b9707bf1b488467e"
+        },
+        {
+          "path": "scrcpy/LICENSE.txt",
+          "bytes": 11387,
+          "sha256": "01c12035bf35af37241298dc7ad538eb2a07e5c940437bc6876feeaa9d1951d0"
+        },
+        {
+          "path": "scrcpy/scrcpy.exe",
+          "bytes": 766668,
+          "sha256": "e129d2dbaf8a3ff14a0574f9684e1e8e1d03050a99a33ec8073930d3c9630ca8"
+        },
+        {
+          "path": "scrcpy/scrcpy.png",
+          "bytes": 6530,
+          "sha256": "8e8ca237898faa16014cdd118396af53405b423f3db0508c50cc3edce08eb313"
+        },
+        {
+          "path": "scrcpy/scrcpy-server",
+          "bytes": 733974,
+          "sha256": "26cbc9ad0aced6c2282455bef4fb43462605c1f8758c74b4ab1dbf818c229daa"
+        },
+        {
+          "path": "scrcpy/SDL3.dll",
+          "bytes": 5384859,
+          "sha256": "7527363d8546fd6a9d61d9c118903207cebdb0a8c11290d4f84ba22aa86a8d62"
+        },
+        {
+          "path": "scrcpy/swresample-7.dll",
+          "bytes": 139776,
+          "sha256": "e36aad851dfdbb5064c4dadf6b6fb13b6a36269936c902f0629af3083b65a6cb"
+        },
+        {
+          "path": "scrcpy-server",
+          "bytes": 733974,
+          "sha256": "26cbc9ad0aced6c2282455bef4fb43462605c1f8758c74b4ab1dbf818c229daa"
+        },
+        {
+          "path": "swresample-7.dll",
+          "bytes": 139776,
+          "sha256": "e36aad851dfdbb5064c4dadf6b6fb13b6a36269936c902f0629af3083b65a6cb"
+        }
+      ]
+    },
+    {
+      "kind": "web",
+      "files": [
+        {
+          "path": "apps/boxphone-online/input-controller.mjs",
+          "bytes": 4186,
+          "sha256": "9c2b857ad901e0dfcdee2156ef149367b6270451cb6ae98b340f50a108a0d148"
+        },
+        {
+          "path": "apps/boxphone-online/local-host.mjs",
+          "bytes": 3418,
+          "sha256": "f7a9287db2df0eefa6ba8d41bcc2ad293fd477990bc20e8cc0b5de2eae61df27"
+        },
+        {
+          "path": "apps/boxphone-online/native-pipe.mjs",
+          "bytes": 3859,
+          "sha256": "033c89ca368bb731b4c722e5372f05614ee61a18aaa3ee8d381ac0a0db75ae0c"
+        },
+        {
+          "path": "apps/boxphone-online/owner-auth.mjs",
+          "bytes": 3208,
+          "sha256": "f282190b981d3da985e372a2a43ec4d508b42090c3e0690b5c6027815ad4f2a9"
+        },
+        {
+          "path": "apps/boxphone-online/request-preflight.mjs",
+          "bytes": 2141,
+          "sha256": "ccca0faccd2d85a5c6e58781ec034568b806b0d5db15eff8afc336a8640e36a4"
+        },
+        {
+          "path": "apps/boxphone-online/server.mjs",
+          "bytes": 9494,
+          "sha256": "8798182fc3d92243f3d7fa9641ddb05043b5169495e682714584a682f5d2ed68"
+        },
+        {
+          "path": "apps/boxphone-online/web-ui.mjs",
+          "bytes": 7168,
+          "sha256": "953db0152a8858fc08fc624dbfb0906d73d603f5fc945f238be5faf79b626d4b"
+        },
+        {
+          "path": "apps/boxphone-online/window-scope.mjs",
+          "bytes": 1603,
+          "sha256": "5d1dd8080ac144d7caa7127baf8ec5ac39c2f9e9dc56471734f8d2d2b4c13569"
+        },
+        {
+          "path": "apps/phonebox-web/google-oauth.mjs",
+          "bytes": 11184,
+          "sha256": "dfea9f01c58cbfac1a0de3cd53755565ead81bc0091cbb4a745e187d571b9f2f"
+        },
+        {
+          "path": "node/node.exe",
+          "bytes": 92825416,
+          "sha256": "3602f2bb1a10f2cbab4c36886218a33c1ab3db87290e73b033c46c77147d0237"
+        }
+      ]
+    }
+  ]
+}
