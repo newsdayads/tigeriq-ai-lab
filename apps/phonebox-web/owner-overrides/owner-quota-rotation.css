@@ -223,3 +223,47 @@
   .page[data-id="ai"] .w-quotas .q-detail { flex-wrap:wrap; }
   .page[data-id="ai"] .w-quotas .q-foot { margin-top:0; }
 }
+
+/* PhoneBox 0.12: size containment collapses auto-height quota cards on portrait.
+   Keep vendor's 2/4-ring arrangements while using normal content-driven height. */
+@media screen and (orientation:portrait) and (max-width:700px) and (min-height:541px) {
+  .page[data-id="ai"] .grid > .w-quotas,
+  .page[data-id="ai"] .w-quotas .q-card {
+    container-type:inline-size !important;
+    box-sizing:border-box;
+  }
+  .page[data-id="ai"] .w-quotas :is(.q-grid,.q-list) {
+    display:flex !important; flex-direction:column; height:auto !important;
+    min-height:0 !important; overflow:visible !important; gap:10px;
+  }
+  .page[data-id="ai"] .w-quotas .q-card {
+    min-height:fit-content !important; padding:12px !important;
+    flex:0 0 auto !important; width:100%;
+  }
+  .page[data-id="ai"] .w-quotas .q-rings {
+    display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    grid-template-rows:none !important; grid-auto-flow:row !important;
+    grid-auto-rows:auto !important; align-content:start !important;
+    align-items:start !important; padding:8px 0; gap:12px 8px;
+  }
+  .page[data-id="ai"] .w-quotas .q-ring {
+    display:flex !important; flex-direction:column; align-items:center;
+    min-width:0; min-height:0; gap:4px;
+  }
+  .page[data-id="ai"] .w-quotas .q-dial {
+    container-type:size; flex:0 0 auto !important;
+    width:clamp(64px,22vw,96px) !important;
+    height:clamp(64px,22vw,96px) !important;
+    aspect-ratio:1; margin:0 auto;
+  }
+  .page[data-id="ai"] .w-quotas .q-dial svg {
+    width:100% !important; height:100% !important; overflow:hidden;
+  }
+  .page[data-id="ai"] .w-quotas .q-meta {
+    display:flex !important; width:100%; min-width:0; align-items:center;
+  }
+  .page[data-id="ai"] .w-quotas .q-head { font-size:15px; gap:6px; }
+  .page[data-id="ai"] .w-quotas .q-upd { font-size:11px; }
+  .page[data-id="ai"] .w-quotas .q-rings { font-size:12px; }
+  .page[data-id="ai"] .w-quotas .q-details,.page[data-id="ai"] .w-quotas .q-foot { font-size:11px; }
+}

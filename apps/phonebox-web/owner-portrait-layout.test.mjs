@@ -38,3 +38,13 @@ test('process and media content can expand and navigation reserves safe space',(
   assert.match(rule('.page:not([data-id="home"]) .w-media .m-text'),/flex:1 1 0/);
   assert.match(rule('body:not(.pagebar-docked):not(.controls-top) #pager > .page'),/100dvh - 52px - env\(safe-area-inset-bottom,0px\)/);
 });
+
+test('v0.12 portrait quota size containment does not collapse auto-height cards',()=>{
+  const fix=css.slice(css.indexOf('/* PhoneBox 0.12:'));
+  assert.match(fix,/container-type:inline-size !important/);
+  assert.match(fix,/\.q-ring \{\s*display:flex !important/);
+  assert.match(fix,/height:clamp\(64px,22vw,96px\) !important/);
+  assert.match(fix,/\.q-meta \{\s*display:flex !important/);
+  assert.match(fix,/grid-auto-rows:auto !important/);
+  assert.match(fix,/\.q-list\) \{\s*display:flex !important/);
+});
