@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.12.2",
+  "checkpoint_id": "ba1afe1b3764",
+  "strategy": "manual-commit",
+  "branch": "feat/pc01-local-ai-sync",
+  "checkpoints_count": 10,
+  "files_touched": [
+    "scripts/pc01/local-ai/agent-router/micro.py",
+    "scripts/pc01/local-ai/agent-router/router.py",
+    "scripts/pc01/local-ai/agent-router/run-micro.ps1",
+    "scripts/pc01/local-ai/agent-router/run-router.ps1",
+    "scripts/pc01/local-ai/agent-router/tigeriq-agent-4b-16k.Modelfile",
+    "scripts/pc01/local-ai/agent-router/tigeriq-agent-8b-16k.Modelfile",
+    "scripts/pc01/local-ai/ollama-runtime/run-ollama-nv09.ps1",
+    "scripts/pc01/local-ai/ollama-runtime/run-ollama-nv10.ps1",
+    "scripts/pc01/local-ai/ollama-runtime/run-ollama.ps1"
+  ],
+  "sessions": [
+    {
+      "metadata": "/ba/1afe1b3764/0/metadata.json",
+      "transcript": "/ba/1afe1b3764/0/full.jsonl",
+      "content_hash": "/ba/1afe1b3764/0/content_hash.txt",
+      "prompt": "/ba/1afe1b3764/0/prompt.txt"
+    }
+  ],
+  "redaction": {
+    "replacements": 218,
+    "layers": {
+      "betterleaks": 23,
+      "connection_string": 0,
+      "credential_key": 3,
+      "credential_value": 86,
+      "credentialed_uri": 14,
+      "entropy": 106,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
